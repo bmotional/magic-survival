@@ -55,10 +55,8 @@ Invoke-WebRequest -Uri $url -OutFile $paperJar -Headers @{ "User-Agent" = "magic
 }
 
 # 4. 插件與材質包設定：之後每次啟動 start.bat 都會自動更新，這裡先抓第一次
-$tmpUpd = Join-Path $env:TEMP "ms-update.ps1"
-Invoke-WebRequest -Uri "https://raw.githubusercontent.com/bmotional/magic-survival/main/tools/update.ps1" -OutFile $tmpUpd
 Push-Location $Folder
-try { & $tmpUpd } finally { Pop-Location }
+try { irm "https://raw.githubusercontent.com/bmotional/magic-survival/main/tools/update.ps1" | iex } finally { Pop-Location }
 
 # 5. EULA
 $eulaPath = Join-Path $Folder "eula.txt"
