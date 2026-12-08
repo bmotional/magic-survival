@@ -51,6 +51,36 @@ public final class MagicCircle {
         return false;
     }
 
+    /** 只保留背包裡最前面（最舊）的一個魔法陣，其餘清除；沒有就補一個。 */
+    public static void dedupe(Player p) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        ItemStack[] contents = inv.getContents();
+        boolean kept = false;
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack s = contents[i];
+            if (!is(s)) continue;
+            if (!kept) {
+                kept = true;
+                if (s.getAmount() > 1) {
+                    s.setAmount(1);
+                    inv.setItem(i, s);
+                }
+            } else {
+                inv.setItem(i, null);
+            }
+        }
+        if (is(p.getItemOnCursor())) {
+            if (kept) {
+                p.setItemOnCursor(null);
+            } else {
+                kept = true;
+            }
+        }
+        if (!kept) {
+            inv.addItem(create());
+        }
+    }
+
     /** 沒有魔法陣才發。回傳是否有發。 */
     public static boolean giveIfMissing(Player p) {
         if (has(p)) return false;

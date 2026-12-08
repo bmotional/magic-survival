@@ -35,7 +35,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new CircleListener(this), this);
 
         AdminCommand cmd = new AdminCommand(this);
-        for (String name : new String[]{"ms", "element", "circle"}) {
+        for (String name : new String[]{"ms", "element", "circle", "progress"}) {
             if (getCommand(name) != null) {
                 getCommand(name).setExecutor(cmd);
                 getCommand(name).setTabCompleter(cmd);
@@ -59,7 +59,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     /** 玩家進入時的初始化。 */
     public void setupPlayer(Player p) {
         PlayerData d = data.load(p);
-        MagicCircle.giveIfMissing(p);
+        MagicCircle.dedupe(p);
         sidebar.create(p);
         stats.sync(p, d);
         if (!d.visited || d.element.isEmpty()) {

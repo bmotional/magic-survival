@@ -23,6 +23,13 @@ jobs:
         with:
           name: MagicSurvival
           path: build/libs/MagicSurvival.jar
+      - name: 打包材質包並計算雜湊值
+        run: |
+          # 固定檔案時間與順序，讓內容沒變時雜湊值也不變（玩家就不必重新下載）
+          find resourcepack -exec touch -d '2020-01-01 00:00:00' {} +
+          (cd resourcepack && find . -type f | LC_ALL=C sort | zip -X -q ../resourcepack.zip -@)
+          sha1sum resourcepack.zip | cut -d' ' -f1 | tr -d '\n' > resourcepack.sha1
+          cat resourcepack.sha1
       - name: 發佈到 latest（讓安裝腳本直接下載）
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -30,5 +37,8 @@ jobs:
           tag_name: latest
           name: 最新版插件
           body: 每次推送到 main 自動更新。
-          files: build/libs/MagicSurvival.jar
+          files: |
+            build/libs/MagicSurvival.jar
+            resourcepack.zip
+            resourcepack.sha1
           make_latest: true

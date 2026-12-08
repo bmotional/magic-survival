@@ -17,6 +17,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +35,21 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         plugin.setupPlayer(e.getPlayer());
+    }
+
+    /** 材質包載入成功就改用圓球顯示，失敗或拒絕則維持文字魔力條。 */
+    @EventHandler
+    public void onPackStatus(PlayerResourcePackStatusEvent e) {
+        PlayerResourcePackStatusEvent.Status st = e.getStatus();
+        if (st == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            plugin.stats().setPackLoaded(e.getPlayer(), true);
+        } else if (st == PlayerResourcePackStatusEvent.Status.DECLINED
+                || st == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
+                || st == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD
+                || st == PlayerResourcePackStatusEvent.Status.INVALID_URL
+                || st == PlayerResourcePackStatusEvent.Status.DISCARDED) {
+            plugin.stats().setPackLoaded(e.getPlayer(), false);
+        }
     }
 
     @EventHandler

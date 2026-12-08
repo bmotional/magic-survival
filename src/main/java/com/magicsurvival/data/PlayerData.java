@@ -2,6 +2,9 @@ package com.magicsurvival.data;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** 玩家資料。存檔欄位依設計書【草稿】。 */
@@ -21,6 +24,9 @@ public class PlayerData {
     public long gold = 0;
     public double hp;
     public double mana;
+    /** 真實取得的首領首殺紀錄（用管理指令補記也會寫在這裡）。 */
+    public final Set<String> bossKills = new LinkedHashSet<>();
+    public int questsDone = 0;
 
     // 不存檔的執行期狀態
     public long lastCombatMs = 0;
@@ -53,6 +59,9 @@ public class PlayerData {
         hp = Math.min(maxHp(), c.getDouble("hp", maxHp()));
         mana = Math.min(maxMana(), c.getDouble("mana", maxMana()));
         if (hp <= 0) hp = maxHp();
+        bossKills.clear();
+        bossKills.addAll(c.getStringList("progress.boss-kills"));
+        questsDone = c.getInt("progress.quests-done", 0);
     }
 
     public void save(YamlConfiguration c) {
@@ -67,5 +76,7 @@ public class PlayerData {
         c.set("gold", gold);
         c.set("hp", hp);
         c.set("mana", mana);
+        c.set("progress.boss-kills", new ArrayList<>(bossKills));
+        c.set("progress.quests-done", questsDone);
     }
 }

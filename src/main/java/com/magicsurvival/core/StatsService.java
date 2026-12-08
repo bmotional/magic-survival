@@ -2,13 +2,16 @@ package com.magicsurvival.core;
 
 import com.magicsurvival.MagicSurvivalPlugin;
 import com.magicsurvival.data.PlayerData;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** 虛擬血量、魔力、戰鬥狀態。玩家原版血量只當顯示用，真正的數值在 PlayerData。 */
@@ -16,7 +19,12 @@ public class StatsService {
     private static final int BAR_LEN = 20;
     private static final double TICK_SECONDS = 0.25; // tick() 每 5 個遊戲刻執行一次
 
+    private static final Key HUD_FONT = Key.key("magicsurvival", "hud");
+    private static final int ORB_LEVELS = 24;
+
     private final MagicSurvivalPlugin plugin;
+    /** 已載入材質包的玩家：用圓球顯示；其他人用文字魔力條。 */
+    private final Set<UUID> packPlayers = new HashSet<>();
     private final Map<UUID, Component> extra = new HashMap<>();
     private final Map<UUID, Long> extraUntil = new HashMap<>();
 
@@ -86,7 +94,12 @@ public class StatsService {
         extraUntil.put(p.getUniqueId(), System.currentTimeMillis() + seconds * 1000L);
     }
 
+    public void setPackLoaded(Player p, boolean loaded) {
+        if (loaded) packPlayers.add(p.getUniqueId()); else packPlayers.remove(p.getUniqueId());
+    }
+
     public void forget(Player p) {
+        packPlayers.remove(p.getUniqueId());
         extra.remove(p.getUniqueId());
         extraUntil.remove(p.getUniqueId());
     }
@@ -105,8 +118,23 @@ public class StatsService {
                 d.hp = Math.min(d.maxHp(), d.hp + d.maxHp() * hpPct * TICK_SECONDS);
                 sync(p, d);
             }
-            p.sendActionBar(manaBar(p, d));
+            p.sendActionBar(packPlayers.contains(p.getUniqueId()) ? orb(d) : manaBar(p, d));
         }
+    }
+
+    /** 左下角紅藍圓球：左半紅（生命）、右半藍（魔力），圖片與字元對應見 tools/gen_orb.py。 */
+    private Component orb(PlayerData d) {
+        String text = Character.toString(0xE100 + level(d.hp, d.maxHp()))
+                + Character.toString(0xE0F0)
+                + Character.toString(0xE200 + level(d.mana, d.maxMana()))
+                + Character.toString(0xE0F1);
+        return Component.text(text).font(HUD_FONT).color(NamedTextColor.WHITE);
+    }
+
+    private int level(double value, double max) {
+        if (value <= 0) return 0;
+        int lv = (int) Math.round(ORB_LEVELS * value / max);
+        return Math.max(1, Math.min(ORB_LEVELS, lv));
     }
 
     private Component manaBar(Player p, PlayerData d) {

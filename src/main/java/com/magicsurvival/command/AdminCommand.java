@@ -1,6 +1,7 @@
 package com.magicsurvival.command;
 
 import com.magicsurvival.MagicSurvivalPlugin;
+import com.magicsurvival.core.BossRegistry;
 import com.magicsurvival.core.MagicCircle;
 import com.magicsurvival.data.PlayerData;
 import com.magicsurvival.ui.ElementMenu;
@@ -19,7 +20,8 @@ import java.util.List;
 /** /ms（管理）、/element（選元素）、/circle（重領魔法陣）。 */
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
-            "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle");
+            "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
+            "progress", "boss", "quest");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -32,6 +34,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         String name = cmd.getName().toLowerCase();
         if (name.equals("element")) return element(s);
         if (name.equals("circle")) return circle(s);
+        if (name.equals("progress")) {
+            if (s instanceof Player p && plugin.data().get(p) != null) showProgress(s, p);
+            return true;
+        }
         if (!s.hasPermission("magicsurvival.admin")) {
             msg(s, "你沒有權限。", NamedTextColor.RED);
             return true;
@@ -124,6 +130,43 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 plugin.city().teleportToCity(t);
                 msg(s, "已重置 " + t.getName() + " 的所有資料。", NamedTextColor.GREEN);
             }
+            case "progress" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                showProgress(s, t);
+            }
+            case "boss" -> {
+                if (a.length < 3) {
+                    msg(s, "用法：/ms boss <add|remove> <首領代號> [玩家]", NamedTextColor.RED);
+                    return true;
+                }
+                BossRegistry.Boss b = BossRegistry.find(a[2]);
+                if (b == null) {
+                    msg(s, "找不到首領代號 " + a[2] + "（用 /ms progress 看代號清單）", NamedTextColor.RED);
+                    return true;
+                }
+                Player t = target(s, a, 3);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                if (a[1].equalsIgnoreCase("add")) {
+                    d.bossKills.add(b.id());
+                } else if (a[1].equalsIgnoreCase("remove")) {
+                    d.bossKills.remove(b.id());
+                } else {
+                    msg(s, "請用 add 或 remove。", NamedTextColor.RED);
+                    return true;
+                }
+                msg(s, t.getName() + " 首殺紀錄：" + d.bossKills.size() + "/" + BossRegistry.ALL.size(),
+                        NamedTextColor.GREEN);
+            }
+            case "quest" -> {
+                Integer n = number(s, a, 1, "用法：/ms quest <完成數量> [玩家]");
+                if (n == null) return true;
+                Player t = target(s, a, 2);
+                if (t == null) return true;
+                plugin.data().get(t).questsDone = Math.max(0, n);
+                msg(s, t.getName() + " 任務完成數量：" + Math.max(0, n), NamedTextColor.GREEN);
+            }
             case "setcity" -> {
                 if (!(s instanceof Player p)) {
                     msg(s, "只有玩家能用。", NamedTextColor.RED);
@@ -176,10 +219,33 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** 列出首領首殺與任務進度（已完成綠色、未完成灰色）。 */
+    private void showProgress(CommandSender s, Player t) {
+        PlayerData d = plugin.data().get(t);
+        msg(s, t.getName() + " 的進度　首領首殺 " + d.bossKills.size() + "/" + BossRegistry.ALL.size()
+                + "　任務完成 " + d.questsDone + "（任務清單尚未設計）", NamedTextColor.YELLOW);
+        for (String tier : BossRegistry.TIERS) {
+            Component line = Component.text(tier + "階：", NamedTextColor.WHITE);
+            for (BossRegistry.Boss b : BossRegistry.ALL) {
+                if (!b.tier().equals(tier)) continue;
+                boolean done = d.bossKills.contains(b.id());
+                line = line.append(Component.text((done ? "✔" : "✘") + b.name() + " ",
+                        done ? NamedTextColor.GREEN : NamedTextColor.GRAY));
+            }
+            s.sendMessage(line);
+        }
+        if (s.hasPermission("magicsurvival.admin")) {
+            StringBuilder ids = new StringBuilder("代號：");
+            for (BossRegistry.Boss b : BossRegistry.ALL) ids.append(b.id()).append(' ');
+            msg(s, ids.toString(), NamedTextColor.DARK_GRAY);
+        }
+    }
+
     private void help(CommandSender s) {
         msg(s, "/ms info|heal|god|tpcity|circle|resetall [玩家]", NamedTextColor.GRAY);
         msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
+        msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
     }
 
     private Player target(CommandSender s, String[] a, int idx) {

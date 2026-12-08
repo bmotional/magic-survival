@@ -13,6 +13,9 @@ commands:
   circle:
     description: 重新領取魔法陣
     usage: /circle
+  progress:
+    description: 查看首領首殺與任務進度
+    usage: /progress
 permissions:
   magicsurvival.admin:
     description: 管理指令
