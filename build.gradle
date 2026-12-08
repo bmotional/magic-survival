@@ -16,13 +16,13 @@ dependencies {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(javaVersion.toInteger())
+        languageVersion = JavaLanguageVersion.of(jdkVersion.toInteger())
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = javaVersion.toInteger()
+    options.release = jdkVersion.toInteger()
 }
 
 tasks.jar {
