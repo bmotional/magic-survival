@@ -1,7 +1,7 @@
 name: MagicSurvival
 version: 0.1.0
 main: com.magicsurvival.MagicSurvivalPlugin
-api-version: '1.21'
+api-version: '26.1'
 description: 魔法生存伺服器核心插件
 commands:
   ms:
