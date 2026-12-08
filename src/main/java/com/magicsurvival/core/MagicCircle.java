@@ -1,0 +1,60 @@
+package com.magicsurvival.core;
+
+import com.magicsurvival.MagicSurvivalPlugin;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.List;
+
+/** 魔法陣：測試期以末影之眼加自訂標記代替，原版行為由 CircleListener 取消。 */
+public final class MagicCircle {
+    private static NamespacedKey key;
+
+    private MagicCircle() {}
+
+    public static void init(MagicSurvivalPlugin plugin) {
+        key = new NamespacedKey(plugin, "magic_circle");
+    }
+
+    public static ItemStack create() {
+        ItemStack item = new ItemStack(Material.ENDER_EYE);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text("魔法陣", NamedTextColor.LIGHT_PURPLE)
+                .decoration(TextDecoration.ITALIC, false));
+        meta.lore(List.of(
+                Component.text("左鍵：平 A", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                Component.text("按住右鍵：技能輪盤", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                Component.text("Q：技能　F：天賦", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                Component.text("Shift + F：回主城", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
+        meta.setMaxStackSize(1);
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    public static boolean is(ItemStack item) {
+        if (item == null || item.getType() != Material.ENDER_EYE || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
+    }
+
+    public static boolean has(Player p) {
+        for (ItemStack s : p.getInventory().getContents()) {
+            if (is(s)) return true;
+        }
+        return false;
+    }
+
+    /** 沒有魔法陣才發。回傳是否有發。 */
+    public static boolean giveIfMissing(Player p) {
+        if (has(p)) return false;
+        p.getInventory().addItem(create());
+        return true;
+    }
+}

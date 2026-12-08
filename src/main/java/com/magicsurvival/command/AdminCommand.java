@@ -1,0 +1,236 @@
+package com.magicsurvival.command;
+
+import com.magicsurvival.MagicSurvivalPlugin;
+import com.magicsurvival.core.MagicCircle;
+import com.magicsurvival.data.PlayerData;
+import com.magicsurvival.ui.ElementMenu;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** /ms（管理）、/element（選元素）、/circle（重領魔法陣）。 */
+public class AdminCommand implements CommandExecutor, TabCompleter {
+    private static final List<String> SUBS = List.of(
+            "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle");
+
+    private final MagicSurvivalPlugin plugin;
+
+    public AdminCommand(MagicSurvivalPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
+        String name = cmd.getName().toLowerCase();
+        if (name.equals("element")) return element(s);
+        if (name.equals("circle")) return circle(s);
+        if (!s.hasPermission("magicsurvival.admin")) {
+            msg(s, "你沒有權限。", NamedTextColor.RED);
+            return true;
+        }
+        if (a.length == 0 || a[0].equalsIgnoreCase("help")) {
+            help(s);
+            return true;
+        }
+        switch (a[0].toLowerCase()) {
+            case "info" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                msg(s, t.getName() + "：元素=" + (d.element.isEmpty() ? "無" : d.element)
+                        + " 生命=" + (int) d.hp + "/" + (int) d.maxHp()
+                        + " 魔力=" + (int) d.mana + "/" + (int) d.maxMana()
+                        + " 修為=" + d.xpAvailable() + "（累計" + d.xpTotal + "/" + PlayerData.XP_CAP + "）"
+                        + " 魔法石=" + d.stoneLow + "/" + d.stoneMid + "/" + d.stoneHigh
+                        + " 金幣=" + d.gold, NamedTextColor.GRAY);
+            }
+            case "heal" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                plugin.stats().fill(t);
+                msg(s, "已補滿 " + t.getName() + " 的生命與魔力。", NamedTextColor.GREEN);
+            }
+            case "god" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                d.god = !d.god;
+                msg(s, t.getName() + " 無敵模式：" + (d.god ? "開" : "關"), NamedTextColor.GREEN);
+            }
+            case "element" -> {
+                if (a.length < 2) {
+                    msg(s, "用法：/ms element <fire|none> [玩家]", NamedTextColor.RED);
+                    return true;
+                }
+                Player t = target(s, a, 2);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                d.element = a[1].equalsIgnoreCase("none") ? "" : a[1].toLowerCase();
+                plugin.sidebar().update(t);
+                msg(s, t.getName() + " 的元素設為 " + (d.element.isEmpty() ? "無" : d.element), NamedTextColor.GREEN);
+            }
+            case "xp" -> {
+                Integer n = number(s, a, 1, "用法：/ms xp <數量> [玩家]（負數＝扣除）");
+                if (n == null) return true;
+                Player t = target(s, a, 2);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                d.xpTotal = Math.max(d.xpSpent, Math.min(PlayerData.XP_CAP, d.xpTotal + n));
+                msg(s, t.getName() + " 修為累計 " + d.xpTotal + "/" + PlayerData.XP_CAP
+                        + "，可用 " + d.xpAvailable(), NamedTextColor.GREEN);
+            }
+            case "stone" -> {
+                if (a.length < 3) {
+                    msg(s, "用法：/ms stone <low|mid|high> <數量> [玩家]", NamedTextColor.RED);
+                    return true;
+                }
+                Integer n = number(s, a, 2, "用法：/ms stone <low|mid|high> <數量> [玩家]");
+                if (n == null) return true;
+                Player t = target(s, a, 3);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                switch (a[1].toLowerCase()) {
+                    case "low" -> d.stoneLow = Math.max(0, d.stoneLow + n);
+                    case "mid" -> d.stoneMid = Math.max(0, d.stoneMid + n);
+                    case "high" -> d.stoneHigh = Math.max(0, d.stoneHigh + n);
+                    default -> {
+                        msg(s, "階級請用 low、mid 或 high。", NamedTextColor.RED);
+                        return true;
+                    }
+                }
+                msg(s, t.getName() + " 魔法石：" + d.stoneLow + "/" + d.stoneMid + "/" + d.stoneHigh,
+                        NamedTextColor.GREEN);
+            }
+            case "resetall" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                d.element = "";
+                d.xpTotal = 0;
+                d.xpSpent = 0;
+                d.stoneLow = 0;
+                d.stoneMid = 0;
+                d.stoneHigh = 0;
+                d.gold = 0;
+                plugin.stats().fill(t);
+                plugin.city().teleportToCity(t);
+                msg(s, "已重置 " + t.getName() + " 的所有資料。", NamedTextColor.GREEN);
+            }
+            case "setcity" -> {
+                if (!(s instanceof Player p)) {
+                    msg(s, "只有玩家能用。", NamedTextColor.RED);
+                    return true;
+                }
+                plugin.city().setCity(p.getLocation());
+                msg(s, "主城位置已設定為你目前的位置。", NamedTextColor.GREEN);
+            }
+            case "tpcity" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                plugin.city().teleportToCity(t);
+            }
+            case "circle" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                t.getInventory().addItem(MagicCircle.create());
+                msg(s, "已給 " + t.getName() + " 一個魔法陣。", NamedTextColor.GREEN);
+            }
+            default -> help(s);
+        }
+        return true;
+    }
+
+    private boolean element(CommandSender s) {
+        if (!(s instanceof Player p)) {
+            msg(s, "只有玩家能用。", NamedTextColor.RED);
+            return true;
+        }
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return true;
+        if (!d.element.isEmpty()) {
+            msg(s, "你已經選擇了元素。切換元素的功能之後再做。", NamedTextColor.GRAY);
+            return true;
+        }
+        ElementMenu.open(p);
+        return true;
+    }
+
+    private boolean circle(CommandSender s) {
+        if (!(s instanceof Player p)) {
+            msg(s, "只有玩家能用。", NamedTextColor.RED);
+            return true;
+        }
+        if (MagicCircle.giveIfMissing(p)) {
+            msg(s, "已重新領取魔法陣。", NamedTextColor.LIGHT_PURPLE);
+        } else {
+            msg(s, "你身上已經有魔法陣了。", NamedTextColor.GRAY);
+        }
+        return true;
+    }
+
+    private void help(CommandSender s) {
+        msg(s, "/ms info|heal|god|tpcity|circle|resetall [玩家]", NamedTextColor.GRAY);
+        msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]", NamedTextColor.GRAY);
+        msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
+    }
+
+    private Player target(CommandSender s, String[] a, int idx) {
+        Player t = null;
+        if (a.length > idx) {
+            t = Bukkit.getPlayerExact(a[idx]);
+            if (t == null) {
+                msg(s, "找不到玩家 " + a[idx], NamedTextColor.RED);
+                return null;
+            }
+        } else if (s instanceof Player p) {
+            t = p;
+        } else {
+            msg(s, "請指定玩家。", NamedTextColor.RED);
+            return null;
+        }
+        if (plugin.data().get(t) == null) {
+            msg(s, "該玩家資料尚未載入。", NamedTextColor.RED);
+            return null;
+        }
+        return t;
+    }
+
+    private Integer number(CommandSender s, String[] a, int idx, String usage) {
+        if (a.length <= idx) {
+            msg(s, usage, NamedTextColor.RED);
+            return null;
+        }
+        try {
+            return Integer.parseInt(a[idx]);
+        } catch (NumberFormatException ex) {
+            msg(s, usage, NamedTextColor.RED);
+            return null;
+        }
+    }
+
+    private void msg(CommandSender s, String text, NamedTextColor color) {
+        s.sendMessage(Component.text(text, color));
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
+        List<String> out = new ArrayList<>();
+        if (!cmd.getName().equalsIgnoreCase("ms") || !s.hasPermission("magicsurvival.admin")) return out;
+        if (a.length == 1) {
+            for (String x : SUBS) if (x.startsWith(a[0].toLowerCase())) out.add(x);
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("stone")) {
+            out.addAll(List.of("low", "mid", "high"));
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("element")) {
+            out.addAll(List.of("fire", "none"));
+        }
+        return out;
+    }
+}

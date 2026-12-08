@@ -1,0 +1,83 @@
+package com.magicsurvival;
+
+import com.magicsurvival.command.AdminCommand;
+import com.magicsurvival.core.CityService;
+import com.magicsurvival.core.MagicCircle;
+import com.magicsurvival.core.SidebarService;
+import com.magicsurvival.core.StatsService;
+import com.magicsurvival.data.DataStore;
+import com.magicsurvival.data.PlayerData;
+import com.magicsurvival.listener.CircleListener;
+import com.magicsurvival.listener.CombatListener;
+import com.magicsurvival.listener.PlayerListener;
+import com.magicsurvival.ui.ElementMenu;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class MagicSurvivalPlugin extends JavaPlugin {
+    private DataStore data;
+    private StatsService stats;
+    private CityService city;
+    private SidebarService sidebar;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        MagicCircle.init(this);
+        data = new DataStore(this);
+        stats = new StatsService(this);
+        city = new CityService(this);
+        sidebar = new SidebarService(this);
+
+        Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new CircleListener(this), this);
+
+        AdminCommand cmd = new AdminCommand(this);
+        for (String name : new String[]{"ms", "element", "circle"}) {
+            if (getCommand(name) != null) {
+                getCommand(name).setExecutor(cmd);
+                getCommand(name).setTabCompleter(cmd);
+            }
+        }
+
+        Bukkit.getScheduler().runTaskTimer(this, stats::tick, 5L, 5L);
+        Bukkit.getScheduler().runTaskTimer(this, sidebar::updateAll, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, data::saveAll, 6000L, 6000L);
+
+        // 支援 /reload：已在線的玩家重新建立資料
+        for (Player p : Bukkit.getOnlinePlayers()) setupPlayer(p);
+        getLogger().info("MagicSurvival 已啟用。");
+    }
+
+    @Override
+    public void onDisable() {
+        if (data != null) data.saveAll();
+    }
+
+    /** 玩家進入時的初始化。 */
+    public void setupPlayer(Player p) {
+        PlayerData d = data.load(p);
+        MagicCircle.giveIfMissing(p);
+        sidebar.create(p);
+        stats.sync(p, d);
+        if (!d.visited || d.element.isEmpty()) {
+            d.visited = true;
+            city.teleportToCity(p);
+        }
+        if (d.element.isEmpty()) {
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                PlayerData now = data.get(p);
+                if (p.isOnline() && now != null && now.element.isEmpty()) {
+                    ElementMenu.open(p);
+                }
+            }, 20L);
+        }
+    }
+
+    public DataStore data() { return data; }
+    public StatsService stats() { return stats; }
+    public CityService city() { return city; }
+    public SidebarService sidebar() { return sidebar; }
+}

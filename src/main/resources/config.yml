@@ -1,0 +1,19 @@
+# 主城位置。留空世界名稱時，使用第一個世界的出生點。用 /ms setcity 設定。
+city:
+  world: ""
+  x: 0.0
+  y: 64.0
+  z: 0.0
+  yaw: 0.0
+  pitch: 0.0
+  # 未選元素的玩家只能待在主城中心這個半徑內（格）
+  radius: 48
+
+# 【草稿】戰鬥狀態：受傷或造成傷害後幾秒內視為戰鬥中
+combat-seconds: 5
+# 【草稿】脫戰後每秒回復最大生命的百分比
+hp-regen-percent: 2.0
+# 脫離戰鬥時的回魔倍率（已定稿）
+out-of-combat-mana-multiplier: 3.0
+# 回城詠唱秒數（已定稿）
+return-cast-seconds: 5
