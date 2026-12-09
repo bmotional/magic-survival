@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "magicsurvival:item/skill_fire_dash"
+ }
+}

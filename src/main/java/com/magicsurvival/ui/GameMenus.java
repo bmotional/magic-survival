@@ -45,6 +45,17 @@ public class GameMenus implements Listener {
         return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
     }
 
+    /** 有材質包時用自製圖示（skill_<id>），沒載入就用原版物品。 */
+    private ItemStack icon(Player p, String id, Material fallback, String name, NamedTextColor c, List<Component> lore) {
+        ItemStack it = item(fallback, name, c, lore);
+        if (plugin.stats().usesOrb(p)) {
+            ItemMeta m = it.getItemMeta();
+            m.setItemModel(new org.bukkit.NamespacedKey("magicsurvival", "skill_" + id));
+            it.setItemMeta(m);
+        }
+        return it;
+    }
+
     private static ItemStack item(Material m, String name, NamedTextColor c, List<Component> lore) {
         ItemStack it = new ItemStack(m);
         ItemMeta meta = it.getItemMeta();
@@ -94,7 +105,8 @@ public class GameMenus implements Listener {
                 lore.add(t("右鍵：裝備到技能槽", NamedTextColor.YELLOW));
             }
             h.ids[slot] = def.id();
-            inv.setItem(slot, item(lv > 0 ? def.icon() : Material.BARRIER, def.name(), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.DARK_GRAY, lore));
+            inv.setItem(slot, lv > 0 ? icon(p, def.id(), def.icon(), def.name(), NamedTextColor.GOLD, lore)
+                    : item(Material.BARRIER, def.name() + "（未解鎖）", NamedTextColor.DARK_GRAY, lore));
             slot++;
         }
         String[] lab = {"上", "右", "下", "左"};
@@ -102,10 +114,10 @@ public class GameMenus implements Listener {
         for (int i = 0; i < 4; i++) {
             Skills.Def def = d.slots[i].isEmpty() ? null : Skills.get(d.slots[i]);
             h.ids[sp[i]] = "slot" + i;
-            inv.setItem(sp[i], item(def == null ? Material.GRAY_STAINED_GLASS_PANE : def.icon(),
-                    "技能槽（" + lab[i] + "）：" + (def == null ? "空" : def.name()),
-                    def == null ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD,
-                    List.of(t("點擊卸下", NamedTextColor.GRAY))));
+            String sn = "技能槽（" + lab[i] + "）：" + (def == null ? "空" : def.name());
+            inv.setItem(sp[i], def == null
+                    ? item(Material.GRAY_STAINED_GLASS_PANE, sn, NamedTextColor.DARK_GRAY, List.of(t("點擊卸下", NamedTextColor.GRAY)))
+                    : icon(p, def.id(), def.icon(), sn, NamedTextColor.GOLD, List.of(t("點擊卸下", NamedTextColor.GRAY))));
         }
     }
 
@@ -140,7 +152,7 @@ public class GameMenus implements Listener {
                 int slot = row * 9 + col;
                 int lv = d.tl(def.id());
                 h.ids[slot] = def.id();
-                inv.setItem(slot, item(def.icon(), def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+                inv.setItem(slot, icon(p, def.id(), def.icon(), def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
                         lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY,
                         List.of(t("每級：" + def.perLevel(), NamedTextColor.GRAY))));
             }

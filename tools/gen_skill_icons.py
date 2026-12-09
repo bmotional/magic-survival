@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""用程式畫技能與天賦圖示（發光線條風格，64x64），暫代 AI 生成圖；之後有正式圖只要放進 art/skills/<名稱>.png 就會覆蓋。
+輸出：textures/item/skill_<id>.png、models/item/skill_<id>.json、items/skill_<id>.json
+"""
+import json
+import math
+import os
+
+from PIL import Image, ImageDraw, ImageFilter
+
+HERE = os.path.dirname(__file__)
+OUT = os.path.join(HERE, "..", "resourcepack", "assets", "magicsurvival")
+ART = os.path.join(HERE, "..", "art", "skills")
+S = 64
+K = 8                      # 超取樣倍率
+W = S * K
+
+COL = {"fire": (255, 130, 40), "atk": (255, 90, 70), "life": (110, 230, 120), "cast": (90, 170, 255), "move": (190, 130, 255)}
+
+
+def pt(x, y):
+    return (x * K, y * K)
+
+
+def new():
+    im = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    return im, ImageDraw.Draw(im)
+
+
+def ln(d, pts, w=2.2, col=(255, 255, 255, 255)):
+    d.line([pt(*p) for p in pts], fill=col, width=int(w * K), joint="curve")
+
+
+def circle(d, c, r, w=2.2, col=(255, 255, 255, 255)):
+    d.ellipse([pt(c[0] - r, c[1] - r), pt(c[0] + r, c[1] + r)], outline=col, width=int(w * K))
+
+
+def arc(d, c, r, a0, a1, w=2.2, col=(255, 255, 255, 255)):
+    d.arc([pt(c[0] - r, c[1] - r), pt(c[0] + r, c[1] + r)], a0, a1, fill=col, width=int(w * K))
+
+
+def poly(d, pts, w=2.2, col=(255, 255, 255, 255), close=True):
+    p = list(pts) + ([pts[0]] if close else [])
+    ln(d, p, w, col)
+
+
+def flame(d, cx, base, h, wd):
+    """一簇火焰輪廓。"""
+    pts = [(cx, base), (cx - wd, base - h * 0.35), (cx - wd * 0.5, base - h * 0.6), (cx - wd * 0.15, base - h * 0.55),
+           (cx, base - h), (cx + wd * 0.35, base - h * 0.6), (cx + wd, base - h * 0.35), (cx, base)]
+    poly(d, pts, 2.2)
+
+
+def star(d, c, r1, r2, n=8, w=2.0):
+    pts = []
+    for i in range(n * 2):
+        a = math.pi * i / n - math.pi / 2
+        r = r1 if i % 2 == 0 else r2
+        pts.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a)))
+    poly(d, pts, w)
+
+
+def drop(d, cx, cy, r):
+    pts = [(cx, cy - r * 1.5)]
+    for i in range(0, 181, 15):
+        a = math.radians(i)
+        pts.append((cx + r * math.sin(a) * (-1 if False else 1) * math.cos(0), cy + r * 0.3 - r * math.cos(a) * 0.0))
+    # 水滴：尖頭加圓底
+    pts = [(cx, cy - r * 1.6), (cx - r * 0.9, cy - r * 0.1)]
+    for i in range(0, 181, 20):
+        a = math.radians(180 - i)
+        pts.append((cx + r * math.cos(a) * 1.0, cy + r * 0.45 + r * 0.9 * math.sin(math.radians(i)) * 1.0 - r * 0.55))
+    pts += [(cx + r * 0.9, cy - r * 0.1)]
+    poly(d, pts, 2.2)
+
+
+# ---- 各圖示 ----
+def i_ember_pillar(d):
+    flame(d, 32, 52, 38, 11)
+    ln(d, [(20, 52), (44, 52)], 2.2)
+    ln(d, [(22, 57), (42, 57)], 1.6)
+
+
+def i_blast(d):
+    circle(d, (32, 32), 8)
+    circle(d, (32, 32), 17, 1.8)
+    for i in range(12):
+        a = math.pi * 2 * i / 12
+        ln(d, [(32 + 21 * math.cos(a), 32 + 21 * math.sin(a)), (32 + 27 * math.cos(a), 32 + 27 * math.sin(a))], 2.0)
+
+
+def i_meteor(d):
+    circle(d, (40, 40), 11)
+    circle(d, (40, 40), 5, 1.8)
+    for off in (-6, 0, 6):
+        ln(d, [(30 + off, 30 - off), (10 + off, 10 - off)], 2.0)
+
+
+def i_shower(d):
+    for (x, y) in ((22, 26), (38, 40), (46, 20)):
+        circle(d, (x, y), 5, 2.0)
+        ln(d, [(x - 4, y - 4), (x - 14, y - 14)], 1.8)
+    ln(d, [(14, 54), (50, 54)], 1.6)
+
+
+def i_dash(d):
+    poly(d, [(46, 32), (28, 14), (28, 25), (12, 25), (12, 39), (28, 39), (28, 50)], 2.2)
+    for y in (24, 32, 40):
+        ln(d, [(56, y), (48, y)], 1.8)
+
+
+def i_detonate(d):
+    star(d, (32, 32), 24, 10, 10)
+    circle(d, (32, 32), 5, 1.8)
+
+
+def i_spell(d):
+    star(d, (32, 32), 22, 9, 5)
+    circle(d, (32, 32), 4, 1.6)
+
+
+def i_element(d):
+    flame(d, 32, 54, 44, 14)
+    flame(d, 32, 48, 24, 7)
+
+
+def i_crit_rate(d):
+    circle(d, (32, 32), 18)
+    ln(d, [(32, 6), (32, 22)], 2.0)
+    ln(d, [(32, 42), (32, 58)], 2.0)
+    ln(d, [(6, 32), (22, 32)], 2.0)
+    ln(d, [(42, 32), (58, 32)], 2.0)
+    circle(d, (32, 32), 3, 1.6)
+
+
+def i_crit_dmg(d):
+    star(d, (32, 32), 26, 8, 6)
+
+
+def i_vitality(d):
+    pts = []
+    for i in range(0, 361, 10):
+        t = math.radians(i)
+        x = 16 * math.sin(t) ** 3
+        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+        pts.append((32 + x * 1.5, 34 + y * 1.5))
+    poly(d, pts, 2.2)
+
+
+def i_guard(d):
+    poly(d, [(32, 8), (52, 15), (50, 36), (32, 56), (14, 36), (12, 15)], 2.4)
+    ln(d, [(32, 16), (32, 46)], 1.8)
+    ln(d, [(20, 28), (44, 28)], 1.8)
+
+
+def i_cooldown(d):
+    circle(d, (32, 32), 22)
+    ln(d, [(32, 32), (32, 18)], 2.2)
+    ln(d, [(32, 32), (43, 38)], 2.2)
+    for i in range(12):
+        a = math.pi * 2 * i / 12
+        ln(d, [(32 + 19 * math.cos(a), 32 + 19 * math.sin(a)), (32 + 22 * math.cos(a), 32 + 22 * math.sin(a))], 1.6)
+
+
+def i_mana_cap(d):
+    drop(d, 32, 36, 14)
+    ln(d, [(32, 34), (32, 48)], 2.0)
+    ln(d, [(25, 41), (39, 41)], 2.0)
+
+
+def i_mana_regen(d):
+    drop(d, 32, 34, 11)
+    arc(d, (32, 36), 22, 200, 340, 2.2)
+    poly(d, [(50, 32), (54, 42), (44, 40)], 1.8, close=False)
+    arc(d, (32, 36), 22, 20, 160, 2.2)
+    poly(d, [(14, 40), (10, 30), (20, 32)], 1.8, close=False)
+
+
+def i_mana_save(d):
+    drop(d, 32, 36, 14)
+    ln(d, [(25, 42), (39, 42)], 2.2)
+
+
+def i_range(d):
+    for r in (8, 16, 24):
+        circle(d, (32, 32), r, 1.8)
+    for i in range(4):
+        a = math.pi / 2 * i
+        ln(d, [(32 + 24 * math.cos(a), 32 + 24 * math.sin(a)), (32 + 29 * math.cos(a), 32 + 29 * math.sin(a))], 2.0)
+
+
+def i_move(d):
+    for x in (14, 28, 42):
+        poly(d, [(x, 16), (x + 14, 32), (x, 48)], 2.4, close=False)
+
+
+ICONS = {
+    "ember_pillar": ("fire", i_ember_pillar), "blast": ("fire", i_blast), "meteor": ("fire", i_meteor),
+    "meteor_shower": ("fire", i_shower), "fire_dash": ("fire", i_dash), "detonate": ("fire", i_detonate),
+    "spell_mastery": ("atk", i_spell), "element_boost": ("atk", i_element), "crit_rate": ("atk", i_crit_rate),
+    "crit_damage": ("atk", i_crit_dmg), "vitality": ("life", i_vitality), "guard": ("life", i_guard),
+    "cooldown": ("cast", i_cooldown), "mana_cap": ("cast", i_mana_cap), "mana_regen": ("cast", i_mana_regen),
+    "mana_save": ("cast", i_mana_save), "range": ("move", i_range), "move_speed": ("move", i_move),
+}
+
+
+def render(cat, fn):
+    base, d = new()
+    fn(d)
+    mask = base.getchannel("A")
+    col = COL[cat]
+    # 底：暗色圓形徽章
+    bg = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(bg)
+    bd.ellipse([pt(3, 3), pt(61, 61)], fill=(16, 10, 20, 215), outline=tuple(int(c * 0.55) for c in col) + (255,), width=int(1.6 * K))
+    # 光暈
+    glow = mask.filter(ImageFilter.GaussianBlur(3.2 * K))
+    gl = Image.new("RGBA", (W, W), col + (0,))
+    gl.putalpha(glow.point(lambda v: min(255, int(v * 1.1))))
+    # 線條：中心偏白，外緣為屬性色
+    core = mask.filter(ImageFilter.MinFilter(K + 1))
+    line = Image.new("RGBA", (W, W), col + (0,))
+    line.putalpha(mask)
+    white = Image.new("RGBA", (W, W), (255, 245, 225, 0))
+    white.putalpha(core)
+    out = Image.alpha_composite(bg, gl)
+    out = Image.alpha_composite(out, line)
+    out = Image.alpha_composite(out, white)
+    return out.resize((S, S), Image.LANCZOS)
+
+
+def main():
+    tex = os.path.join(OUT, "textures", "item")
+    os.makedirs(ART, exist_ok=True)
+    for id_, (cat, fn) in ICONS.items():
+        override = os.path.join(ART, id_ + ".png")
+        im = Image.open(override).convert("RGBA").resize((S * 2, S * 2), Image.LANCZOS) if os.path.exists(override) else render(cat, fn)
+        name = "skill_" + id_
+        im.save(os.path.join(tex, name + ".png"))
+        with open(os.path.join(OUT, "models", "item", name + ".json"), "w", encoding="utf-8") as fh:
+            json.dump({"parent": "minecraft:item/generated", "textures": {"layer0": "magicsurvival:item/" + name}}, fh, indent=1)
+        with open(os.path.join(OUT, "items", name + ".json"), "w", encoding="utf-8") as fh:
+            json.dump({"model": {"type": "minecraft:model", "model": "magicsurvival:item/" + name}}, fh, indent=1)
+    print("icons:", len(ICONS))
+
+
+if __name__ == "__main__":
+    main()
