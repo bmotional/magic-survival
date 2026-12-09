@@ -18,6 +18,7 @@ public class WheelService {
     private static final double DEAD_ZONE = 8.0;
     /** 超過這麼久沒收到右鍵事件，視為已放開。 */
     private static final long RELEASE_MS = 450;
+    private static final net.kyori.adventure.key.Key WHEEL_FONT = net.kyori.adventure.key.Key.key("magicsurvival", "wheel");
     private static final String[] ARROW = {"↑", "→", "↓", "←"};
 
     private final MagicSurvivalPlugin plugin;
@@ -89,6 +90,7 @@ public class WheelService {
             sec = Math.abs(dy) > Math.abs(dp) ? (dy > 0 ? 1 : 3) : (dp > 0 ? 2 : 0);
         }
         st.sector = sec;
+        // 四個技能的名稱、冷卻、魔力狀態：顯示在動作列（輪盤圖在畫面中央）
         Component line = Component.empty();
         for (int i = 0; i < 4; i++) {
             Skills.Def def = d.slots[i].isEmpty() ? null : Skills.get(d.slots[i]);
@@ -104,9 +106,32 @@ public class WheelService {
             if (sel) part = part.decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
             line = line.append(part);
         }
-        p.showTitle(Title.title(Component.empty(), line,
-                Title.Times.times(Duration.ZERO, Duration.ofMillis(300), Duration.ZERO)));
-        p.sendActionBar(Component.text(sec < 0 ? "按住右鍵、轉動視角選擇，放開確認（中央＝取消）" : "放開右鍵確認", NamedTextColor.YELLOW));
+        if (plugin.stats().usesOrb(p)) {
+            // 材質包輪盤：底圖 + 選中扇區。標題只有單行，所以 2x2 的上下排用不同 ascent，
+            // 排與排之間用負空白退回起點。每片前進 17、接縫退 1，一排 32。
+            // 垂直置中：標題在 (畫面中心, 文字頂 −10)，基線在頂下 7，故 ascent 取 16−3＝13（見 gen_wheel.py）。
+            String seam = "\uE7F1", back = "\uE7F2";
+            StringBuilder sb = new StringBuilder();
+            appendBlock(sb, 0xE700, seam, back);
+            if (sec >= 0) {
+                sb.append(back);
+                appendBlock(sb, 0xE710 + 0x10 * sec, seam, back);
+            }
+            Component wheel = Component.text(sb.toString()).font(WHEEL_FONT).color(NamedTextColor.WHITE);
+            p.showTitle(Title.title(wheel, Component.empty(),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(300), Duration.ZERO)));
+            p.sendActionBar(line);
+        } else {
+            p.showTitle(Title.title(Component.empty(), line,
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(300), Duration.ZERO)));
+            p.sendActionBar(Component.text(sec < 0 ? "按住右鍵、轉動視角選擇，放開確認（中央＝取消）" : "放開右鍵確認", NamedTextColor.YELLOW));
+        }
+    }
+
+    /** 一個 2x2 區塊：左上、右上、（退回一排）左下、右下，結尾停在一排寬（32）的位置。 */
+    private static void appendBlock(StringBuilder sb, int base, String seam, String back) {
+        sb.appendCodePoint(base).append(seam).appendCodePoint(base + 1).append(seam).append(back);
+        sb.appendCodePoint(base + 2).append(seam).appendCodePoint(base + 3).append(seam);
     }
 
     private static double wrap(double a) {
