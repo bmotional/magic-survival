@@ -129,7 +129,7 @@ public class FortressService implements Listener {
     // ------------------------------------------------------------ 建造
 
     /** 在 at 位置（腳下）蓋一間 9×9 小木屋，門朝玩家面對方向的反側。回傳 id。 */
-    public String place(Location at) {
+    public String place(Location at, String boss) {
         World w = at.getWorld();
         int cx = at.getBlockX(), cy = at.getBlockY() - 1, cz = at.getBlockZ();
         for (int x = -4; x <= 4; x++) {
@@ -168,6 +168,7 @@ public class FortressService implements Listener {
         String id = "f" + (System.currentTimeMillis() % 100000000L);
         Fort f = new Fort();
         f.id = id;
+        f.boss = boss.equals("minotaur") ? "minotaur" : "troll";
         f.base = new Location(w, cx + 0.5, cy + 1, cz + 0.5);
         forts.put(id, f);
         save();
@@ -178,11 +179,15 @@ public class FortressService implements Listener {
     private void label(Fort f) {
         Location l = f.base.clone().add(0, 2.6, -1.5);
         TextDisplay td = f.base.getWorld().spawn(l, TextDisplay.class, e -> {
-            e.text(Component.text("巨魔要塞\n右鍵講台開啟面板", NamedTextColor.GOLD));
+            e.text(Component.text(name(f) + "要塞\n右鍵講台開啟面板", NamedTextColor.GOLD));
             e.setBillboard(Display.Billboard.CENTER);
             e.setPersistent(true);
             e.addScoreboardTag("ms_fort_label_" + f.id);
         });
+    }
+
+    private static String name(Fort f) {
+        return f.boss.equals("minotaur") ? "彌諾陶洛斯" : "巨魔";
     }
 
     private void removeLabel(Fort f) {
@@ -312,7 +317,7 @@ public class FortressService implements Listener {
 
     private void open(Fort f, Player p) {
         Holder h = new Holder(f);
-        h.inv = Bukkit.createInventory(h, 27, Component.text("巨魔要塞"));
+        h.inv = Bukkit.createInventory(h, 27, Component.text(name(f) + "要塞"));
         render(h);
         p.openInventory(h.inv);
     }
@@ -322,7 +327,7 @@ public class FortressService implements Listener {
         Inventory inv = h.inv;
         inv.clear();
         inv.setItem(4, item(Material.IRON_BLOCK,
-                "要塞：巨魔", NamedTextColor.GOLD, "首領階級：白", "難度：簡單", "全隊共用死亡機會：6",
+                "要塞：" + name(f), NamedTextColor.GOLD, "首領階級：" + (f.boss.equals("minotaur") ? "紅" : "白"), "難度：簡單", "全隊共用死亡機會：6",
                 "首領血量每多一人 +50%"));
         int slot = 10;
         for (UUID u : f.party) {
@@ -390,7 +395,7 @@ public class FortressService implements Listener {
                         if (!(aud instanceof Player pl)) return;
                         join(f, pl);
                     }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofSeconds(60)).build()));
-            q.sendMessage(Component.text(leader.getName() + " 邀請你攻堅巨魔要塞。", NamedTextColor.GOLD)
+            q.sendMessage(Component.text(leader.getName() + " 邀請你攻堅" + name(f) + "要塞。", NamedTextColor.GOLD)
                     .append(Component.text(" ")).append(accept).append(Component.text("（60 秒內有效）", NamedTextColor.GRAY)));
         }
         leader.sendMessage(Component.text(n == 0 ? "附近沒有可邀請的玩家。" : "已邀請 " + n + " 位玩家。", NamedTextColor.YELLOW));
@@ -441,7 +446,7 @@ public class FortressService implements Listener {
             party.add(m);
         }
         if (party.isEmpty()) return;
-        String err = plugin.dungeon().enter(party, f.id);
+        String err = plugin.dungeon().enter(party, f.id, f.boss);
         if (err != null) {
             leader.sendMessage(Component.text(err, NamedTextColor.RED));
             f.confirmUntil = 0;

@@ -214,11 +214,12 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 java.util.List<Player> party = new java.util.ArrayList<>();
                 if (a.length > 1 && a[1].equalsIgnoreCase("all")) party.addAll(plugin.getServer().getOnlinePlayers());
                 else if (s instanceof Player p) party.add(p);
-                String err = plugin.dungeon().enter(party);
-                msg(s, err == null ? "巨魔副本開始（" + party.size() + " 人）。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED);
+                String bossArg = a.length > 2 ? a[2] : (a.length > 1 && !a[1].equalsIgnoreCase("all") ? a[1] : "troll");
+                String err = plugin.dungeon().enter(party, null, bossArg);
+                msg(s, err == null ? "副本開始（" + party.size() + " 人）。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED);
             }
             case "fort" -> {
-                String sub = a.length > 1 ? a[1].toLowerCase() : "place";
+                String sub = a.length > 1 ? a[1].toLowerCase() : "place";   // place [troll|minotaur]
                 if (sub.equals("list")) {
                     var l = plugin.fort().list();
                     msg(s, l.isEmpty() ? "沒有要塞。" : String.join("、", l), NamedTextColor.YELLOW);
@@ -226,7 +227,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     msg(s, plugin.fort().remove(a[2]) ? "已移除（木屋保留為一般建築）。" : "找不到這個要塞代號。", NamedTextColor.YELLOW);
                 } else if (s instanceof Player p) {
                     Location at = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(7));
-                    String id = plugin.fort().place(at);
+                    String id = plugin.fort().place(at, a.length > 2 ? a[2] : (a.length > 1 && !a[1].equalsIgnoreCase("place") ? a[1] : "troll"));
                     msg(s, "已在前方放置巨魔要塞 " + id + "。門朝南（z+），講台在木屋北側內。走進去右鍵講台。", NamedTextColor.GREEN);
                 }
             }
@@ -360,8 +361,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
         msg(s, "/ms dummy [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
-        msg(s, "/ms fort [place|list|remove 代號]（放置巨魔要塞小木屋）", NamedTextColor.GRAY);
-        msg(s, "/ms dungeon [all]（進入巨魔副本；all＝全體在線玩家）", NamedTextColor.GRAY);
+        msg(s, "/ms fort [place] [troll|minotaur]、/ms fort list、/ms fort remove 代號（放置要塞小木屋）", NamedTextColor.GRAY);
+        msg(s, "/ms dungeon [all] [troll|minotaur]（進入副本；all＝全體在線玩家）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
     }
 

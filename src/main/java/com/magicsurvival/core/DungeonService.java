@@ -12,7 +12,9 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.IronGolem;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -32,7 +34,9 @@ public class DungeonService implements Listener {
     private static final long MELEE_CD = 2000, SLAM_CD = 10000, ROCK_CD = 8000;
 
     private final MagicSurvivalPlugin plugin;
-    private IronGolem troll;
+    private Mob troll;
+    private String bossId = "troll";
+    private String bossName = "巨魔";
     private BossBar bar;
     private BukkitRunnable ai;
     private long nextMelee, nextSlam, nextRock;
@@ -105,7 +109,13 @@ public class DungeonService implements Listener {
     }
 
     public String enter(List<Player> party, String fort) {
-        if (active()) return "巨魔副本正在進行中。";
+        return enter(party, fort, "troll");
+    }
+
+    public String enter(List<Player> party, String fort, String boss) {
+        if (active()) return "副本正在進行中。";
+        bossId = boss.equals("minotaur") ? "minotaur" : "troll";
+        bossName = bossId.equals("minotaur") ? "彌諾陶洛斯" : "巨魔";
         fortId = fort;
         origin.clear();
         center = arenaCenter();
@@ -116,22 +126,24 @@ public class DungeonService implements Listener {
             plugin.city().cancelCast(p, null);
             origin.put(p.getUniqueId(), p.getLocation().clone());
             p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
-            p.sendMessage(Component.text("你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
+            p.sendMessage(Component.text(bossId.equals("minotaur") ? "你踏進了彌諾陶洛斯的競技場……" : "你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
         }
-        double hp = 400 * (1 + 0.5 * (n - 1));
-        troll = w.spawn(center.clone().add(0, 0.2, -HALF + 6), IronGolem.class, g -> {
-            g.setPlayerCreated(false);
-            g.getAttribute(Attribute.SCALE).setBaseValue(1.3);
-            g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(hp);
-            g.setHealth(hp);
-            g.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.22);
-            g.customName(Component.text("巨魔", NamedTextColor.DARK_GREEN));
-            g.setCustomNameVisible(true);
-            g.setRemoveWhenFarAway(false);
-            g.setPersistent(false);
-            plugin.damage().markTarget(g);
-        });
-        bar = BossBar.bossBar(Component.text("巨魔", NamedTextColor.DARK_GREEN), 1f, BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
+        boolean mino = bossId.equals("minotaur");
+        double hp = (mino ? 600 : 400) * (1 + 0.5 * (n - 1));
+        Mob g = (Mob) w.spawnEntity(center.clone().add(0, 0.2, -HALF + 6), mino ? EntityType.RAVAGER : EntityType.IRON_GOLEM);
+        if (g instanceof IronGolem ig) ig.setPlayerCreated(false);
+        g.getAttribute(Attribute.SCALE).setBaseValue(mino ? 1.15 : 1.3);
+        g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(hp);
+        g.setHealth(hp);
+        g.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(mino ? 0.28 : 0.22);
+        NamedTextColor nc = mino ? NamedTextColor.DARK_RED : NamedTextColor.DARK_GREEN;
+        g.customName(Component.text(bossName, nc));
+        g.setCustomNameVisible(true);
+        g.setRemoveWhenFarAway(false);
+        g.setPersistent(false);
+        plugin.damage().markTarget(g);
+        troll = g;
+        bar = BossBar.bossBar(Component.text(bossName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
         chances = START_CHANCES;
         nextMelee = nextSlam = nextRock = System.currentTimeMillis() + 3000;
         casting = false;
@@ -191,7 +203,8 @@ public class DungeonService implements Listener {
         if (now >= nextSlam && dist < 6) {
             slam();
         } else if (now >= nextRock && dist > 5) {
-            rock(near);
+            if (bossId.equals("minotaur")) charge(near);
+            else rock(near);
         } else if (now >= nextMelee && dist < 3.6) {
             nextMelee = now + MELEE_CD;
             troll.swingMainHand();
@@ -234,6 +247,48 @@ public class DungeonService implements Listener {
                 c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.6f);
                 for (Player p : inside()) {
                     if (p.getLocation().distance(c) <= 3.5) plugin.stats().damage(p, 4);
+                }
+                troll.setAI(true);
+                casting = false;
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    /** 彌諾陶洛斯衝撞：1 秒預警（地面長條）後直線衝出，路徑上的玩家吃 5 點。 */
+    private void charge(Player target) {
+        casting = true;
+        nextRock = System.currentTimeMillis() + 12000;
+        Location from = troll.getLocation().clone();
+        org.bukkit.util.Vector dir = target.getLocation().toVector().subtract(from.toVector()).setY(0);
+        if (dir.lengthSquared() < 1e-4) dir = new org.bukkit.util.Vector(0, 0, 1);
+        dir.normalize();
+        final org.bukkit.util.Vector d = dir;
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.getX(), d.getZ()));
+        Location mid = from.clone().add(d.clone().multiply(7));
+        mid.setY(center.getY());
+        Markers.removeLater(plugin, Markers.box(plugin, mid, 3.0, 14.0, yaw, null), 22);
+        troll.setAI(false);
+        troll.getWorld().playSound(from, Sound.ENTITY_RAVAGER_ROAR, 1f, 1.0f);
+        java.util.Set<java.util.UUID> hit = new java.util.HashSet<>();
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    cancel();
+                    return;
+                }
+                t++;
+                if (t < 20) return;
+                if (t < 20 + 12) {
+                    troll.setVelocity(d.clone().multiply(1.1).setY(-0.1));
+                    troll.getWorld().spawnParticle(Particle.CLOUD, troll.getLocation(), 6, 0.6, 0.1, 0.6, 0.02);
+                    for (Player p : inside()) {
+                        if (p.getLocation().distance(troll.getLocation()) < 2.6 && hit.add(p.getUniqueId())) plugin.stats().damage(p, 5);
+                    }
+                    return;
                 }
                 troll.setAI(true);
                 casting = false;
@@ -338,10 +393,11 @@ public class DungeonService implements Listener {
         for (Player p : in) {
             PlayerData d = plugin.data().get(p);
             if (d == null) continue;
-            d.bossKills.add("troll");
-            d.stoneMid += 2;
-            d.stoneLow += 8;
-            p.sendMessage(Component.text("巨魔倒下了！獲得 初階魔法石 ×8、中階魔法石 ×2。", NamedTextColor.GOLD));
+            d.bossKills.add(bossId);
+            boolean mino = bossId.equals("minotaur");
+            d.stoneMid += mino ? 4 : 2;
+            d.stoneLow += mino ? 12 : 8;
+            p.sendMessage(Component.text(bossName + "倒下了！獲得 初階魔法石 ×" + (mino ? 12 : 8) + "、中階魔法石 ×" + (mino ? 4 : 2) + "。", NamedTextColor.GOLD));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
