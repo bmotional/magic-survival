@@ -168,6 +168,23 @@ class AiLayers:
         far = np.abs(xx - self.cx) > 0.05 * N
         d = np.sqrt((xx - self.cx) ** 2 + (yy - self.cy) ** 2)
         self.r_in = float(d[opaque & far].min())
+        if self.gloss is not None:
+            self.gloss = self._fit_gloss(self.gloss)
+
+    def _fit_gloss(self, g):
+        """高光圖裡的圓通常比邊框開口大：量出圓的範圍，縮放並對齊到開口。"""
+        ys, xs = np.nonzero(g.max(axis=2) > 28)
+        if len(xs) == 0:
+            return g
+        gcx, gcy = (xs.min() + xs.max()) / 2.0, (ys.min() + ys.max()) / 2.0
+        gr = max(xs.max() - xs.min(), ys.max() - ys.min()) / 2.0
+        k = (self.r_in * 0.985) / gr          # 圖上 1 像素 → 輸出 k 像素
+        im = Image.fromarray(g.clip(0, 255).astype(np.uint8), "RGB")
+        # 輸出座標 (x,y) 對應原圖 ((x-cx)/k+gcx, (y-cy)/k+gcy)
+        a = 1.0 / k
+        out = im.transform((N, N), Image.AFFINE,
+                           (a, 0, gcx - self.cx * a, 0, a, gcy - self.cy * a), Image.BICUBIC)
+        return np.asarray(out).astype(np.float32)
 
     def render(self, hp, mp):
         cx, cy, r = self.cx, self.cy, self.r_in + 2 * SS   # 液體稍微塞到邊框底下，避免露縫
