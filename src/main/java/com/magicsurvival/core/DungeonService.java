@@ -19,6 +19,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -280,6 +281,19 @@ public class DungeonService implements Listener {
                 }
             }
         }, 20L * 8);
+    }
+
+    /** 競技場內不准原版自然生怪（黑暗、刷怪磚等）；只有程式自己生成的才算數。 */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent e) {
+        if (e.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
+        Location c = arenaCenter();
+        Location l = e.getLocation();
+        if (l.getWorld() == null || !l.getWorld().equals(c.getWorld())) return;
+        if (Math.abs(l.getX() - c.getX()) <= HALF + 2 && Math.abs(l.getZ() - c.getZ()) <= HALF + 2
+                && l.getY() >= c.getY() - 3 && l.getY() <= c.getY() + 12) {
+            e.setCancelled(true);
+        }
     }
 
     /** 巨魔的原版攻擊一律取消，傷害全由首領 AI 自己結算。 */

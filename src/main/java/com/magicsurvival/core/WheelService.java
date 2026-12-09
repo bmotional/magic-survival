@@ -13,17 +13,21 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** 右鍵輪盤（切換模式）：右鍵開啟 → 轉動視角選擇 → 再按右鍵確認，中央＝取消。 */
+/** 右鍵輪盤（按住模式）：按住右鍵開啟 → 轉動視角選擇 → 放開確認，中央＝取消。 */
 public class WheelService {
     private static final double DEAD_ZONE = 8.0;
+    /** 超過這麼久沒收到右鍵事件，視為已放開。 */
+    private static final long RELEASE_MS = 450;
     private static final String[] ARROW = {"↑", "→", "↓", "←"};
 
     private final MagicSurvivalPlugin plugin;
     private final Map<UUID, State> open = new HashMap<>();
+    private final Map<UUID, Long> lastWarn = new HashMap<>();
 
     private static final class State {
         final float yaw0, pitch0;
         int sector = -1;
+        long lastSeen = System.currentTimeMillis();
         BukkitRunnable task;
         State(float y, float p) { yaw0 = y; pitch0 = p; }
     }
@@ -36,8 +40,10 @@ public class WheelService {
         return open.containsKey(p.getUniqueId());
     }
 
-    public void toggle(Player p) {
-        if (isOpen(p)) confirm(p);
+    /** 每次偵測到右鍵事件（按住時客戶端約每 0.2 秒送一次）。第一次開輪盤，之後只刷新「還按著」的時間。 */
+    public void press(Player p) {
+        State st = open.get(p.getUniqueId());
+        if (st != null) st.lastSeen = System.currentTimeMillis();
         else open(p);
     }
 
@@ -47,7 +53,12 @@ public class WheelService {
         boolean any = false;
         for (String s : d.slots) if (!s.isEmpty()) any = true;
         if (!any) {
-            plugin.combat().hint(p, "還沒裝備技能：按 Q 開技能介面", NamedTextColor.RED);
+            long now = System.currentTimeMillis();
+            Long w = lastWarn.get(p.getUniqueId());
+            if (w == null || now - w > 2500) {
+                lastWarn.put(p.getUniqueId(), now);
+                plugin.combat().hint(p, "還沒裝備技能：按 Q 開技能介面", NamedTextColor.RED);
+            }
             return;
         }
         plugin.combat().deselect(p);
@@ -57,6 +68,10 @@ public class WheelService {
             public void run() {
                 if (!p.isOnline() || !MagicCircle.is(p.getInventory().getItemInMainHand())) {
                     close(p);
+                    return;
+                }
+                if (System.currentTimeMillis() - st.lastSeen > RELEASE_MS) {
+                    confirm(p);
                     return;
                 }
                 update(p, d, st);
@@ -78,15 +93,20 @@ public class WheelService {
         for (int i = 0; i < 4; i++) {
             Skills.Def def = d.slots[i].isEmpty() ? null : Skills.get(d.slots[i]);
             String name = def == null ? "（空）" : def.name();
+            long cd = def == null ? 0 : plugin.combat().cooldownLeftMs(p, def.id());
+            boolean poor = def != null && d.mana < def.mana() * d.manaCostMult();
+            String extra = cd > 0 ? " " + String.format("%.1f", cd / 1000.0) + "s" : (poor ? " 魔力不足" : "");
             boolean sel = i == sec;
-            Component part = Component.text(ARROW[i] + " " + name + "   ",
-                    sel ? NamedTextColor.GOLD : (def == null ? NamedTextColor.DARK_GRAY : NamedTextColor.GRAY));
+            NamedTextColor col = def == null ? NamedTextColor.DARK_GRAY
+                    : (cd > 0 || poor) ? NamedTextColor.RED
+                    : sel ? NamedTextColor.GOLD : NamedTextColor.GRAY;
+            Component part = Component.text(ARROW[i] + " " + name + extra + "   ", col);
             if (sel) part = part.decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
             line = line.append(part);
         }
         p.showTitle(Title.title(Component.empty(), line,
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(300), Duration.ZERO)));
-        p.sendActionBar(Component.text(sec < 0 ? "轉動視角選擇，再按右鍵確認（中央＝取消）" : "再按右鍵確認", NamedTextColor.YELLOW));
+        p.sendActionBar(Component.text(sec < 0 ? "按住右鍵、轉動視角選擇，放開確認（中央＝取消）" : "放開右鍵確認", NamedTextColor.YELLOW));
     }
 
     private static double wrap(double a) {
@@ -102,6 +122,11 @@ public class WheelService {
         if (st == null || d == null || st.sector < 0) return;
         String id = d.slots[st.sector];
         if (id.isEmpty()) return;
+        long cd = plugin.combat().cooldownLeftMs(p, id);
+        if (cd > 0) {
+            plugin.combat().hint(p, "冷卻中 " + String.format("%.1f", cd / 1000.0) + " 秒", NamedTextColor.RED);
+            return;
+        }
         plugin.combat().select(p, id);
     }
 

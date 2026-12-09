@@ -65,10 +65,7 @@ public class CircleListener implements Listener {
             if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.getClickedBlock().getType().isInteractable()
                     && !p.isSneaking()) return;
             e.setCancelled(true);
-            long nowMs = System.currentTimeMillis();
-            Long lr = lastRight.put(p.getUniqueId(), nowMs);
-            if (lr != null && nowMs - lr < 200) return;
-            plugin.wheel().toggle(p);
+            plugin.wheel().press(p);
         }
     }
 
