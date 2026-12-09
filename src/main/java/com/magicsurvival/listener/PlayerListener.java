@@ -3,17 +3,13 @@ package com.magicsurvival.listener;
 import com.magicsurvival.MagicSurvivalPlugin;
 import com.magicsurvival.core.MagicCircle;
 import com.magicsurvival.data.PlayerData;
-import com.magicsurvival.ui.ElementMenu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -78,36 +74,5 @@ public class PlayerListener implements Listener {
             warned.put(p.getUniqueId(), now);
             p.sendMessage(Component.text("請先選擇元素，才能離開主城。", NamedTextColor.RED));
         }
-    }
-
-    @EventHandler
-    public void onClick(InventoryClickEvent e) {
-        if (!(e.getView().getTopInventory().getHolder() instanceof ElementMenu)) return;
-        e.setCancelled(true);
-        if (e.getClickedInventory() == null || e.getClickedInventory() != e.getView().getTopInventory()) return;
-        if (e.getSlot() != ElementMenu.SLOT_FIRE) return;
-        Player p = (Player) e.getWhoClicked();
-        PlayerData d = plugin.data().get(p);
-        if (d == null) return;
-        d.element = "fire";
-        p.closeInventory();
-        p.playSound(p.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
-        p.sendMessage(Component.text("你選擇了火系，現在可以離開主城了。", NamedTextColor.GOLD));
-        plugin.sidebar().update(p);
-    }
-
-    /** 沒選元素就關掉介面時，下一刻重新打開。 */
-    @EventHandler
-    public void onClose(InventoryCloseEvent e) {
-        if (!(e.getInventory().getHolder() instanceof ElementMenu)) return;
-        if (!(e.getPlayer() instanceof Player p)) return;
-        PlayerData d = plugin.data().get(p);
-        if (d == null || !d.element.isEmpty()) return;
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            PlayerData now = plugin.data().get(p);
-            if (p.isOnline() && now != null && now.element.isEmpty()) {
-                ElementMenu.open(p);
-            }
-        }, 2L);
     }
 }

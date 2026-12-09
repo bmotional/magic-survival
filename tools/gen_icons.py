@@ -131,6 +131,18 @@ def make_gui():
     for k in range(10):
         adv[chr(0xE400 + k)] = -(2 ** k)      # 負空白：往左 1、2、4…512 像素
     prov.append({"type": "space", "advances": adv})
+    # 對話框用的大圖示（U+E600 起）。單張不能超過 256 像素。
+    big = os.path.join(HERE, "..", "art", "items", "item_element_fire.png")
+    if os.path.exists(big):
+        ico = key_magenta(Image.open(big))
+        bb = ico.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+        ico = ico.crop(bb)
+        side = max(ico.size)
+        sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        sq.paste(ico, ((side - ico.width) // 2, (side - ico.height) // 2))
+        sq.resize((256, 256), Image.LANCZOS).save(os.path.join(tex, "element_fire_big.png"))
+        prov.append({"type": "bitmap", "file": "magicsurvival:gui/element_fire_big.png",
+                     "ascent": 8, "height": 72, "chars": [chr(0xE600)]})
     with open(os.path.join(font, "gui.json"), "w", encoding="utf-8") as fh:
         json.dump({"providers": prov}, fh, ensure_ascii=False, indent=1)
     for old in ("element_menu.png",):

@@ -180,7 +180,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 plugin.sidebar().update(t);
                 plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                     PlayerData now = plugin.data().get(t);
-                    if (t.isOnline() && now != null && now.element.isEmpty()) ElementMenu.open(t);
+                    if (t.isOnline() && now != null && now.element.isEmpty()) ElementMenu.open(plugin, t);
                 }, 10L);
                 msg(s, t.getName() + " 已回到未選擇元素的狀態，送回主城並重新開啟選擇介面。", NamedTextColor.GREEN);
             }
@@ -251,7 +251,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             msg(s, "你已經選擇了元素。切換元素的功能之後再做。", NamedTextColor.GRAY);
             return true;
         }
-        ElementMenu.open(p);
+        ElementMenu.open(plugin, p);
         return true;
     }
 

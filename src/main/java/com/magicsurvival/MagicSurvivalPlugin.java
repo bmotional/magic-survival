@@ -70,7 +70,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 PlayerData now = data.get(p);
                 if (p.isOnline() && now != null && now.element.isEmpty()) {
-                    ElementMenu.open(p);
+                    ElementMenu.open(this, p);
                 }
             }, 20L);
         }
