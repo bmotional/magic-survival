@@ -3,7 +3,13 @@
 
 用法：python3 tools/gen_orb.py
 輸出：resourcepack/ 底下的字型、圖片與 pack.mcmeta。
-想換成自己畫的圖：保持檔名與尺寸（每張 60x120）直接覆蓋 assets/magicsurvival/textures/font/ 即可。
+AI 美術分層（放在 art/orb/，檔名固定）：
+  orb_frame.png        邊框，洋紅 #FF00FF 背景，中間開口也是洋紅（必要）
+  orb_liquid_red.png   紅色液體，整張滿版（必要）
+  orb_liquid_blue.png  藍色液體，整張滿版（必要）
+  orb_inner.png        空杯內底，整張滿版（選用）
+  orb_gloss.png        玻璃高光，純黑背景（選用）
+三個必要檔都在時，改用這些圖組合出 25 格；缺任何一個就退回程式自己畫的版本。
 """
 import json
 import os
@@ -22,6 +28,7 @@ N = SIZE * SS
 OUT = os.path.join(os.path.dirname(__file__), "..", "resourcepack")
 TEX = os.path.join(OUT, "assets", "magicsurvival", "textures", "font")
 FONT = os.path.join(OUT, "assets", "magicsurvival", "font")
+ART = os.environ.get("ORB_ART_DIR") or os.path.join(os.path.dirname(__file__), "..", "art", "orb")
 
 yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
 cx = cy = (N - 1) / 2.0
@@ -114,6 +121,79 @@ def render(hp, mp):
     return out.resize((SIZE, SIZE), Image.LANCZOS)
 
 
+# ---------------------------------------------------------------- AI 分層組合
+def _load(name, key_magenta=False):
+    path = os.path.join(ART, name)
+    if not os.path.exists(path):
+        return None
+    im = Image.open(path).convert("RGB").resize((N, N), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32)
+    if not key_magenta:
+        return a
+    # 洋紅去背：離 #FF00FF 越近越透明，並壓掉邊緣的洋紅色偏
+    d = np.sqrt((a[..., 0] - 255) ** 2 + a[..., 1] ** 2 + (a[..., 2] - 255) ** 2)
+    alpha = np.clip((d - 70) / 90.0, 0, 1)
+    spill = np.clip((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) / 255.0, 0, 1) * (1 - alpha)
+    a[..., 0] = a[..., 0] - spill * (a[..., 0] - a[..., 1])
+    a[..., 2] = a[..., 2] - spill * (a[..., 2] - a[..., 1])
+    return np.dstack([a, alpha * 255])
+
+
+class AiLayers:
+    def __init__(self):
+        self.frame = _load("orb_frame.png", True)
+        self.red = _load("orb_liquid_red.png")
+        self.blue = _load("orb_liquid_blue.png")
+        self.inner = _load("orb_inner.png")
+        self.gloss = _load("orb_gloss.png")
+        self.ok = self.frame is not None and self.red is not None and self.blue is not None
+        if not self.ok:
+            return
+        # 由邊框量出圓心與開口半徑（排除中間分隔條）：離中心最近的不透明像素
+        opaque = self.frame[..., 3] > 200
+        ys, xs = np.nonzero(opaque)
+        self.cx = (xs.min() + xs.max()) / 2.0
+        self.cy = (ys.min() + ys.max()) / 2.0
+        far = np.abs(xx - self.cx) > 0.05 * N
+        d = np.sqrt((xx - self.cx) ** 2 + (yy - self.cy) ** 2)
+        self.r_in = float(d[opaque & far].min())
+
+    def render(self, hp, mp):
+        cx, cy, r = self.cx, self.cy, self.r_in + 2 * SS   # 液體稍微塞到邊框底下，避免露縫
+        d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+        hole = smooth(r - d)
+        out = np.zeros((N, N, 4), dtype=np.float32)
+
+        def over(layer_rgb, mask):
+            m = np.clip(mask, 0, 1)[..., None]
+            out[..., :3] = out[..., :3] * (1 - m * 0) * (1 - m) + layer_rgb * m
+            out[..., 3:] = np.maximum(out[..., 3:], 255 * m)
+
+        base = self.inner if self.inner is not None else np.full((N, N, 3), (34, 34, 44), np.float32)
+        over(base, hole * 0.92)
+        y_top, y_bot = cy - r, cy + r
+        for tex, frac, side, hi in ((self.red, hp, 0, (255, 190, 180)), (self.blue, mp, 1, (200, 230, 255))):
+            if frac <= 0:
+                continue
+            half = (xx < cx + 0.5) if side == 0 else (xx >= cx + 0.5)
+            ys = y_bot - frac * (y_bot - y_top)
+            mask = half * hole * smooth(yy - ys)
+            band = np.clip(1.0 - (yy - ys) / (4 * SS), 0, 1) * 0.55
+            col = tex * (1 - band[..., None]) + np.array(hi, np.float32) * band[..., None]
+            over(col, mask)
+        if self.gloss is not None:
+            g = self.gloss
+            a = g.max(axis=2, keepdims=True) / 255.0 * hole[..., None]
+            out[..., :3] = out[..., :3] * (1 - a) + g * a
+            out[..., 3:] = np.maximum(out[..., 3:], 255 * a)
+        # 邊框蓋在最上面
+        fa = (self.frame[..., 3] / 255.0)[..., None]
+        out[..., :3] = out[..., :3] * (1 - fa) + self.frame[..., :3] * fa
+        out[..., 3:] = np.maximum(out[..., 3:], self.frame[..., 3:])
+        img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+        return img.resize((SIZE, SIZE), Image.LANCZOS)
+
+
 def make_cover():
     """材質包封面（只是縮圖，與遊戲內顯示無關）：紫藍漸層加簡單的魔法陣。"""
     import math
@@ -141,9 +221,11 @@ def main():
     os.makedirs(TEX, exist_ok=True)
     os.makedirs(FONT, exist_ok=True)
     providers = []
+    layers = AiLayers()
+    print("使用 AI 分層美術" if layers.ok else "沒有完整的 AI 分層圖，使用程式繪製版本")
     for i in range(LEVELS + 1):
         f = i / LEVELS
-        full = render(f, f)
+        full = layers.render(f, f) if layers.ok else render(f, f)
         half = SIZE // 2
         left = full.crop((0, 0, half, SIZE))
         right = full.crop((half, 0, SIZE, SIZE))
