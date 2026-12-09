@@ -27,6 +27,8 @@ public class PlayerData {
     /** 真實取得的首領首殺紀錄（用管理指令補記也會寫在這裡）。 */
     public final Set<String> bossKills = new LinkedHashSet<>();
     public int questsDone = 0;
+    /** 圓球左緣離畫面中央的距離（遊戲介面像素）。-1＝使用設定檔預設值。 */
+    public int hudX = -1;
 
     // 不存檔的執行期狀態
     public long lastCombatMs = 0;
@@ -70,6 +72,7 @@ public class PlayerData {
         bossKills.clear();
         bossKills.addAll(c.getStringList("progress.boss-kills"));
         questsDone = c.getInt("progress.quests-done", 0);
+        hudX = c.getInt("hud.x", -1);
     }
 
     public void save(YamlConfiguration c) {
@@ -86,5 +89,6 @@ public class PlayerData {
         c.set("mana", mana);
         c.set("progress.boss-kills", new ArrayList<>(bossKills));
         c.set("progress.quests-done", questsDone);
+        c.set("hud.x", hudX);
     }
 }

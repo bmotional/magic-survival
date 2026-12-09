@@ -34,6 +34,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         String name = cmd.getName().toLowerCase();
         if (name.equals("element")) return element(s);
         if (name.equals("circle")) return circle(s);
+        if (name.equals("hud")) return hud(s, a);
         if (name.equals("progress")) {
             if (s instanceof Player p && plugin.data().get(p) != null) showProgress(s, p);
             return true;
@@ -183,15 +184,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 }, 10L);
                 msg(s, t.getName() + " 已回到未選擇元素的狀態，送回主城並重新開啟選擇介面。", NamedTextColor.GREEN);
             }
-            case "hud" -> {
-                if (!(s instanceof Player p) || a.length < 2) {
-                    msg(s, "用法：/ms hud <orb|text>（切換自己的魔力顯示）", NamedTextColor.RED);
-                    return true;
-                }
-                boolean orb = a[1].equalsIgnoreCase("orb");
-                plugin.stats().setOrb(p, orb);
-                msg(s, "已切換為" + (orb ? "圓球" : "文字魔力條") + "顯示。", NamedTextColor.GREEN);
-            }
+            case "hud" -> hud(s, java.util.Arrays.copyOfRange(a, 1, a.length));
             case "setcity" -> {
                 if (!(s instanceof Player p)) {
                     msg(s, "只有玩家能用。", NamedTextColor.RED);
@@ -212,6 +205,37 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 msg(s, "已給 " + t.getName() + " 一個魔法陣。", NamedTextColor.GREEN);
             }
             default -> help(s);
+        }
+        return true;
+    }
+
+    /** /hud x <數字>｜/hud orb｜/hud text：玩家自己調整魔力顯示。 */
+    private boolean hud(CommandSender s, String[] a) {
+        if (!(s instanceof Player p) || plugin.data().get(p) == null) {
+            msg(s, "只有玩家能用。", NamedTextColor.RED);
+            return true;
+        }
+        PlayerData d = plugin.data().get(p);
+        if (a.length >= 1 && (a[0].equalsIgnoreCase("orb") || a[0].equalsIgnoreCase("text"))) {
+            boolean orb = a[0].equalsIgnoreCase("orb");
+            plugin.stats().setOrb(p, orb);
+            msg(s, "已切換為" + (orb ? "圓球" : "文字魔力條") + "顯示。", NamedTextColor.GREEN);
+        } else if (a.length >= 2 && a[0].equalsIgnoreCase("x")) {
+            try {
+                int x = Integer.parseInt(a[1]);
+                if (x < 40 || x > 500) {
+                    msg(s, "請輸入 40 到 500 之間的數字（越大越靠近畫面左邊）。", NamedTextColor.RED);
+                    return true;
+                }
+                d.hudX = x;
+                msg(s, "圓球位置已設為 " + x + "。", NamedTextColor.GREEN);
+            } catch (NumberFormatException ex) {
+                msg(s, "用法：/hud x <40-500>", NamedTextColor.RED);
+            }
+        } else {
+            msg(s, "用法：/hud x <40-500>（越大越靠近畫面左邊，目前 "
+                    + (d.hudX >= 0 ? d.hudX : plugin.getConfig().getInt("hud-x", 190))
+                    + "）｜/hud orb｜/hud text", NamedTextColor.GRAY);
         }
         return true;
     }

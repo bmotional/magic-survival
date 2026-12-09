@@ -16,6 +16,9 @@ commands:
   progress:
     description: 查看首領首殺與任務進度
     usage: /progress
+  hud:
+    description: 調整魔力顯示（圓球位置、切換文字條）
+    usage: /hud x <數字> | /hud orb | /hud text
 permissions:
   magicsurvival.admin:
     description: 管理指令

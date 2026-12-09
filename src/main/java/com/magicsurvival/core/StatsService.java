@@ -21,6 +21,8 @@ public class StatsService {
 
     private static final Key HUD_FONT = Key.key("magicsurvival", "hud");
     private static final int ORB_LEVELS = 24;
+    /** 兩半圓球合起來的寬度（遊戲介面像素）：每半 33、中間往回 1。改圓球大小時要同步。 */
+    private static final int ORB_WIDTH = 65;
 
     private final MagicSurvivalPlugin plugin;
     /** 改用文字魔力條的玩家（預設都用圓球；伺服器要求材質包，沒載入的人進不來）。 */
@@ -127,17 +129,23 @@ public class StatsService {
                 d.hp = Math.min(d.maxHp(), d.hp + d.maxHp() * hpPct * TICK_SECONDS);
                 sync(p, d);
             }
-            p.sendActionBar(usesOrb(p) ? orb(d) : manaBar(p, d));
+            p.sendActionBar(usesOrb(p) ? orb(p, d) : manaBar(p, d));
         }
     }
 
     /** 左下角紅藍圓球：左半紅（生命）、右半藍（魔力），圖片與字元對應見 tools/gen_orb.py。 */
-    private Component orb(PlayerData d) {
-        String text = Character.toString(0xE100 + level(d.hp, d.maxHp()))
-                + Character.toString(0xE0F0)
-                + Character.toString(0xE200 + level(d.mana, d.maxMana()))
-                + Character.toString(0xE0F1);
-        return Component.text(text).font(HUD_FONT).color(NamedTextColor.WHITE);
+    private Component orb(Player p, PlayerData d) {
+        int x = d.hudX >= 0 ? d.hudX : plugin.getConfig().getInt("hud-x", 190);
+        // 動作列文字以畫面中央為基準置中：總寬 = 2 * x 時，圓球左緣剛好在中央左邊 x 像素
+        int spacer = Math.max(0, Math.min(1023, 2 * x - ORB_WIDTH));
+        StringBuilder sb = new StringBuilder();
+        sb.append(Character.toString(0xE100 + level(d.hp, d.maxHp())));
+        sb.append(Character.toString(0xE0F0));
+        sb.append(Character.toString(0xE200 + level(d.mana, d.maxMana())));
+        for (int k = 0; k < 10; k++) {
+            if ((spacer & (1 << k)) != 0) sb.append(Character.toString(0xE300 + k));
+        }
+        return Component.text(sb.toString()).font(HUD_FONT).color(NamedTextColor.WHITE);
     }
 
     private int level(double value, double max) {

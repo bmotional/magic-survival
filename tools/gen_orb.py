@@ -12,6 +12,10 @@ import numpy as np
 from PIL import Image
 
 LEVELS = 24          # 0..24 共 25 格
+ORB_H = 64           # 圓球在畫面上的高度（遊戲介面像素）。原 40，放大到 64
+# 字型基準線在快捷欄上方 68 像素；要讓圓球底部離畫面底部約 10 像素：
+# 頂端 = 螢幕高度 - 10 - ORB_H，基準線 = 螢幕高度 - 68，所以 ascent = 基準線 - 頂端 = ORB_H - 58
+ASCENT = ORB_H - 58
 SS = 4               # 超取樣倍率
 SIZE = 120           # 完整圓球邊長（輸出像素）
 N = SIZE * SS
@@ -146,11 +150,15 @@ def main():
         left.save(os.path.join(TEX, "hp_%02d.png" % i))
         right.save(os.path.join(TEX, "mp_%02d.png" % i))
         providers.append({"type": "bitmap", "file": "magicsurvival:font/hp_%02d.png" % i,
-                          "ascent": -26, "height": 40, "chars": [chr(0xE100 + i)]})
+                          "ascent": ASCENT, "height": ORB_H, "chars": [chr(0xE100 + i)]})
         providers.append({"type": "bitmap", "file": "magicsurvival:font/mp_%02d.png" % i,
-                          "ascent": -26, "height": 40, "chars": [chr(0xE200 + i)]})
+                          "ascent": ASCENT, "height": ORB_H, "chars": [chr(0xE200 + i)]})
     # 空白：E0F0 往回 1 像素（接縫），E0F1 把圓球推到快捷欄左邊
-    providers.append({"type": "space", "advances": {chr(0xE0F0): -1, chr(0xE0F1): 233}})
+    # E0F0：兩半圓球之間往回 1 像素。E300 起：正向空白 1、2、4…512 像素，程式用二進位組合出任意水平位置
+    adv = {chr(0xE0F0): -1}
+    for k in range(10):
+        adv[chr(0xE300 + k)] = 2 ** k
+    providers.append({"type": "space", "advances": adv})
     with open(os.path.join(FONT, "hud.json"), "w", encoding="utf-8") as fh:
         json.dump({"providers": providers}, fh, ensure_ascii=False, indent=1)
     with open(os.path.join(OUT, "pack.mcmeta"), "w", encoding="utf-8") as fh:

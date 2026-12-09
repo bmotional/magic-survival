@@ -3,8 +3,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_00.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -12,8 +12,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_00.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -21,8 +21,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_01.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -30,8 +30,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_01.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -39,8 +39,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_02.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -48,8 +48,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_02.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -57,8 +57,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_03.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -66,8 +66,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_03.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -75,8 +75,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_04.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -84,8 +84,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_04.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -93,8 +93,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_05.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -102,8 +102,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_05.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -111,8 +111,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_06.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -120,8 +120,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_06.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -129,8 +129,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_07.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -138,8 +138,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_07.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -147,8 +147,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_08.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -156,8 +156,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_08.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -165,8 +165,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_09.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -174,8 +174,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_09.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -183,8 +183,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_10.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -192,8 +192,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_10.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -201,8 +201,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_11.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -210,8 +210,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_11.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -219,8 +219,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_12.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -228,8 +228,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_12.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -237,8 +237,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_13.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -246,8 +246,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_13.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -255,8 +255,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_14.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -264,8 +264,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_14.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -273,8 +273,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_15.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -282,8 +282,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_15.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -291,8 +291,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_16.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -300,8 +300,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_16.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -309,8 +309,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_17.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -318,8 +318,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_17.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -327,8 +327,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_18.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -336,8 +336,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_18.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -345,8 +345,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_19.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -354,8 +354,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_19.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -363,8 +363,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_20.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -372,8 +372,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_20.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -381,8 +381,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_21.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -390,8 +390,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_21.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -399,8 +399,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_22.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -408,8 +408,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_22.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -417,8 +417,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_23.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -426,8 +426,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_23.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -435,8 +435,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/hp_24.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -444,8 +444,8 @@
   {
    "type": "bitmap",
    "file": "magicsurvival:font/mp_24.png",
-   "ascent": -26,
-   "height": 40,
+   "ascent": 6,
+   "height": 64,
    "chars": [
     ""
    ]
@@ -454,7 +454,16 @@
    "type": "space",
    "advances": {
     "": -1,
-    "": 233
+    "": 1,
+    "": 2,
+    "": 4,
+    "": 8,
+    "": 16,
+    "": 32,
+    "": 64,
+    "": 128,
+    "": 256,
+    "": 512
    }
   }
  ]
