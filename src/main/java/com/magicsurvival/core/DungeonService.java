@@ -40,6 +40,8 @@ public class DungeonService implements Listener {
     private Location center;
     /** 全隊共用死亡機會（簡單難度 6：前 5 次死亡原地復活，第 6 次判定失敗）。 */
     private int chances;
+    private String fortId;
+    private final java.util.Map<java.util.UUID, Location> origin = new java.util.HashMap<>();
     private static final int START_CHANCES = 6;
 
     public DungeonService(MagicSurvivalPlugin plugin) {
@@ -82,13 +84,37 @@ public class DungeonService implements Listener {
 
     /** 召集玩家進入並開戰。 */
     public String enter(List<Player> party) {
+        return enter(party, null);
+    }
+
+    public boolean isInside(Player p) {
+        return active() && inside().contains(p);
+    }
+
+    private void sendBack(Player p) {
+        Location o = origin.remove(p.getUniqueId());
+        p.setFallDistance(0);
+        p.setFireTicks(0);
+        if (o != null) p.teleport(o);
+        else plugin.city().teleportToCity(p);
+    }
+
+    private void consumeFort() {
+        if (fortId != null) plugin.fort().consume(fortId);
+        fortId = null;
+    }
+
+    public String enter(List<Player> party, String fort) {
         if (active()) return "巨魔副本正在進行中。";
+        fortId = fort;
+        origin.clear();
         center = arenaCenter();
         build(center);
         World w = center.getWorld();
         int n = Math.max(1, party.size());
         for (Player p : party) {
             plugin.city().cancelCast(p, null);
+            origin.put(p.getUniqueId(), p.getLocation().clone());
             p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
             p.sendMessage(Component.text("你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
         }
@@ -143,6 +169,7 @@ public class DungeonService implements Listener {
         }
         if (in.isEmpty()) {
             end(true);
+            consumeFort();
             return;
         }
         double max = troll.getAttribute(Attribute.MAX_HEALTH).getValue();
@@ -272,6 +299,7 @@ public class DungeonService implements Listener {
         List<Player> in = inside();
         if (!in.contains(last)) in.add(last);
         end(true);
+        consumeFort();
         for (Player q : in) {
             PlayerData d = plugin.data().get(q);
             if (d != null) {
@@ -280,7 +308,7 @@ public class DungeonService implements Listener {
                 d.lastCombatMs = 0;
                 plugin.stats().sync(q, d);
             }
-            plugin.city().teleportToCity(q);
+            sendBack(q);
             q.sendMessage(Component.text("攻堅失敗：死亡機會用完了。", NamedTextColor.DARK_RED));
         }
     }
@@ -306,6 +334,7 @@ public class DungeonService implements Listener {
         if (ai != null) ai.cancel();
         for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         troll = null;
+        consumeFort();
         for (Player p : in) {
             PlayerData d = plugin.data().get(p);
             if (d == null) continue;
@@ -318,7 +347,7 @@ public class DungeonService implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             for (Player p : in) {
                 if (p.isOnline()) {
-                    plugin.city().teleportToCity(p);
+                    sendBack(p);
                     plugin.sidebar().update(p);
                 }
             }
