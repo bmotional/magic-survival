@@ -23,6 +23,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.CombatService combat;
     private com.magicsurvival.core.WheelService wheel;
     private com.magicsurvival.ui.GameMenus menus;
+    private com.magicsurvival.core.DungeonService dungeon;
     private SidebarService sidebar;
 
     @Override
@@ -36,6 +37,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         wheel = new com.magicsurvival.core.WheelService(this);
         menus = new com.magicsurvival.ui.GameMenus(this);
         Bukkit.getPluginManager().registerEvents(menus, this);
+        dungeon = new com.magicsurvival.core.DungeonService(this);
+        Bukkit.getPluginManager().registerEvents(dungeon, this);
         city = new CityService(this);
         sidebar = new SidebarService(this);
 
@@ -62,6 +65,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (dungeon != null) dungeon.shutdown();
         if (data != null) data.saveAll();
     }
 
@@ -91,6 +95,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.CombatService combat() { return combat; }
     public com.magicsurvival.core.WheelService wheel() { return wheel; }
     public com.magicsurvival.ui.GameMenus menus() { return menus; }
+    public com.magicsurvival.core.DungeonService dungeon() { return dungeon; }
     public CityService city() { return city; }
     public SidebarService sidebar() { return sidebar; }
 }

@@ -1,0 +1,294 @@
+package com.magicsurvival.core;
+
+import com.magicsurvival.MagicSurvivalPlugin;
+import com.magicsurvival.data.PlayerData;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.IronGolem;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.scheduler.BukkitRunnable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** 測試版首領副本：巨魔競技場（單一實例）。進入、戰鬥、結算、離開。 */
+public class DungeonService implements Listener {
+    private static final int HALF = 16;            // 競技場半徑（方塊）
+    private static final long MELEE_CD = 2000, SLAM_CD = 10000, ROCK_CD = 8000;
+
+    private final MagicSurvivalPlugin plugin;
+    private IronGolem troll;
+    private BossBar bar;
+    private BukkitRunnable ai;
+    private long nextMelee, nextSlam, nextRock;
+    private boolean casting;
+    private Location center;
+
+    public DungeonService(MagicSurvivalPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public boolean active() {
+        return troll != null && !troll.isDead();
+    }
+
+    private Location arenaCenter() {
+        Location c = plugin.city().city();
+        World w = c.getWorld();
+        return new Location(w, c.getBlockX() + 3000, 150, c.getBlockZ(), 0, 0);
+    }
+
+    private void build(Location c) {
+        World w = c.getWorld();
+        int y = c.getBlockY();
+        for (int x = -HALF; x <= HALF; x++) {
+            for (int z = -HALF; z <= HALF; z++) {
+                boolean wall = Math.abs(x) == HALF || Math.abs(z) == HALF;
+                w.getBlockAt(c.getBlockX() + x, y - 1, c.getBlockZ() + z).setType(Material.POLISHED_DEEPSLATE, false);
+                for (int h = 0; h < 8; h++) {
+                    w.getBlockAt(c.getBlockX() + x, y + h, c.getBlockZ() + z)
+                            .setType(wall ? Material.DEEPSLATE_BRICKS : Material.AIR, false);
+                }
+                w.getBlockAt(c.getBlockX() + x, y + 8, c.getBlockZ() + z).setType(Material.DEEPSLATE_BRICKS, false);
+            }
+        }
+        // 幾根柱子與火把
+        int[][] pil = {{-8, -8}, {8, -8}, {-8, 8}, {8, 8}};
+        for (int[] pp : pil) {
+            for (int h = 0; h < 6; h++) {
+                w.getBlockAt(c.getBlockX() + pp[0], y + h, c.getBlockZ() + pp[1]).setType(Material.STONE_BRICKS, false);
+            }
+            w.getBlockAt(c.getBlockX() + pp[0], y + 6, c.getBlockZ() + pp[1]).setType(Material.LANTERN, false);
+        }
+    }
+
+    /** 召集玩家進入並開戰。 */
+    public String enter(List<Player> party) {
+        if (active()) return "巨魔副本正在進行中。";
+        center = arenaCenter();
+        build(center);
+        World w = center.getWorld();
+        int n = Math.max(1, party.size());
+        for (Player p : party) {
+            plugin.city().cancelCast(p, null);
+            p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
+            p.sendMessage(Component.text("你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
+        }
+        double hp = 400 * (1 + 0.5 * (n - 1));
+        troll = w.spawn(center.clone().add(0, 0.2, -HALF + 6), IronGolem.class, g -> {
+            g.setPlayerCreated(false);
+            g.getAttribute(Attribute.SCALE).setBaseValue(1.3);
+            g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(hp);
+            g.setHealth(hp);
+            g.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.22);
+            g.customName(Component.text("巨魔", NamedTextColor.DARK_GREEN));
+            g.setCustomNameVisible(true);
+            g.setRemoveWhenFarAway(false);
+            g.setPersistent(false);
+            plugin.damage().markTarget(g);
+        });
+        bar = BossBar.bossBar(Component.text("巨魔", NamedTextColor.DARK_GREEN), 1f, BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
+        nextMelee = nextSlam = nextRock = System.currentTimeMillis() + 3000;
+        casting = false;
+        ai = new BukkitRunnable() {
+            @Override
+            public void run() {
+                tick();
+            }
+        };
+        ai.runTaskTimer(plugin, 10L, 4L);
+        return null;
+    }
+
+    private List<Player> inside() {
+        List<Player> out = new ArrayList<>();
+        if (center == null) return out;
+        for (Player p : center.getWorld().getPlayers()) {
+            if (p.isDead() || p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+            double dx = Math.abs(p.getLocation().getX() - center.getX());
+            double dz = Math.abs(p.getLocation().getZ() - center.getZ());
+            if (dx <= HALF && dz <= HALF && Math.abs(p.getLocation().getY() - center.getY()) < 12) out.add(p);
+        }
+        return out;
+    }
+
+    private void tick() {
+        if (troll == null || troll.isDead()) {
+            end(false);
+            return;
+        }
+        List<Player> in = inside();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (in.contains(p)) p.showBossBar(bar);
+            else p.hideBossBar(bar);
+        }
+        if (in.isEmpty()) {
+            end(true);
+            return;
+        }
+        double max = troll.getAttribute(Attribute.MAX_HEALTH).getValue();
+        bar.progress((float) Math.max(0, Math.min(1, troll.getHealth() / max)));
+        Player near = null;
+        double best = 1e9;
+        for (Player p : in) {
+            double d = p.getLocation().distanceSquared(troll.getLocation());
+            if (d < best) {
+                best = d;
+                near = p;
+            }
+        }
+        if (near == null) return;
+        troll.setTarget(near);
+        if (casting) return;
+        long now = System.currentTimeMillis();
+        double dist = Math.sqrt(best);
+        if (now >= nextSlam && dist < 6) {
+            slam();
+        } else if (now >= nextRock && dist > 5) {
+            rock(near);
+        } else if (now >= nextMelee && dist < 3.6) {
+            nextMelee = now + MELEE_CD;
+            troll.swingMainHand();
+            for (Player p : in) {
+                if (p.getLocation().distance(troll.getLocation()) < 3.6) plugin.stats().damage(p, 2.5);
+            }
+        }
+    }
+
+    private void ring(Location c, double r) {
+        int n = (int) (r * 10);
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            c.getWorld().spawnParticle(Particle.DUST, c.clone().add(Math.cos(a) * r, 0.15, Math.sin(a) * r), 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(org.bukkit.Color.RED, 1.4f));
+        }
+    }
+
+    private void slam() {
+        casting = true;
+        nextSlam = System.currentTimeMillis() + SLAM_CD;
+        Location c = troll.getLocation().clone();
+        troll.setAI(false);
+        troll.getWorld().playSound(c, Sound.ENTITY_RAVAGER_ROAR, 1f, 0.7f);
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    cancel();
+                    return;
+                }
+                if (t < 20) {
+                    if (t % 4 == 0) ring(c, 3.5);
+                    t++;
+                    return;
+                }
+                c.getWorld().spawnParticle(Particle.EXPLOSION, c, 3, 1.5, 0.2, 1.5, 0);
+                c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.6f);
+                for (Player p : inside()) {
+                    if (p.getLocation().distance(c) <= 3.5) plugin.stats().damage(p, 4);
+                }
+                troll.setAI(true);
+                casting = false;
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void rock(Player target) {
+        casting = true;
+        nextRock = System.currentTimeMillis() + ROCK_CD;
+        Location spot = target.getLocation().clone();
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_IRON_GOLEM_ATTACK, 1f, 0.6f);
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    cancel();
+                    return;
+                }
+                if (t < 20) {
+                    if (t % 4 == 0) ring(spot, 1.5);
+                    spot.getWorld().spawnParticle(Particle.BLOCK, spot.clone().add(0, 8 - t * 0.4, 0), 8, 0.3, 0.3, 0.3, 0,
+                            Material.STONE.createBlockData());
+                    t++;
+                    return;
+                }
+                spot.getWorld().spawnParticle(Particle.EXPLOSION, spot, 2, 0.5, 0.2, 0.5, 0);
+                spot.getWorld().playSound(spot, Sound.BLOCK_STONE_BREAK, 1.5f, 0.5f);
+                for (Player p : inside()) {
+                    if (p.getLocation().distance(spot) <= 1.5) plugin.stats().damage(p, 3);
+                }
+                casting = false;
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void end(boolean abandoned) {
+        if (ai != null) ai.cancel();
+        if (bar != null) {
+            for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
+        }
+        if (troll != null && !troll.isDead()) troll.remove();
+        troll = null;
+        casting = false;
+        if (!abandoned) return;
+    }
+
+    /** 勝利結算：記錄擊殺，掉落魔法石，稍後送回主城。 */
+    @EventHandler
+    public void onDeath(EntityDeathEvent e) {
+        if (troll == null || !e.getEntity().equals(troll)) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        List<Player> in = inside();
+        if (ai != null) ai.cancel();
+        for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
+        troll = null;
+        for (Player p : in) {
+            PlayerData d = plugin.data().get(p);
+            if (d == null) continue;
+            d.bossKills.add("troll");
+            d.stoneMid += 2;
+            d.stoneLow += 8;
+            p.sendMessage(Component.text("巨魔倒下了！獲得 初階魔法石 ×8、中階魔法石 ×2。", NamedTextColor.GOLD));
+            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (Player p : in) {
+                if (p.isOnline()) {
+                    plugin.city().teleportToCity(p);
+                    plugin.sidebar().update(p);
+                }
+            }
+        }, 20L * 8);
+    }
+
+    /** 巨魔的原版攻擊一律取消，傷害全由首領 AI 自己結算。 */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onVanilla(EntityDamageByEntityEvent e) {
+        if (troll != null && e.getDamager().equals(troll)) e.setCancelled(true);
+    }
+
+    public void shutdown() {
+        end(true);
+    }
+}

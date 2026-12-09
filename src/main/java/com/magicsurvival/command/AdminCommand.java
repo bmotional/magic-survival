@@ -21,7 +21,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect", "dummy", "cd", "unlock");
+            "progress", "boss", "quest", "hud", "reselect", "dummy", "cd", "unlock", "dungeon");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -209,6 +209,13 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 });
                 msg(s, "已在前方 5 格生成訓練假人（生命 " + (int) fhp + "，不會動，不怕陽光）。", NamedTextColor.GREEN);
             }
+            case "dungeon" -> {
+                java.util.List<Player> party = new java.util.ArrayList<>();
+                if (a.length > 1 && a[1].equalsIgnoreCase("all")) party.addAll(plugin.getServer().getOnlinePlayers());
+                else if (s instanceof Player p) party.add(p);
+                String err = plugin.dungeon().enter(party);
+                msg(s, err == null ? "巨魔副本開始（" + party.size() + " 人）。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED);
+            }
             case "cd" -> {
                 Player t = target(s, a, 1);
                 if (t == null) return true;
@@ -339,6 +346,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
         msg(s, "/ms dummy [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
+        msg(s, "/ms dungeon [all]（進入巨魔副本；all＝全體在線玩家）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
     }
 
