@@ -37,14 +37,12 @@ def key_magenta(im):
 ELEMENT_TINT = {
     "fire": ((110, 18, 0), (255, 110, 30), (255, 238, 200)),
 }
-# 手持模型的顯示設定（遊戲內大小與位置）。scale 上限 4。
-DISPLAY = {
+# 手持類物品（魔法陣）：第一人稱永遠看不見；第三人稱平時看不見，「使用中」（按住右鍵）才顯示，
+# 做成平面朝向前方的小圓盤。背包、地面、物品展示框維持原圖示。數字可再微調（scale 越小越小）。
+HELD = {
     "magic_circle": {
-        "gui": {"scale": [1.0, 1.0, 1.0]},
-        "firstperson_righthand": {"rotation": [0, -20, 0], "translation": [1.5, 3.5, -2], "scale": [1.5, 1.5, 1.5]},
-        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 4, 1.5], "scale": [1.7, 1.7, 1.7]},
-        "ground": {"scale": [0.9, 0.9, 0.9]},
-        "fixed": {"scale": [1.0, 1.0, 1.0]},
+        "thirdperson_righthand": {"rotation": [0, 90, 0], "translation": [0, 6, -3], "scale": [0.5, 0.5, 0.5]},
+        "thirdperson_lefthand": {"rotation": [0, 90, 0], "translation": [0, 6, -3], "scale": [0.5, 0.5, 0.5]},
     },
 }
 GUI_H = 166          # 3 排箱子介面的高度（遊戲介面像素）
@@ -75,14 +73,29 @@ def save_icon(im, name, tex, mod, itm, size=SIZE):
     sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     sq.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
     sq.resize((size, size), Image.LANCZOS).save(os.path.join(tex, name + ".png"))
-    model = {"parent": "minecraft:item/generated", "textures": {"layer0": "magicsurvival:item/" + name}}
-    base = name.split("__")[0]
-    if base in DISPLAY:
-        model["display"] = DISPLAY[base]
+    tex_ref = {"layer0": "magicsurvival:item/" + name}
     with open(os.path.join(mod, name + ".json"), "w", encoding="utf-8") as fh:
-        json.dump(model, fh, indent=1)
+        json.dump({"parent": "minecraft:item/generated", "textures": tex_ref}, fh, indent=1)
+    plain = {"type": "minecraft:model", "model": "magicsurvival:item/" + name}
+    base = name.split("__")[0]
+    if base in HELD:
+        with open(os.path.join(mod, name + "_held.json"), "w", encoding="utf-8") as fh:
+            json.dump({"parent": "minecraft:item/generated", "textures": tex_ref, "display": HELD[base]}, fh, indent=1)
+        empty = {"type": "minecraft:empty"}
+        held = {"type": "minecraft:model", "model": "magicsurvival:item/" + name + "_held"}
+        definition = {"model": {
+            "type": "minecraft:select", "property": "minecraft:display_context",
+            "cases": [
+                {"when": ["firstperson_righthand", "firstperson_lefthand"], "model": empty},
+                {"when": ["thirdperson_righthand", "thirdperson_lefthand"],
+                 "model": {"type": "minecraft:condition", "property": "minecraft:using_item",
+                           "on_true": held, "on_false": empty}},
+            ],
+            "fallback": plain}}
+    else:
+        definition = {"model": plain}
     with open(os.path.join(itm, name + ".json"), "w", encoding="utf-8") as fh:
-        json.dump({"model": {"type": "minecraft:model", "model": "magicsurvival:item/" + name}}, fh, indent=1)
+        json.dump(definition, fh, indent=1)
     return True
 
 
