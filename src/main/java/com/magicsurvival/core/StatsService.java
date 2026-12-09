@@ -43,6 +43,7 @@ public class StatsService {
     public void damage(Player p, double amount) {
         PlayerData d = plugin.data().get(p);
         if (d == null || d.god || amount <= 0) return;
+        if (System.currentTimeMillis() < d.invulnUntilMs) return;
         d.markCombat();
         d.hp -= amount * d.takenMult();
         plugin.city().cancelCast(p, "受到傷害，回城詠唱中斷");

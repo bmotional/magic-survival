@@ -46,6 +46,8 @@ public class PlayerData {
     // 不存檔的執行期狀態
     public long lastCombatMs = 0;
     public boolean god = false;
+    /** 復活後短暫無敵（不存檔）。 */
+    public long invulnUntilMs = 0;
 
     public PlayerData(UUID uuid) {
         this.uuid = uuid;

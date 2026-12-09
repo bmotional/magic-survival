@@ -38,6 +38,9 @@ public class DungeonService implements Listener {
     private long nextMelee, nextSlam, nextRock;
     private boolean casting;
     private Location center;
+    /** 全隊共用死亡機會（簡單難度 6：前 5 次死亡原地復活，第 6 次判定失敗）。 */
+    private int chances;
+    private static final int START_CHANCES = 6;
 
     public DungeonService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
@@ -103,6 +106,7 @@ public class DungeonService implements Listener {
             plugin.damage().markTarget(g);
         });
         bar = BossBar.bossBar(Component.text("巨魔", NamedTextColor.DARK_GREEN), 1f, BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
+        chances = START_CHANCES;
         nextMelee = nextSlam = nextRock = System.currentTimeMillis() + 3000;
         casting = false;
         ai = new BukkitRunnable() {
@@ -241,6 +245,44 @@ public class DungeonService implements Listener {
                 cancel();
             }
         }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    /** 副本內死亡：扣一次共用機會；還有機會就原地復活並無敵 2 秒，用完就判定失敗。回傳 true＝已處理。 */
+    public boolean handleDeath(Player p) {
+        if (!active() || !inside().contains(p)) return false;
+        chances--;
+        PlayerData d = plugin.data().get(p);
+        if (chances > 0 && d != null) {
+            d.hp = d.maxHp();
+            d.invulnUntilMs = System.currentTimeMillis() + 2000;
+            plugin.stats().sync(p, d);
+            for (Player q : inside()) {
+                q.sendMessage(Component.text(p.getName() + " 倒下了，原地復活。剩餘死亡機會：" + chances + "／" + START_CHANCES,
+                        NamedTextColor.RED));
+            }
+            p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
+            return true;
+        }
+        fail(p);
+        return true;
+    }
+
+    /** 失敗：機會用完。全員送回主城，首領移除。 */
+    private void fail(Player last) {
+        List<Player> in = inside();
+        if (!in.contains(last)) in.add(last);
+        end(true);
+        for (Player q : in) {
+            PlayerData d = plugin.data().get(q);
+            if (d != null) {
+                d.hp = d.maxHp();
+                d.mana = d.maxMana();
+                d.lastCombatMs = 0;
+                plugin.stats().sync(q, d);
+            }
+            plugin.city().teleportToCity(q);
+            q.sendMessage(Component.text("攻堅失敗：死亡機會用完了。", NamedTextColor.DARK_RED));
+        }
     }
 
     private void end(boolean abandoned) {

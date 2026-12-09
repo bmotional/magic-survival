@@ -73,6 +73,7 @@ public class CityService {
     /** 主世界死亡（測試版簡化）：直接回主城，狀態補滿，不掉物品。 */
     public void onDeath(Player p) {
         cancelCast(p, null);
+        if (plugin.dungeon() != null && plugin.dungeon().handleDeath(p)) return;
         PlayerData d = plugin.data().get(p);
         if (d != null) {
             d.hp = d.maxHp();
