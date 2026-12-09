@@ -32,6 +32,36 @@ def key_magenta(im):
     return Image.fromarray(rgba, "RGBA")
 
 
+GUI_H = 166          # 3 排箱子介面的高度（遊戲介面像素）
+
+
+def make_gui():
+    """元素選擇介面背景：art/element_menu_bg.png → 裁到外框、去背，做成自訂字型字元 U+E500。
+    背景在遊戲裡畫成 GUI_H 高、置中於 176 寬的箱子介面；程式用負空白字元把它推到左邊。"""
+    src = os.path.join(HERE, "..", "art", "element_menu_bg.png")
+    if not os.path.exists(src):
+        return
+    im = key_magenta(Image.open(src))
+    box = im.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+    im = im.crop(box)
+    w_gui = round(GUI_H * im.width / im.height)
+    im = im.resize((w_gui * 3, GUI_H * 3), Image.LANCZOS)
+    tex = os.path.join(OUT, "textures", "gui")
+    os.makedirs(tex, exist_ok=True)
+    im.save(os.path.join(tex, "element_menu.png"))
+    font = os.path.join(OUT, "font")
+    os.makedirs(font, exist_ok=True)
+    adv = {}
+    for k in range(10):
+        adv[chr(0xE400 + k)] = -(2 ** k)      # 負空白：往左 1、2、4…512 像素
+    prov = [{"type": "bitmap", "file": "magicsurvival:gui/element_menu.png",
+             "ascent": 13, "height": GUI_H, "chars": [chr(0xE500)]},
+            {"type": "space", "advances": adv}]
+    with open(os.path.join(font, "gui.json"), "w", encoding="utf-8") as fh:
+        json.dump({"providers": prov}, fh, ensure_ascii=False, indent=1)
+    print("gui: 寬 %d 高 %d（遊戲像素）" % (w_gui, GUI_H))
+
+
 def main():
     tex = os.path.join(OUT, "textures", "item")
     mod = os.path.join(OUT, "models", "item")
@@ -57,6 +87,7 @@ def main():
         with open(os.path.join(itm, name + ".json"), "w", encoding="utf-8") as fh:
             json.dump({"model": {"type": "minecraft:model", "model": "magicsurvival:item/" + name}}, fh, indent=1)
         n += 1
+    make_gui()
     print("done: %d icons" % n)
 
 
