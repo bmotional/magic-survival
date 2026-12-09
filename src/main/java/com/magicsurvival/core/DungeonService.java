@@ -343,6 +343,19 @@ public class DungeonService implements Listener {
                         NamedTextColor.RED));
             }
             p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
+            // 放棄攻堅：點一下 → 再點一次確認（防誤觸），離開沒有任何獎勵
+            var opt = net.kyori.adventure.text.event.ClickCallback.Options.builder().uses(1)
+                    .lifetime(java.time.Duration.ofSeconds(30)).build();
+            p.sendMessage(Component.text("[放棄攻堅]", NamedTextColor.GRAY, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.callback(a1 -> {
+                        if (!isInside(p)) return;
+                        p.sendMessage(Component.text("[確定放棄，沒有任何獎勵]", NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                                .clickEvent(net.kyori.adventure.text.event.ClickEvent.callback(a2 -> {
+                                    if (!isInside(p)) return;
+                                    sendBack(p);
+                                    p.sendMessage(Component.text("你放棄了攻堅。", NamedTextColor.GRAY));
+                                }, opt)));
+                    }, opt)));
             return true;
         }
         fail(p);
