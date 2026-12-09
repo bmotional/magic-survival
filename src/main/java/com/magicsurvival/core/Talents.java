@@ -1,0 +1,50 @@
+package com.magicsurvival.core;
+
+import org.bukkit.Material;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 天賦表（測試用暫定）：4 類 12 種，每種上限 6 級，每級 1 點修為。 */
+public final class Talents {
+    public static final int MAX_LEVEL = 6;
+
+    public record Def(String id, String name, String category, String perLevel, Material icon) {}
+
+    public static final List<String> CATEGORIES = List.of("攻擊", "生存", "施法", "範圍與機動");
+    private static final Map<String, Def> ALL = new LinkedHashMap<>();
+
+    static {
+        add("spell_mastery", "法術精通", "攻擊", "平 A 基礎傷害 +0.1", Material.ENCHANTED_BOOK);
+        add("element_boost", "元素強化", "攻擊", "當前元素傷害 +5%", Material.BLAZE_POWDER);
+        add("crit_rate", "暴擊率", "攻擊", "暴擊機率 +3%", Material.GOLD_NUGGET);
+        add("crit_damage", "暴擊傷害", "攻擊", "暴擊傷害 +10%", Material.REDSTONE);
+        add("vitality", "體魄", "生存", "最大生命 +2", Material.APPLE);
+        add("guard", "護體", "生存", "受到傷害 -2%（最低剩 20%）", Material.SHIELD);
+        add("cooldown", "冷卻縮減", "施法", "技能冷卻 -3%（總上限 40%）", Material.CLOCK);
+        add("mana_cap", "魔力容量", "施法", "最大魔力 +10", Material.LAPIS_LAZULI);
+        add("mana_regen", "魔力回復", "施法", "魔力回復 +0.2／秒", Material.AMETHYST_SHARD);
+        add("mana_save", "魔力節省", "施法", "技能消耗 -3%（最低剩 50%）", Material.GLOW_INK_SAC);
+        add("range", "技能範圍", "範圍與機動", "技能範圍 +0.5 格（總上限 +3 格）", Material.SPYGLASS);
+        add("move_speed", "移動速度", "範圍與機動", "移動速度 +2%", Material.LEATHER_BOOTS);
+    }
+
+    private Talents() {}
+
+    private static void add(String id, String name, String cat, String per, Material icon) {
+        ALL.put(id, new Def(id, name, cat, per, icon));
+    }
+
+    public static Def get(String id) {
+        return ALL.get(id);
+    }
+
+    public static List<Def> all() {
+        return List.copyOf(ALL.values());
+    }
+
+    public static List<Def> inCategory(String cat) {
+        return ALL.values().stream().filter(d -> d.category().equals(cat)).toList();
+    }
+}

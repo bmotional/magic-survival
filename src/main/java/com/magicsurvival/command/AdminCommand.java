@@ -21,7 +21,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect");
+            "progress", "boss", "quest", "hud", "reselect", "dummy", "cd", "unlock");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -184,6 +184,50 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 }, 10L);
                 msg(s, t.getName() + " 已回到未選擇元素的狀態，送回主城並重新開啟選擇介面。", NamedTextColor.GREEN);
             }
+            case "dummy" -> {
+                if (!(s instanceof Player p)) {
+                    msg(s, "只有玩家能用。", NamedTextColor.RED);
+                    return true;
+                }
+                double hp = 500;
+                if (a.length > 1) {
+                    try { hp = Double.parseDouble(a[1]); } catch (NumberFormatException ignored) { }
+                }
+                final double fhp = hp;
+                p.getWorld().spawn(p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(5)),
+                        org.bukkit.entity.Husk.class, h -> {
+                    h.setAI(false);
+                    h.setSilent(true);
+                    h.setRemoveWhenFarAway(false);
+                    h.setFireTicks(0);
+                    h.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(fhp);
+                    h.setHealth(fhp);
+                    h.customName(Component.text("訓練假人", NamedTextColor.YELLOW));
+                    h.setCustomNameVisible(true);
+                    h.getEquipment().clear();
+                    plugin.damage().markTarget(h);
+                });
+                msg(s, "已在前方 5 格生成訓練假人（生命 " + (int) fhp + "，不會動，不怕陽光）。", NamedTextColor.GREEN);
+            }
+            case "cd" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                plugin.combat().resetCooldowns(t);
+                PlayerData d = plugin.data().get(t);
+                d.mana = d.maxMana();
+                msg(s, "已清除冷卻並補滿魔力。", NamedTextColor.GREEN);
+            }
+            case "unlock" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                for (var def : com.magicsurvival.core.Skills.all("fire")) d.skills.put(def.id(), 1);
+                int i = 0;
+                for (var def : com.magicsurvival.core.Skills.all("fire")) {
+                    if (i < 4) d.slots[i++] = def.id();
+                }
+                msg(s, "已解鎖全部火系技能 1 級並裝備前四個（測試用）。", NamedTextColor.GREEN);
+            }
             case "hud" -> hud(s, java.util.Arrays.copyOfRange(a, 1, a.length));
             case "setcity" -> {
                 if (!(s instanceof Player p)) {
@@ -294,6 +338,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms info|heal|god|tpcity|circle|resetall [玩家]", NamedTextColor.GRAY);
         msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
+        msg(s, "/ms dummy [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
     }
 

@@ -2,8 +2,14 @@ package com.magicsurvival.data;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 
+import com.magicsurvival.core.Skills;
+import com.magicsurvival.core.Talents;
+
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,6 +36,13 @@ public class PlayerData {
     /** 圓球左緣離畫面中央的距離（遊戲介面像素）。-1＝使用設定檔預設值。 */
     public int hudX = -1;
 
+    /** 技能等級（沒有＝未解鎖）。 */
+    public final Map<String, Integer> skills = new LinkedHashMap<>();
+    /** 4 個技能槽：上、右、下、左。空字串＝沒裝備。 */
+    public final String[] slots = {"", "", "", ""};
+    /** 天賦配點。 */
+    public final Map<String, Integer> talents = new LinkedHashMap<>();
+
     // 不存檔的執行期狀態
     public long lastCombatMs = 0;
     public boolean god = false;
@@ -40,18 +53,76 @@ public class PlayerData {
         this.mana = maxMana();
     }
 
-    public double maxHp() { return 20.0; }
-    public double maxMana() { return 100.0; }
-    public double manaRegen() { return 1.0; }
+    public int tl(String id) { return talents.getOrDefault(id, 0); }
+    public int skillLevel(String id) { return skills.getOrDefault(id, 0); }
 
-    public int xpAvailable() { return xpTotal - xpSpent; }
+    public double maxHp() { return 20.0 + 2.0 * tl("vitality"); }
+    public double maxMana() { return 100.0 + 10.0 * tl("mana_cap"); }
+    public double manaRegen() { return 1.0 + 0.2 * tl("mana_regen"); }
+    /** 平 A 基礎傷害。 */
+    public double baseAttack() { return 1.0 + 0.1 * tl("spell_mastery"); }
+    public double elementMult() { return 1.0 + 0.05 * tl("element_boost"); }
+    public double critChance() { return 0.05 + 0.03 * tl("crit_rate"); }
+    public double critMult() { return 1.5 + 0.10 * tl("crit_damage"); }
+    /** 受傷乘區（有下限 0.2）。 */
+    public double takenMult() { return Math.max(0.2, 1.0 - 0.02 * tl("guard")); }
+    public double cooldownMult() { return 1.0 - Math.min(0.4, 0.03 * tl("cooldown")); }
+    public double manaCostMult() { return Math.max(0.5, 1.0 - 0.03 * tl("mana_save")); }
+    public double rangeBonus() { return Math.min(3.0, 0.5 * tl("range")); }
+    public double moveSpeedBonus() { return 0.02 * tl("move_speed"); }
 
-    /**
-     * 重選元素時退還已使用的成長資源。目前只有天賦點（修為已用歸零）；
-     * 之後有技能等級與解鎖材料時，在這裡一併退還。
-     */
+    public int xpAvailable() { return xpTotal - talentPointsUsed(); }
+
+    public int talentPointsUsed() {
+        int n = 0;
+        for (int v : talents.values()) n += v;
+        return n;
+    }
+
+    /** 魔法石餘額讀寫（tier：low、mid、high）。 */
+    public int stones(String tier) {
+        return switch (tier) {
+            case "low" -> stoneLow;
+            case "mid" -> stoneMid;
+            default -> stoneHigh;
+        };
+    }
+
+    public void addStones(String tier, int n) {
+        switch (tier) {
+            case "low" -> stoneLow += n;
+            case "mid" -> stoneMid += n;
+            default -> stoneHigh += n;
+        }
+    }
+
+    public static String tierName(String tier) {
+        return switch (tier) {
+            case "low" -> "初階魔法石";
+            case "mid" -> "中階魔法石";
+            default -> "高階魔法石";
+        };
+    }
+
+    /** 技能全部退還成魔法石，並卸下技能槽。 */
+    public void refundSkills() {
+        for (Map.Entry<String, Integer> e : skills.entrySet()) {
+            Skills.Def def = Skills.get(e.getKey());
+            if (def == null || e.getValue() <= 0) continue;
+            addStones(def.unlockTier(), def.unlockAmount());
+            for (int lv = 2; lv <= e.getValue(); lv++) {
+                addStones(Skills.upgradeTier(lv), Skills.upgradeAmount(lv));
+            }
+        }
+        skills.clear();
+        java.util.Arrays.fill(slots, "");
+    }
+
+    /** 重選元素時退還已使用的成長資源：天賦點歸零、技能退還成魔法石。 */
     public void refundForElementReset() {
+        talents.clear();
         xpSpent = 0;
+        refundSkills();
     }
 
     public void markCombat() { lastCombatMs = System.currentTimeMillis(); }
@@ -73,6 +144,19 @@ public class PlayerData {
         bossKills.addAll(c.getStringList("progress.boss-kills"));
         questsDone = c.getInt("progress.quests-done", 0);
         hudX = c.getInt("hud.x", -1);
+        skills.clear();
+        if (c.isConfigurationSection("skills")) {
+            for (String k : c.getConfigurationSection("skills").getKeys(false)) skills.put(k, c.getInt("skills." + k));
+        }
+        List<String> sl = c.getStringList("skill-slots");
+        for (int i = 0; i < 4; i++) slots[i] = i < sl.size() ? sl.get(i) : "";
+        talents.clear();
+        if (c.isConfigurationSection("talents")) {
+            for (String k : c.getConfigurationSection("talents").getKeys(false)) talents.put(k, c.getInt("talents." + k));
+        }
+        xpSpent = talentPointsUsed();
+        hp = Math.min(maxHp(), hp);
+        mana = Math.min(maxMana(), mana);
     }
 
     public void save(YamlConfiguration c) {
@@ -90,5 +174,10 @@ public class PlayerData {
         c.set("progress.boss-kills", new ArrayList<>(bossKills));
         c.set("progress.quests-done", questsDone);
         c.set("hud.x", hudX);
+        c.set("skills", null);
+        for (Map.Entry<String, Integer> e : skills.entrySet()) c.set("skills." + e.getKey(), e.getValue());
+        c.set("skill-slots", java.util.Arrays.asList(slots));
+        c.set("talents", null);
+        for (Map.Entry<String, Integer> e : talents.entrySet()) c.set("talents." + e.getKey(), e.getValue());
     }
 }

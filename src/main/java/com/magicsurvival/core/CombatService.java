@@ -1,0 +1,461 @@
+package com.magicsurvival.core;
+
+import com.magicsurvival.MagicSurvivalPlugin;
+import com.magicsurvival.data.PlayerData;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+
+/** 平 A 與火系技能的施放。傷害一律走 DamageService。 */
+public class CombatService {
+    private static final long BASIC_INTERVAL_MS = 600;
+
+    private final MagicSurvivalPlugin plugin;
+    private final Random rng = new Random();
+    private final Map<UUID, Long> lastBasic = new HashMap<>();
+    private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
+    private final Map<UUID, String> selected = new HashMap<>();
+    private final Map<UUID, BukkitRunnable> previews = new HashMap<>();
+
+    public CombatService(MagicSurvivalPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private DamageService dmg() {
+        return plugin.damage();
+    }
+
+    // ---------------------------------------------------------------- 提示
+
+    public void hint(Player p, String text, NamedTextColor color) {
+        p.showTitle(Title.title(Component.empty(), Component.text(text, color),
+                Title.Times.times(Duration.ZERO, Duration.ofMillis(900), Duration.ofMillis(300))));
+    }
+
+    // ---------------------------------------------------------------- 選擇與左鍵
+
+    public String selected(Player p) {
+        return selected.get(p.getUniqueId());
+    }
+
+    public long cooldownLeftMs(Player p, String id) {
+        Map<String, Long> m = cooldowns.get(p.getUniqueId());
+        if (m == null) return 0;
+        return Math.max(0, m.getOrDefault(id, 0L) - System.currentTimeMillis());
+    }
+
+    public void resetCooldowns(Player p) {
+        cooldowns.remove(p.getUniqueId());
+    }
+
+    public void select(Player p, String id) {
+        deselect(p);
+        selected.put(p.getUniqueId(), id);
+        Skills.Def def = Skills.get(id);
+        if (def == null) return;
+        hint(p, "已選「" + def.name() + "」，按左鍵施放（切換物品即取消）", NamedTextColor.YELLOW);
+        BukkitRunnable r = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!p.isOnline() || !selected.containsKey(p.getUniqueId())
+                        || !MagicCircle.is(p.getInventory().getItemInMainHand())) {
+                    deselect(p);
+                    return;
+                }
+                preview(p, def);
+            }
+        };
+        r.runTaskTimer(plugin, 2L, 4L);
+        previews.put(p.getUniqueId(), r);
+    }
+
+    public void deselect(Player p) {
+        selected.remove(p.getUniqueId());
+        BukkitRunnable r = previews.remove(p.getUniqueId());
+        if (r != null) r.cancel();
+    }
+
+    /** 範圍預覽：只有施法者自己看得到。 */
+    private void preview(Player p, Skills.Def def) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        double range = d.rangeBonus();
+        switch (def.id()) {
+            case "ember_pillar" -> ring(p, aim(p, 25), 2.5 + range, true);
+            case "meteor" -> ring(p, aim(p, 30), 5 + range, true);
+            case "meteor_shower" -> ring(p, aim(p, 25), 8 + range, true);
+            case "blast" -> ring(p, p.getLocation(), 4 + range, true);
+            case "detonate" -> ring(p, p.getLocation(), 8 + range, true);
+            case "fire_dash" -> {
+                Vector dir = flat(p);
+                for (double t = 1; t <= 7; t += 1) {
+                    p.spawnParticle(Particle.FLAME, p.getLocation().add(dir.clone().multiply(t)).add(0, 0.2, 0), 1, 0, 0, 0, 0);
+                }
+            }
+            default -> { }
+        }
+    }
+
+    private void ring(Player to, Location c, double r, boolean onlyTo) {
+        int n = Math.max(16, (int) (r * 10));
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            Location l = c.clone().add(Math.cos(a) * r, 0.15, Math.sin(a) * r);
+            if (onlyTo) to.spawnParticle(Particle.FLAME, l, 1, 0, 0, 0, 0);
+            else c.getWorld().spawnParticle(Particle.FLAME, l, 1, 0, 0, 0, 0);
+        }
+    }
+
+    private void ringAll(Location c, double r) {
+        int n = Math.max(16, (int) (r * 10));
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            c.getWorld().spawnParticle(Particle.FLAME, c.clone().add(Math.cos(a) * r, 0.15, Math.sin(a) * r), 1, 0, 0, 0, 0);
+        }
+    }
+
+    /** 手持魔法陣按左鍵：有選好的技能就施放，沒有就是平 A。 */
+    public void onLeftClick(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null || d.element.isEmpty()) return;
+        String id = selected.get(p.getUniqueId());
+        if (id != null) {
+            deselect(p);
+            Skills.Def def = Skills.get(id);
+            if (def != null) cast(p, def);
+            return;
+        }
+        basicAttack(p, d);
+    }
+
+    // ---------------------------------------------------------------- 目標與瞄準
+
+    private Vector flat(Player p) {
+        Vector v = p.getLocation().getDirection().setY(0);
+        if (v.lengthSquared() < 1e-6) v = new Vector(0, 0, 1);
+        return v.normalize();
+    }
+
+    /** 視線打到的位置；打不到方塊就取最遠點再往下找地面。 */
+    public Location aim(Player p, double max) {
+        World w = p.getWorld();
+        Location eye = p.getEyeLocation();
+        RayTraceResult r = w.rayTraceBlocks(eye, eye.getDirection(), max, FluidCollisionMode.NEVER, true);
+        if (r != null) {
+            return r.getHitPosition().toLocation(w).add(0, 0.05, 0);
+        }
+        Location end = eye.clone().add(eye.getDirection().multiply(max));
+        RayTraceResult down = w.rayTraceBlocks(end, new Vector(0, -1, 0), 24, FluidCollisionMode.NEVER, true);
+        if (down != null) return down.getHitPosition().toLocation(w).add(0, 0.05, 0);
+        return end;
+    }
+
+    private List<LivingEntity> targets(Location c, double r) {
+        List<LivingEntity> out = new ArrayList<>();
+        for (LivingEntity e : c.getWorld().getNearbyLivingEntities(c, r, Math.max(r, 3), r)) {
+            if (dmg().isTarget(e)) out.add(e);
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- 平 A
+
+    private void basicAttack(Player p, PlayerData d) {
+        long now = System.currentTimeMillis();
+        Long last = lastBasic.get(p.getUniqueId());
+        if (last != null && now - last < BASIC_INTERVAL_MS) return;
+        lastBasic.put(p.getUniqueId(), now);
+
+        Location eye = p.getEyeLocation();
+        Vector dir = eye.getDirection().normalize();
+        World w = p.getWorld();
+        w.playSound(eye, Sound.ENTITY_BLAZE_SHOOT, 0.35f, 1.5f);
+        new BukkitRunnable() {
+            final Location pos = eye.clone().add(dir.clone().multiply(0.8));
+            int ticks = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline()) {
+                    cancel();
+                    return;
+                }
+                for (int i = 0; i < 2; i++) {
+                    pos.add(dir.clone().multiply(0.6));
+                    w.spawnParticle(Particle.FLAME, pos, 3, 0.05, 0.05, 0.05, 0.01);
+                    LivingEntity hit = null;
+                    for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.8)) {
+                        if (dmg().isTarget(e)) {
+                            hit = e;
+                            break;
+                        }
+                    }
+                    if (hit != null || !pos.getBlock().isPassable()) {
+                        impact(p, d, pos, hit);
+                        cancel();
+                        return;
+                    }
+                }
+                if (++ticks > 24) cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    /** 平 A 命中：主目標 100%，周圍最多再 2 個目標吃 30% 濺射。 */
+    private void impact(Player p, PlayerData d, Location at, LivingEntity primary) {
+        World w = at.getWorld();
+        w.spawnParticle(Particle.FLAME, at, 14, 0.3, 0.3, 0.3, 0.05);
+        w.playSound(at, Sound.ENTITY_GENERIC_BURN, 0.4f, 1.2f);
+        int splash = primary == null ? 3 : 2;
+        if (primary != null) {
+            DamageService.Roll r = dmg().roll(d, 1.0, true);
+            dmg().hit(p, primary, r.amount(), r.crit());
+        }
+        for (LivingEntity e : targets(at, 1.5)) {
+            if (e == primary) continue;
+            if (splash-- <= 0) break;
+            DamageService.Roll r = dmg().roll(d, 0.3, false);
+            dmg().hit(p, e, r.amount(), false);
+        }
+    }
+
+    // ---------------------------------------------------------------- 技能
+
+    public boolean cast(Player p, Skills.Def def) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return false;
+        int lv = d.skillLevel(def.id());
+        if (lv <= 0) {
+            hint(p, "尚未解鎖「" + def.name() + "」", NamedTextColor.RED);
+            return false;
+        }
+        long left = cooldownLeftMs(p, def.id());
+        if (left > 0) {
+            hint(p, def.name() + " 冷卻中 " + String.format("%.1f", left / 1000.0) + " 秒", NamedTextColor.RED);
+            return false;
+        }
+        if (def.id().equals("detonate") && !hasBurning(p, d)) {
+            hint(p, "附近沒有被你點燃的敵人", NamedTextColor.RED);
+            return false;
+        }
+        double cost = def.mana() * d.manaCostMult();
+        if (d.mana < cost) {
+            hint(p, "魔力不足（需要 " + String.format("%.1f", cost) + "）", NamedTextColor.RED);
+            return false;
+        }
+        d.mana -= cost;
+        cooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>())
+                .put(def.id(), System.currentTimeMillis() + (long) (def.cd() * 1000 * d.cooldownMult()));
+        double coef = def.coef() * Skills.levelMult(lv);
+        switch (def.id()) {
+            case "ember_pillar" -> pillar(p, d, coef);
+            case "blast" -> blast(p, d, coef);
+            case "meteor" -> meteor(p, d, coef, def.coef());
+            case "meteor_shower" -> shower(p, d, coef);
+            case "fire_dash" -> dash(p, d, coef);
+            case "detonate" -> detonate(p, d, coef);
+            default -> { }
+        }
+        return true;
+    }
+
+    private boolean hasBurning(Player p, PlayerData d) {
+        for (LivingEntity e : targets(p.getLocation(), 8 + d.rangeBonus())) {
+            if (dmg().isBurningBy(p, e)) return true;
+        }
+        return false;
+    }
+
+    private void strike(Player p, PlayerData d, LivingEntity e, double coef, boolean burn) {
+        DamageService.Roll r = dmg().roll(d, coef, true);
+        dmg().hit(p, e, r.amount(), r.crit());
+        if (burn) dmg().ignite(p, e);
+    }
+
+    private void pillar(Player p, PlayerData d, double coef) {
+        Location c = aim(p, 25);
+        double r = 2.5 + d.rangeBonus();
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline()) {
+                    cancel();
+                    return;
+                }
+                if (t < 16) {
+                    if (t % 4 == 0) ringAll(c, r);
+                    t++;
+                    return;
+                }
+                World w = c.getWorld();
+                for (double h = 0; h < 6; h += 0.5) {
+                    w.spawnParticle(Particle.FLAME, c.getX(), c.getY() + h, c.getZ(), 14, r * 0.4, 0.1, r * 0.4, 0.03);
+                    w.spawnParticle(Particle.LAVA, c.getX(), c.getY() + h, c.getZ(), 2, r * 0.3, 0.1, r * 0.3, 0);
+                }
+                w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.3f);
+                for (LivingEntity e : targets(c, r)) strike(p, d, e, coef, true);
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void blast(Player p, PlayerData d, double coef) {
+        Location c = p.getLocation();
+        double r = 4 + d.rangeBonus();
+        World w = c.getWorld();
+        w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.1f);
+        new BukkitRunnable() {
+            int t = 1;
+
+            @Override
+            public void run() {
+                double rr = r * t / 5.0;
+                ringAll(c, rr);
+                w.spawnParticle(Particle.FLAME, c.clone().add(0, 1, 0), 20, rr * 0.4, 0.4, rr * 0.4, 0.04);
+                if (++t > 5) cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+        for (LivingEntity e : targets(c, r)) {
+            strike(p, d, e, coef, true);
+            Vector kb = e.getLocation().toVector().subtract(c.toVector()).setY(0);
+            if (kb.lengthSquared() > 1e-4) {
+                e.setVelocity(e.getVelocity().add(kb.normalize().multiply(0.55).setY(0.25)));
+            }
+        }
+    }
+
+    private void meteor(Player p, PlayerData d, double centerCoef, double baseCoef) {
+        Location c = aim(p, 30);
+        double r = 5 + d.rangeBonus();
+        double edgeCoef = centerCoef / 3.0;        // 設計書：落點中心 1200%、擴散區 400%
+        World w = c.getWorld();
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline()) {
+                    cancel();
+                    return;
+                }
+                if (t < 30) {
+                    if (t % 5 == 0) ringAll(c, r);
+                    double y = 14.0 * (1 - t / 30.0);
+                    w.spawnParticle(Particle.FLAME, c.getX(), c.getY() + y, c.getZ(), 10, 0.4, 0.4, 0.4, 0.02);
+                    w.spawnParticle(Particle.LAVA, c.getX(), c.getY() + y, c.getZ(), 2, 0.3, 0.3, 0.3, 0);
+                    t++;
+                    return;
+                }
+                w.spawnParticle(Particle.EXPLOSION_EMITTER, c, 2);
+                w.spawnParticle(Particle.FLAME, c, 80, r * 0.4, 0.5, r * 0.4, 0.08);
+                w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.7f);
+                // 單一傷害事件：每個目標只算一次，依距落點遞減
+                for (LivingEntity e : targets(c, r)) {
+                    double dist = Math.min(1.0, e.getLocation().distance(c) / r);
+                    double coef = centerCoef + (edgeCoef - centerCoef) * dist;
+                    strike(p, d, e, coef, true);
+                }
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void shower(Player p, PlayerData d, double coef) {
+        Location c = aim(p, 25);
+        double r = 8 + d.rangeBonus();
+        double hitR = 2.5 + d.rangeBonus() / 2.0;
+        World w = c.getWorld();
+        for (int i = 0; i < 12; i++) {
+            long delay = i * 6L;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline()) return;
+                double a = rng.nextDouble() * 2 * Math.PI;
+                double rad = Math.sqrt(rng.nextDouble()) * r;
+                Location pt = c.clone().add(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+                ringAll(pt, hitR);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    for (double h = 0; h < 8; h += 0.6) {
+                        w.spawnParticle(Particle.FLAME, pt.getX(), pt.getY() + h, pt.getZ(), 4, 0.1, 0.1, 0.1, 0.01);
+                    }
+                    w.spawnParticle(Particle.FLAME, pt, 30, hitR * 0.4, 0.3, hitR * 0.4, 0.05);
+                    w.playSound(pt, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.0f);
+                    for (LivingEntity e : targets(pt, hitR)) strike(p, d, e, coef, false);
+                }, 8L);
+            }, delay);
+        }
+    }
+
+    private void dash(Player p, PlayerData d, double coef) {
+        Vector dir = flat(p);
+        World w = p.getWorld();
+        w.playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.8f);
+        p.setVelocity(dir.clone().multiply(1.9).setY(0.12));
+        List<Location> trail = new ArrayList<>();
+        Set<UUID> hit = new HashSet<>();
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline() || t > 60) {
+                    cancel();
+                    return;
+                }
+                if (t < 8) trail.add(p.getLocation().clone());
+                for (Location l : trail) {
+                    if (t % 3 == 0) w.spawnParticle(Particle.FLAME, l.clone().add(0, 0.2, 0), 3, 0.3, 0.1, 0.3, 0.01);
+                    if (t % 5 == 0) {
+                        for (LivingEntity e : targets(l, 1.4)) {
+                            if (hit.add(e.getUniqueId())) strike(p, d, e, coef, false);
+                        }
+                    }
+                }
+                t++;
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void detonate(Player p, PlayerData d, double coef) {
+        Location c = p.getLocation();
+        double r = 8 + d.rangeBonus();
+        World w = c.getWorld();
+        w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
+        for (LivingEntity e : targets(c, r)) {
+            double remain = dmg().consumeBurn(p, e);
+            if (remain < 0) continue;
+            DamageService.Roll roll = dmg().roll(d, coef, true);
+            dmg().hit(p, e, roll.amount() + remain * 1.5, roll.crit());
+            w.spawnParticle(Particle.EXPLOSION_EMITTER, e.getLocation().add(0, 1, 0), 1);
+            w.spawnParticle(Particle.FLAME, e.getLocation().add(0, 1, 0), 25, 0.5, 0.5, 0.5, 0.06);
+        }
+    }
+
+    public void forget(Player p) {
+        deselect(p);
+        lastBasic.remove(p.getUniqueId());
+        cooldowns.remove(p.getUniqueId());
+    }
+}

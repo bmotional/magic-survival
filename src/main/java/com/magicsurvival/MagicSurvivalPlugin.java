@@ -19,6 +19,10 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private DataStore data;
     private StatsService stats;
     private CityService city;
+    private com.magicsurvival.core.DamageService damage;
+    private com.magicsurvival.core.CombatService combat;
+    private com.magicsurvival.core.WheelService wheel;
+    private com.magicsurvival.ui.GameMenus menus;
     private SidebarService sidebar;
 
     @Override
@@ -27,6 +31,11 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         MagicCircle.init(this);
         data = new DataStore(this);
         stats = new StatsService(this);
+        damage = new com.magicsurvival.core.DamageService(this);
+        combat = new com.magicsurvival.core.CombatService(this);
+        wheel = new com.magicsurvival.core.WheelService(this);
+        menus = new com.magicsurvival.ui.GameMenus(this);
+        Bukkit.getPluginManager().registerEvents(menus, this);
         city = new CityService(this);
         sidebar = new SidebarService(this);
 
@@ -78,6 +87,10 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
 
     public DataStore data() { return data; }
     public StatsService stats() { return stats; }
+    public com.magicsurvival.core.DamageService damage() { return damage; }
+    public com.magicsurvival.core.CombatService combat() { return combat; }
+    public com.magicsurvival.core.WheelService wheel() { return wheel; }
+    public com.magicsurvival.ui.GameMenus menus() { return menus; }
     public CityService city() { return city; }
     public SidebarService sidebar() { return sidebar; }
 }

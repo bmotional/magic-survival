@@ -6,7 +6,15 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
+import com.magicsurvival.data.PlayerData;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -30,6 +38,7 @@ public class CircleListener implements Listener {
     private final MagicSurvivalPlugin plugin;
     private final Map<UUID, Long> lastDrop = new HashMap<>();
     private final Map<UUID, Long> lastSwap = new HashMap<>();
+    private final Map<UUID, Long> lastRight = new HashMap<>();
 
     public CircleListener(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
@@ -44,6 +53,56 @@ public class CircleListener implements Listener {
             return;
         }
         e.setUseItemInHand(Event.Result.DENY);
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        Action a = e.getAction();
+        if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
+            e.setCancelled(true);
+            if (plugin.wheel().isOpen(p)) return;
+            plugin.combat().onLeftClick(p);
+        } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
+            // 可互動方塊（箱子、門、工作台等）優先，不開輪盤
+            if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.getClickedBlock().getType().isInteractable()
+                    && !p.isSneaking()) return;
+            e.setCancelled(true);
+            long nowMs = System.currentTimeMillis();
+            Long lr = lastRight.put(p.getUniqueId(), nowMs);
+            if (lr != null && nowMs - lr < 200) return;
+            plugin.wheel().toggle(p);
+        }
+    }
+
+    /** 手持魔法陣不能挖方塊、不能用原版近戰打人。 */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        if (MagicCircle.is(e.getPlayer().getInventory().getItemInMainHand())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMelee(EntityDamageByEntityEvent e) {
+        if (plugin.damage().hitting) return;
+        if (e.getDamager() instanceof Player p && MagicCircle.is(p.getInventory().getItemInMainHand())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onHeld(PlayerItemHeldEvent e) {
+        plugin.combat().deselect(e.getPlayer());
+        plugin.wheel().close(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        plugin.combat().forget(e.getPlayer());
+        plugin.wheel().close(e.getPlayer());
+    }
+
+    /** 擊殺怪物回魔力 +5（防刷規則之後補）。 */
+    @EventHandler
+    public void onKill(EntityDeathEvent e) {
+        Player k = e.getEntity().getKiller();
+        if (k == null || !plugin.damage().isTargetType(e.getEntity())) return;
+        PlayerData d = plugin.data().get(k);
+        if (d != null) d.mana = Math.min(d.maxMana(), d.mana + 5);
     }
 
     /** Q：手持魔法陣時不丟出（之後改為開技能介面）；其他物品照常丟。 */
@@ -52,7 +111,8 @@ public class CircleListener implements Listener {
         if (!MagicCircle.is(e.getItemDrop().getItemStack())) return;
         e.setCancelled(true);
         if (repeat(lastDrop, e.getPlayer())) return;
-        e.getPlayer().sendMessage(Component.text("技能介面將在第二階段開放。", NamedTextColor.GRAY));
+        plugin.wheel().close(e.getPlayer());
+        plugin.menus().openSkills(e.getPlayer());
     }
 
     /** F：永遠不換手；Shift+F 回主城；手持魔法陣單按 F 開天賦介面（之後）。 */
@@ -66,7 +126,8 @@ public class CircleListener implements Listener {
             return;
         }
         if (MagicCircle.is(p.getInventory().getItemInMainHand())) {
-            p.sendMessage(Component.text("天賦介面將在第三階段開放。", NamedTextColor.GRAY));
+            plugin.wheel().close(p);
+            plugin.menus().openTalents(p);
         }
     }
 

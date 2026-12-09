@@ -1,0 +1,152 @@
+package com.magicsurvival.core;
+
+import com.magicsurvival.MagicSurvivalPlugin;
+import com.magicsurvival.data.PlayerData;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+/** 玩家對怪物的傷害管線：算傷害、暴擊、傷害數字、燃燒（持續傷害歸屬施放者）。 */
+public class DamageService {
+    /** 燃燒：每秒 20%，持續 6 秒（設計書【暫定】）。 */
+    private static final double BURN_PER_SEC = 0.20;
+    private static final long BURN_MS = 6000;
+
+    private final MagicSurvivalPlugin plugin;
+    private final Random rng = new Random();
+    private final NamespacedKey targetKey;
+    private final Map<UUID, Burn> burns = new HashMap<>();
+    /** 我們自己造成傷害的瞬間為 true，讓監聽器不要把它當成玩家的左鍵攻擊。 */
+    public boolean hitting = false;
+
+    /** dps 是每秒傷害的實際數值（施放當下快照）。 */
+    private static final class Burn {
+        final UUID owner;
+        final double dps;
+        long endMs;
+        Burn(UUID owner, double dps, long endMs) {
+            this.owner = owner;
+            this.dps = dps;
+            this.endMs = endMs;
+        }
+    }
+
+    public DamageService(MagicSurvivalPlugin plugin) {
+        this.plugin = plugin;
+        this.targetKey = new NamespacedKey(plugin, "ms_target");
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tickBurns, 20L, 20L);
+    }
+
+    /** 可以被玩家技能打的目標：敵對怪物，或被標記的（訓練假人、首領）。 */
+    public boolean isTarget(Entity e) {
+        if (!(e instanceof LivingEntity) || e instanceof Player || e instanceof ArmorStand) return false;
+        if (e.isDead()) return false;
+        return e instanceof Enemy || e.getPersistentDataContainer().has(targetKey, PersistentDataType.BYTE);
+    }
+
+    /** 不論死活：是不是屬於「可被玩家技能攻擊」的種類（擊殺回魔用）。 */
+    public boolean isTargetType(Entity e) {
+        if (!(e instanceof LivingEntity) || e instanceof Player || e instanceof ArmorStand) return false;
+        return e instanceof Enemy || e.getPersistentDataContainer().has(targetKey, PersistentDataType.BYTE);
+    }
+
+    public void markTarget(Entity e) {
+        e.getPersistentDataContainer().set(targetKey, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    /** 一次攻擊的最終數值：基礎攻擊 × 係數 × 元素增傷 ×（暴擊）。 */
+    public record Roll(double amount, boolean crit) {}
+
+    public Roll roll(PlayerData d, double coefficient, boolean canCrit) {
+        double v = d.baseAttack() * coefficient * d.elementMult();
+        boolean crit = canCrit && rng.nextDouble() < d.critChance();
+        if (crit) v *= d.critMult();
+        return new Roll(v, crit);
+    }
+
+    /** 對目標造成傷害（無敵幀歸零，讓多段傷害不被吞）。回傳是否真的打到。 */
+    public boolean hit(Player src, LivingEntity target, double amount, boolean crit) {
+        if (!isTarget(target) || amount <= 0) return false;
+        target.setNoDamageTicks(0);
+        hitting = true;
+        try {
+            target.damage(amount, src);
+        } finally {
+            hitting = false;
+        }
+        target.setNoDamageTicks(0);
+        number(src, target, amount, crit);
+        PlayerData d = plugin.data().get(src);
+        if (d != null) d.markCombat();
+        return true;
+    }
+
+    private void number(Player src, LivingEntity t, double amount, boolean crit) {
+        var loc = t.getLocation().add((rng.nextDouble() - 0.5) * 0.8, t.getHeight() + 0.3, (rng.nextDouble() - 0.5) * 0.8);
+        String text = amount >= 10 ? String.format("%.0f", amount) : String.format("%.1f", amount);
+        TextDisplay td = t.getWorld().spawn(loc, TextDisplay.class, e -> {
+            e.text(Component.text(crit ? text + "!" : text, crit ? NamedTextColor.GOLD : NamedTextColor.WHITE));
+            e.setBillboard(Display.Billboard.CENTER);
+            e.setVisibleByDefault(false);
+            e.setPersistent(false);
+            e.setSeeThrough(true);
+        });
+        src.showEntity(plugin, td);
+        Bukkit.getScheduler().runTaskLater(plugin, td::remove, 24L);
+    }
+
+    // ---- 燃燒 ----
+
+    public void ignite(Player src, LivingEntity target) {
+        PlayerData d = plugin.data().get(src);
+        if (d == null || !isTarget(target)) return;
+        double dps = d.baseAttack() * d.elementMult() * BURN_PER_SEC;
+        burns.put(target.getUniqueId(), new Burn(src.getUniqueId(), dps, System.currentTimeMillis() + BURN_MS));
+        target.setFireTicks(20 * 6);
+    }
+
+    /** 引爆：移除這位玩家點燃的目標身上的燃燒，回傳剩餘燃燒傷害總和。 */
+    public double consumeBurn(Player src, LivingEntity target) {
+        Burn b = burns.get(target.getUniqueId());
+        if (b == null || !b.owner.equals(src.getUniqueId())) return -1;
+        burns.remove(target.getUniqueId());
+        target.setFireTicks(0);
+        double remainSec = Math.max(0, (b.endMs - System.currentTimeMillis()) / 1000.0);
+        return b.dps * remainSec;
+    }
+
+    public boolean isBurningBy(Player src, LivingEntity target) {
+        Burn b = burns.get(target.getUniqueId());
+        return b != null && b.owner.equals(src.getUniqueId());
+    }
+
+    private void tickBurns() {
+        long now = System.currentTimeMillis();
+        for (Iterator<Map.Entry<UUID, Burn>> it = burns.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Burn> en = it.next();
+            Burn b = en.getValue();
+            Entity e = Bukkit.getEntity(en.getKey());
+            Player owner = Bukkit.getPlayer(b.owner);
+            if (e == null || e.isDead() || owner == null || now >= b.endMs) {
+                it.remove();
+                continue;
+            }
+            if (e instanceof LivingEntity le) hit(owner, le, b.dps, false);
+        }
+    }
+}

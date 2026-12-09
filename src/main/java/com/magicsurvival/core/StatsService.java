@@ -44,7 +44,7 @@ public class StatsService {
         PlayerData d = plugin.data().get(p);
         if (d == null || d.god || amount <= 0) return;
         d.markCombat();
-        d.hp -= amount;
+        d.hp -= amount * d.takenMult();
         plugin.city().cancelCast(p, "受到傷害，回城詠唱中斷");
         if (d.hp <= 0) {
             plugin.city().onDeath(p);
