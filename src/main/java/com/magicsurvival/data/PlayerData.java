@@ -44,6 +44,14 @@ public class PlayerData {
 
     public int xpAvailable() { return xpTotal - xpSpent; }
 
+    /**
+     * 重選元素時退還已使用的成長資源。目前只有天賦點（修為已用歸零）；
+     * 之後有技能等級與解鎖材料時，在這裡一併退還。
+     */
+    public void refundForElementReset() {
+        xpSpent = 0;
+    }
+
     public void markCombat() { lastCombatMs = System.currentTimeMillis(); }
 
     public void load(YamlConfiguration c) {

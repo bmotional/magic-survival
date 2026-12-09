@@ -21,7 +21,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud");
+            "progress", "boss", "quest", "hud", "reselect");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -167,6 +167,22 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 plugin.data().get(t).questsDone = Math.max(0, n);
                 msg(s, t.getName() + " 任務完成數量：" + Math.max(0, n), NamedTextColor.GREEN);
             }
+            case "reselect" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                plugin.city().cancelCast(t, null);
+                d.element = "";
+                d.refundForElementReset();
+                plugin.stats().fill(t);
+                plugin.city().teleportToCity(t);
+                plugin.sidebar().update(t);
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    PlayerData now = plugin.data().get(t);
+                    if (t.isOnline() && now != null && now.element.isEmpty()) ElementMenu.open(t);
+                }, 10L);
+                msg(s, t.getName() + " 已回到未選擇元素的狀態，送回主城並重新開啟選擇介面。", NamedTextColor.GREEN);
+            }
             case "hud" -> {
                 if (!(s instanceof Player p) || a.length < 2) {
                     msg(s, "用法：/ms hud <orb|text>（切換自己的魔力顯示）", NamedTextColor.RED);
@@ -252,7 +268,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
 
     private void help(CommandSender s) {
         msg(s, "/ms info|heal|god|tpcity|circle|resetall [玩家]", NamedTextColor.GRAY);
-        msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]", NamedTextColor.GRAY);
+        msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
     }
