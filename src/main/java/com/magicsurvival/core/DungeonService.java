@@ -220,9 +220,19 @@ public class DungeonService implements Listener {
             nextMelee = now + MELEE_CD;
             troll.swingMainHand();
             for (Player p : in) {
-                if (p.getLocation().distance(troll.getLocation()) < 3.6) plugin.stats().damage(p, 2.5);
+                if (p.getLocation().distance(troll.getLocation()) < 3.6) {
+                    plugin.stats().damage(p, 2.5);
+                    knock(p, troll.getLocation(), 0.8);
+                }
             }
         }
+    }
+
+    /** 擊退：從 from 往外推，並稍微挑起。 */
+    private void knock(Player p, Location from, double strength) {
+        org.bukkit.util.Vector v = p.getLocation().toVector().subtract(from.toVector()).setY(0);
+        if (v.lengthSquared() < 1e-4) v = new org.bukkit.util.Vector(0, 0, 1);
+        p.setVelocity(v.normalize().multiply(strength).setY(0.35));
     }
 
     private void ring(Location c, double r) {
@@ -240,6 +250,7 @@ public class DungeonService implements Listener {
         Location c = troll.getLocation().clone();
         troll.setAI(false);
         troll.getWorld().playSound(c, Sound.ENTITY_RAVAGER_ROAR, 1f, 0.7f);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 7.0, null), 22);
         new BukkitRunnable() {
             int t = 0;
 
@@ -250,14 +261,16 @@ public class DungeonService implements Listener {
                     return;
                 }
                 if (t < 20) {
-                    if (t % 4 == 0) ring(c, 3.5);
                     t++;
                     return;
                 }
                 c.getWorld().spawnParticle(Particle.EXPLOSION, c, 3, 1.5, 0.2, 1.5, 0);
                 c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.6f);
                 for (Player p : inside()) {
-                    if (p.getLocation().distance(c) <= 3.5) plugin.stats().damage(p, 4);
+                    if (p.getLocation().distance(c) <= 3.5) {
+                        plugin.stats().damage(p, 4);
+                        knock(p, c, 1.1);
+                    }
                 }
                 troll.setAI(true);
                 casting = false;
@@ -297,7 +310,10 @@ public class DungeonService implements Listener {
                     troll.setVelocity(d.clone().multiply(1.1).setY(-0.1));
                     troll.getWorld().spawnParticle(Particle.CLOUD, troll.getLocation(), 6, 0.6, 0.1, 0.6, 0.02);
                     for (Player p : inside()) {
-                        if (p.getLocation().distance(troll.getLocation()) < 2.6 && hit.add(p.getUniqueId())) plugin.stats().damage(p, 5);
+                        if (p.getLocation().distance(troll.getLocation()) < 2.6 && hit.add(p.getUniqueId())) {
+                            plugin.stats().damage(p, 5);
+                            p.setVelocity(d.clone().multiply(1.3).setY(0.4));
+                        }
                     }
                     return;
                 }
@@ -308,31 +324,43 @@ public class DungeonService implements Listener {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
+    /** 擲石：落點先追著目標約 0.6 秒，之後鎖定；地面圓盤預警 1 秒，半徑 2.2。 */
     private void rock(Player target) {
         casting = true;
         nextRock = System.currentTimeMillis() + ROCK_CD;
         Location spot = target.getLocation().clone();
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_IRON_GOLEM_ATTACK, 1f, 0.6f);
+        org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, spot, 4.4, null);
         new BukkitRunnable() {
             int t = 0;
 
             @Override
             public void run() {
                 if (troll == null || troll.isDead()) {
+                    if (mark != null) mark.remove();
                     cancel();
                     return;
                 }
                 if (t < 20) {
-                    if (t % 4 == 0) ring(spot, 1.5);
+                    if (t < 12 && target.isOnline()) {
+                        spot.setX(target.getLocation().getX());
+                        spot.setY(target.getLocation().getY());
+                        spot.setZ(target.getLocation().getZ());
+                        Markers.moveTo(mark, spot, 0f);
+                    }
                     spot.getWorld().spawnParticle(Particle.BLOCK, spot.clone().add(0, 8 - t * 0.4, 0), 8, 0.3, 0.3, 0.3, 0,
                             Material.STONE.createBlockData());
                     t++;
                     return;
                 }
+                if (mark != null) mark.remove();
                 spot.getWorld().spawnParticle(Particle.EXPLOSION, spot, 2, 0.5, 0.2, 0.5, 0);
                 spot.getWorld().playSound(spot, Sound.BLOCK_STONE_BREAK, 1.5f, 0.5f);
                 for (Player p : inside()) {
-                    if (p.getLocation().distance(spot) <= 1.5) plugin.stats().damage(p, 3);
+                    if (p.getLocation().distance(spot) <= 2.2) {
+                        plugin.stats().damage(p, 3);
+                        knock(p, spot, 0.9);
+                    }
                 }
                 casting = false;
                 cancel();
@@ -347,13 +375,25 @@ public class DungeonService implements Listener {
         PlayerData d = plugin.data().get(p);
         if (chances > 0 && d != null) {
             d.hp = d.maxHp();
-            d.invulnUntilMs = System.currentTimeMillis() + 2000;
+            d.invulnUntilMs = System.currentTimeMillis() + 6000;      // 傳送期間與復活後都不會被打
             plugin.stats().sync(p, d);
             for (Player q : inside()) {
-                q.sendMessage(Component.text(p.getName() + " 倒下了，原地復活。剩餘死亡機會：" + chances + "／" + maxChances,
+                q.sendMessage(Component.text(p.getName() + " 倒下了，被送往復活室。剩餘死亡機會：" + chances + "／" + maxChances,
                         NamedTextColor.RED));
             }
-            p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
+            // 先送到復活室等 3 秒，再回到競技場入口
+            buildReviveRoom();
+            p.teleport(reviveCenter().clone().add(0, 0.2, 0));
+            p.sendMessage(Component.text("復活中……", NamedTextColor.GRAY));
+            p.showTitle(net.kyori.adventure.title.Title.title(Component.text("倒下了", NamedTextColor.DARK_RED),
+                    Component.text("3 秒後回到戰場", NamedTextColor.GRAY)));
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline() || !active()) return;
+                p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
+                PlayerData dd = plugin.data().get(p);
+                if (dd != null) dd.invulnUntilMs = System.currentTimeMillis() + 2000;
+                p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
+            }, 60L);
             // 放棄攻堅：點一下 → 再點一次確認（防誤觸），離開沒有任何獎勵
             var opt = net.kyori.adventure.text.event.ClickCallback.Options.builder().uses(1)
                     .lifetime(java.time.Duration.ofSeconds(30)).build();
@@ -417,6 +457,27 @@ public class DungeonService implements Listener {
         victory(in);
     }
 
+    private Location reviveCenter() {
+        return center.clone().add(-80, 0, 0);
+    }
+
+    private void buildReviveRoom() {
+        Location c = reviveCenter();
+        World w = c.getWorld();
+        int y = c.getBlockY();
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 3; z++) {
+                boolean wall = Math.abs(x) == 3 || Math.abs(z) == 3;
+                w.getBlockAt(c.getBlockX() + x, y - 1, c.getBlockZ() + z).setType(Material.POLISHED_DEEPSLATE, false);
+                for (int h = 0; h < 4; h++) {
+                    w.getBlockAt(c.getBlockX() + x, y + h, c.getBlockZ() + z).setType(wall ? Material.DEEPSLATE_BRICKS : Material.AIR, false);
+                }
+                w.getBlockAt(c.getBlockX() + x, y + 4, c.getBlockZ() + z).setType(Material.DEEPSLATE_BRICKS, false);
+            }
+        }
+        w.getBlockAt(c.getBlockX(), y, c.getBlockZ()).setType(Material.SOUL_CAMPFIRE, false);
+    }
+
     private Location settleCenter() {
         return center.clone().add(80, 0, 0);
     }
@@ -448,6 +509,12 @@ public class DungeonService implements Listener {
         plate.getWorld().getBlockAt(plate.getBlockX(), plate.getBlockY(), plate.getBlockZ())
                 .setType(Material.POLISHED_BLACKSTONE_PRESSURE_PLATE, false);
         buildSettle();
+        org.bukkit.entity.ItemDisplay glowDisc = Markers.disc(plugin, plate.clone().add(0.5, 0, 0.5), 4.0, null);
+        org.bukkit.entity.TextDisplay label = plate.getWorld().spawn(plate.clone().add(0.5, 3.2, 0.5), org.bukkit.entity.TextDisplay.class, td -> {
+            td.text(Component.text("踩上光圈 → 結算", NamedTextColor.GOLD));
+            td.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+            td.setPersistent(false);
+        });
         java.util.Set<java.util.UUID> pending = new java.util.HashSet<>();
         for (Player p : in) {
             pending.add(p.getUniqueId());
@@ -460,7 +527,15 @@ public class DungeonService implements Listener {
             @Override
             public void run() {
                 t += 5;
-                plate.getWorld().spawnParticle(Particle.END_ROD, plate.clone().add(0.5, 1.2, 0.5), 6, 0.3, 0.8, 0.3, 0.02);
+                // 光柱：從踏板往上 24 格，遠處也看得到
+                for (double h = 0; h < 24; h += 1.5) {
+                    plate.getWorld().spawnParticle(Particle.END_ROD, plate.clone().add(0.5, 0.5 + h, 0.5), 1, 0.15, 0, 0.15, 0.0);
+                }
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    if (pending.contains(p.getUniqueId()) && p.getWorld().equals(plate.getWorld())) {
+                        p.sendActionBar(Component.text("往場地中央的光柱前進（距離 " + (int) p.getLocation().distance(plate.clone().add(0.5, 0, 0.5)) + " 格）", NamedTextColor.GOLD));
+                    }
+                }
                 boolean timeout = t >= 20 * 60;
                 for (java.util.Iterator<java.util.UUID> it = pending.iterator(); it.hasNext(); ) {
                     Player p = Bukkit.getPlayer(it.next());
@@ -477,6 +552,8 @@ public class DungeonService implements Listener {
                 }
                 if (pending.isEmpty()) {
                     plate.getWorld().getBlockAt(plate.getBlockX(), plate.getBlockY(), plate.getBlockZ()).setType(Material.AIR, false);
+                    if (glowDisc != null) glowDisc.remove();
+                    label.remove();
                     cancel();
                 }
             }

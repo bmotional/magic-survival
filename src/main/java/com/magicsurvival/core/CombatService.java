@@ -182,7 +182,7 @@ public class CombatService {
         return v.normalize();
     }
 
-    /** 視線打到的位置；打不到方塊就取最遠點再往下找地面。 */
+    /** 視線打到的位置；打不到方塊就取最遠點再往下找地面，再找不到就用玩家腳下的高度（朝天空放也有效）。 */
     public Location aim(Player p, double max) {
         World w = p.getWorld();
         Location eye = p.getEyeLocation();
@@ -191,8 +191,9 @@ public class CombatService {
             return r.getHitPosition().toLocation(w).add(0, 0.05, 0);
         }
         Location end = eye.clone().add(eye.getDirection().multiply(max));
-        RayTraceResult down = w.rayTraceBlocks(end, new Vector(0, -1, 0), 24, FluidCollisionMode.NEVER, true);
+        RayTraceResult down = w.rayTraceBlocks(end, new Vector(0, -1, 0), 64, FluidCollisionMode.NEVER, true);
         if (down != null) return down.getHitPosition().toLocation(w).add(0, 0.05, 0);
+        end.setY(p.getLocation().getY());
         return end;
     }
 

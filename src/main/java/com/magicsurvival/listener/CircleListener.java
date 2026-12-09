@@ -78,7 +78,11 @@ public class CircleListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMelee(EntityDamageByEntityEvent e) {
         if (plugin.damage().hitting) return;
-        if (e.getDamager() instanceof Player p && MagicCircle.is(p.getInventory().getItemInMainHand())) e.setCancelled(true);
+        if (e.getDamager() instanceof Player p && MagicCircle.is(p.getInventory().getItemInMainHand())) {
+            // 貼身左鍵打到實體時不會觸發「左鍵空氣」事件，所以要在這裡改成施放平 A／已選技能
+            e.setCancelled(true);
+            if (!plugin.wheel().isOpen(p)) plugin.combat().onLeftClick(p);
+        }
     }
 
     @EventHandler
