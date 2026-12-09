@@ -3,7 +3,8 @@
 
 輸出（遊戲內用標題文字顯示，字型 magicsurvival:wheel）：
   底圖 2x2 切片 U+E700..E703（左上、右上、左下、右下）
-  選中扇區 2x2 切片 U+E710(上) / E720(右) / E730(下) / E740(左) 各 +0..+3
+  選中扇區 2x2 切片 U+E710(上) / E720(右) / E730(下) / E740(左) 各 +0..+3；
+  預亮（朝該方向轉了一點但還沒選中）U+E750 / E760 / E770 / E780
   空白 U+E7F1＝往回 1 像素（接縫），U+E7F2＝往回一整排
 上排與下排用不同的 ascent 疊出 2x2，因為標題只有單行。
 """
@@ -75,6 +76,9 @@ def main():
         part = lit.copy()
         part[~m, 3] = 0
         save_tiles(part, "wheel_sel%d" % s, 0xE710 + 0x10 * s, providers, font_dir)
+        faint = part.copy()
+        faint[..., 3] = (faint[..., 3].astype(np.float32) * 0.4).astype(np.uint8)
+        save_tiles(faint, "wheel_hint%d" % s, 0xE750 + 0x10 * s, providers, font_dir)
     # 每片前進距離 = (int)(0.5 + 16) + 1 = 17；接縫退 1，一排 2 片＝32，換排退 32
     providers.append({"type": "space", "advances": {chr(0xE7F1): -1, chr(0xE7F2): -32}})
     with open(os.path.join(OUT, "font", "wheel.json"), "w", encoding="utf-8") as fh:

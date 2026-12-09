@@ -15,9 +15,11 @@ import java.util.UUID;
 
 /** 右鍵輪盤（按住模式）：按住右鍵開啟 → 轉動視角選擇 → 放開確認，中央＝取消。 */
 public class WheelService {
-    private static final double DEAD_ZONE = 8.0;
+    private static final double DEAD_ZONE = 6.0;
+    /** 轉動超過這個角度就開始預亮該方向（還沒選中）。 */
+    private static final double HINT_ZONE = 2.0;
     /** 超過這麼久沒收到右鍵事件，視為已放開。 */
-    private static final long RELEASE_MS = 450;
+    private static final long RELEASE_MS = 300;
     private static final net.kyori.adventure.key.Key WHEEL_FONT = net.kyori.adventure.key.Key.key("magicsurvival", "wheel");
     private static final String[] ARROW = {"↑", "→", "↓", "←"};
 
@@ -78,17 +80,16 @@ public class WheelService {
                 update(p, d, st);
             }
         };
-        st.task.runTaskTimer(plugin, 0L, 2L);
+        st.task.runTaskTimer(plugin, 0L, 1L);
         open.put(p.getUniqueId(), st);
     }
 
     private void update(Player p, PlayerData d, State st) {
         double dy = wrap(p.getLocation().getYaw() - st.yaw0);
         double dp = p.getLocation().getPitch() - st.pitch0;
-        int sec = -1;
-        if (Math.hypot(dy, dp) >= DEAD_ZONE) {
-            sec = Math.abs(dy) > Math.abs(dp) ? (dy > 0 ? 1 : 3) : (dp > 0 ? 2 : 0);
-        }
+        double mag = Math.hypot(dy, dp);
+        int dir = mag >= HINT_ZONE ? (Math.abs(dy) > Math.abs(dp) ? (dy > 0 ? 1 : 3) : (dp > 0 ? 2 : 0)) : -1;
+        int sec = mag >= DEAD_ZONE ? dir : -1;     // 選中
         st.sector = sec;
         // 四個技能的名稱、冷卻、魔力狀態：顯示在動作列（輪盤圖在畫面中央）
         Component line = Component.empty();
@@ -116,8 +117,12 @@ public class WheelService {
             if (sec >= 0) {
                 sb.append(back);
                 appendBlock(sb, 0xE710 + 0x10 * sec, seam, back);
+            } else if (dir >= 0) {
+                sb.append(back);
+                appendBlock(sb, 0xE750 + 0x10 * dir, seam, back);     // 預亮：轉了一點，還沒到選中
             }
-            Component wheel = Component.text(sb.toString()).font(WHEEL_FONT).color(NamedTextColor.WHITE);
+            Component wheel = Component.text(sb.toString()).font(WHEEL_FONT).color(NamedTextColor.WHITE)
+                    .shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
             p.showTitle(Title.title(wheel, Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(300), Duration.ZERO)));
             p.sendActionBar(line);

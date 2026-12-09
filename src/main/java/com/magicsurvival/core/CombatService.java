@@ -11,6 +11,7 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -37,6 +38,7 @@ public class CombatService {
     private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
     private final Map<UUID, String> selected = new HashMap<>();
     private final Map<UUID, BukkitRunnable> previews = new HashMap<>();
+    private final Map<UUID, ItemDisplay> previewMarks = new HashMap<>();
 
     public CombatService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
@@ -86,7 +88,7 @@ public class CombatService {
                 preview(p, def);
             }
         };
-        r.runTaskTimer(plugin, 2L, 4L);
+        r.runTaskTimer(plugin, 2L, 2L);
         previews.put(p.getUniqueId(), r);
     }
 
@@ -94,27 +96,50 @@ public class CombatService {
         selected.remove(p.getUniqueId());
         BukkitRunnable r = previews.remove(p.getUniqueId());
         if (r != null) r.cancel();
+        ItemDisplay m = previewMarks.remove(p.getUniqueId());
+        if (m != null && m.isValid()) m.remove();
     }
 
-    /** 範圍預覽：只有施法者自己看得到。 */
+    /** 範圍預覽：只有施法者自己看得到。有材質包時貼在地面發光；沒載入材質包才退回粒子圈。 */
     private void preview(Player p, Skills.Def def) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
         double range = d.rangeBonus();
+        Location at;
+        double diameter;
+        boolean line = false;
         switch (def.id()) {
-            case "ember_pillar" -> ring(p, aim(p, 25), 2.5 + range, true);
-            case "meteor" -> ring(p, aim(p, 30), 5 + range, true);
-            case "meteor_shower" -> ring(p, aim(p, 25), 8 + range, true);
-            case "blast" -> ring(p, p.getLocation(), 4 + range, true);
-            case "detonate" -> ring(p, p.getLocation(), 8 + range, true);
+            case "ember_pillar" -> { at = aim(p, 25); diameter = 2 * (2.5 + range); }
+            case "meteor" -> { at = aim(p, 30); diameter = 2 * (5 + range); }
+            case "meteor_shower" -> { at = aim(p, 25); diameter = 2 * (8 + range); }
+            case "blast" -> { at = p.getLocation(); diameter = 2 * (4 + range); }
+            case "detonate" -> { at = p.getLocation(); diameter = 2 * (8 + range); }
             case "fire_dash" -> {
+                Vector dir = flat(p);
+                at = p.getLocation().add(dir.multiply(3.5));
+                diameter = 7;
+                line = true;
+            }
+            default -> { return; }
+        }
+        if (!plugin.stats().usesOrb(p)) {
+            if (line) {
                 Vector dir = flat(p);
                 for (double t = 1; t <= 7; t += 1) {
                     p.spawnParticle(Particle.FLAME, p.getLocation().add(dir.clone().multiply(t)).add(0, 0.2, 0), 1, 0, 0, 0, 0);
                 }
+            } else {
+                ring(p, at, diameter / 2, true);
             }
-            default -> { }
+            return;
         }
+        float yaw = p.getLocation().getYaw();
+        ItemDisplay m = previewMarks.get(p.getUniqueId());
+        if (m == null || !m.isValid()) {
+            m = line ? Markers.box(plugin, at, 2.0, diameter, yaw, p) : Markers.disc(plugin, at, diameter, p);
+            previewMarks.put(p.getUniqueId(), m);
+        }
+        Markers.moveTo(m, at, line ? yaw : 0f);
     }
 
     private void ring(Player to, Location c, double r, boolean onlyTo) {
@@ -296,6 +321,8 @@ public class CombatService {
     private void pillar(Player p, PlayerData d, double coef) {
         Location c = aim(p, 25);
         double r = 2.5 + d.rangeBonus();
+        ItemDisplay warn = Markers.disc(plugin, c, 2 * r, null);
+        Markers.removeLater(plugin, warn, 18);
         new BukkitRunnable() {
             int t = 0;
 
@@ -306,7 +333,6 @@ public class CombatService {
                     return;
                 }
                 if (t < 16) {
-                    if (t % 4 == 0) ringAll(c, r);
                     t++;
                     return;
                 }
@@ -327,13 +353,13 @@ public class CombatService {
         double r = 4 + d.rangeBonus();
         World w = c.getWorld();
         w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.1f);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 8);
         new BukkitRunnable() {
             int t = 1;
 
             @Override
             public void run() {
                 double rr = r * t / 5.0;
-                ringAll(c, rr);
                 w.spawnParticle(Particle.FLAME, c.clone().add(0, 1, 0), 20, rr * 0.4, 0.4, rr * 0.4, 0.04);
                 if (++t > 5) cancel();
             }
@@ -352,6 +378,7 @@ public class CombatService {
         double r = 5 + d.rangeBonus();
         double edgeCoef = centerCoef / 3.0;        // 設計書：落點中心 1200%、擴散區 400%
         World w = c.getWorld();
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 32);
         new BukkitRunnable() {
             int t = 0;
 
@@ -362,7 +389,6 @@ public class CombatService {
                     return;
                 }
                 if (t < 30) {
-                    if (t % 5 == 0) ringAll(c, r);
                     double y = 14.0 * (1 - t / 30.0);
                     w.spawnParticle(Particle.FLAME, c.getX(), c.getY() + y, c.getZ(), 10, 0.4, 0.4, 0.4, 0.02);
                     w.spawnParticle(Particle.LAVA, c.getX(), c.getY() + y, c.getZ(), 2, 0.3, 0.3, 0.3, 0);
@@ -395,7 +421,7 @@ public class CombatService {
                 double a = rng.nextDouble() * 2 * Math.PI;
                 double rad = Math.sqrt(rng.nextDouble()) * r;
                 Location pt = c.clone().add(Math.cos(a) * rad, 0, Math.sin(a) * rad);
-                ringAll(pt, hitR);
+                Markers.removeLater(plugin, Markers.disc(plugin, pt, 2 * hitR, null), 10);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     for (double h = 0; h < 8; h += 0.6) {
                         w.spawnParticle(Particle.FLAME, pt.getX(), pt.getY() + h, pt.getZ(), 4, 0.1, 0.1, 0.1, 0.01);

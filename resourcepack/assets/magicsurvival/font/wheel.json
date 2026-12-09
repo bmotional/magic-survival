@@ -74,6 +74,42 @@
   },
   {
    "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint0_0.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint0_1.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint0_2.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint0_3.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
    "file": "magicsurvival:font/wheel_sel1_0.png",
    "ascent": 13,
    "height": 16,
@@ -106,6 +142,42 @@
    "height": 16,
    "chars": [
     ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint1_0.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint1_1.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint1_2.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint1_3.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
    ]
   },
   {
@@ -146,6 +218,42 @@
   },
   {
    "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint2_0.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint2_1.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint2_2.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint2_3.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
    "file": "magicsurvival:font/wheel_sel3_0.png",
    "ascent": 13,
    "height": 16,
@@ -178,6 +286,42 @@
    "height": 16,
    "chars": [
     ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint3_0.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint3_1.png",
+   "ascent": 13,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint3_2.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/wheel_hint3_3.png",
+   "ascent": -3,
+   "height": 16,
+   "chars": [
+    ""
    ]
   },
   {
