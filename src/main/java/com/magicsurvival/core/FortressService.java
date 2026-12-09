@@ -71,6 +71,7 @@ public class FortressService implements Listener {
         final Set<UUID> party = new LinkedHashSet<>();
         long confirmUntil;
         boolean started;
+        int difficulty;
     }
 
     private static final class Holder implements InventoryHolder {
@@ -327,7 +328,7 @@ public class FortressService implements Listener {
         Inventory inv = h.inv;
         inv.clear();
         inv.setItem(4, item(Material.IRON_BLOCK,
-                "要塞：" + name(f), NamedTextColor.GOLD, "首領階級：" + (f.boss.equals("minotaur") ? "紅" : "白"), "難度：簡單", "全隊共用死亡機會：6",
+                "要塞：" + name(f), NamedTextColor.GOLD, "首領階級：" + (f.boss.equals("minotaur") ? "紅" : "白"), "難度：" + DungeonService.DIFF_NAME[f.difficulty], "全隊共用死亡機會：" + (6 - f.difficulty),
                 "首領血量每多一人 +50%"));
         int slot = 10;
         for (UUID u : f.party) {
@@ -342,6 +343,8 @@ public class FortressService implements Listener {
         inv.setItem(22, confirming
                 ? item(Material.RED_CONCRETE, "再按一次確認出發", NamedTextColor.RED, "失敗將永久消耗這個要塞")
                 : item(Material.LIME_CONCRETE, "出發", NamedTextColor.GREEN, "全員需在入口 20 格內", "出發後入口立即失效"));
+        inv.setItem(20, item(Material.COMPARATOR, "難度：" + DungeonService.DIFF_NAME[f.difficulty], NamedTextColor.YELLOW,
+                "點擊切換（簡單／中等／困難／夢魘）", "死亡機會 " + (6 - f.difficulty) + "，首領血量 ×" + new double[]{1.0, 1.3, 1.7, 2.2}[f.difficulty]));
         inv.setItem(26, item(Material.BARRIER, "關閉並解除鎖定", NamedTextColor.RED));
     }
 
@@ -356,6 +359,10 @@ public class FortressService implements Listener {
         f.lockUntil = System.currentTimeMillis() + LOCK_IDLE_MS;
         switch (e.getSlot()) {
             case 18 -> invite(f, p);
+            case 20 -> {
+                f.difficulty = (f.difficulty + 1) % 4;
+                f.confirmUntil = 0;
+            }
             case 22 -> start(f, p);
             case 26 -> {
                 release(f);
@@ -446,7 +453,7 @@ public class FortressService implements Listener {
             party.add(m);
         }
         if (party.isEmpty()) return;
-        String err = plugin.dungeon().enter(party, f.id, f.boss);
+        String err = plugin.dungeon().enter(party, f.id, f.boss, f.difficulty);
         if (err != null) {
             leader.sendMessage(Component.text(err, NamedTextColor.RED));
             f.confirmUntil = 0;

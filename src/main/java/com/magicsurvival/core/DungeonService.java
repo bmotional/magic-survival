@@ -47,6 +47,11 @@ public class DungeonService implements Listener {
     private String fortId;
     private final java.util.Map<java.util.UUID, Location> origin = new java.util.HashMap<>();
     private static final int START_CHANCES = 6;
+    private int maxChances = START_CHANCES;
+    private int difficulty;
+    public static final String[] DIFF_NAME = {"簡單", "中等", "困難", "夢魘"};
+    /** 首領血量倍率（草稿）。 */
+    private static final double[] DIFF_HP = {1.0, 1.3, 1.7, 2.2};
 
     public DungeonService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
@@ -113,6 +118,11 @@ public class DungeonService implements Listener {
     }
 
     public String enter(List<Player> party, String fort, String boss) {
+        return enter(party, fort, boss, 0);
+    }
+
+    public String enter(List<Player> party, String fort, String boss, int diff) {
+        difficulty = Math.max(0, Math.min(3, diff));
         if (active()) return "副本正在進行中。";
         bossId = boss.equals("minotaur") ? "minotaur" : "troll";
         bossName = bossId.equals("minotaur") ? "彌諾陶洛斯" : "巨魔";
@@ -129,7 +139,7 @@ public class DungeonService implements Listener {
             p.sendMessage(Component.text(bossId.equals("minotaur") ? "你踏進了彌諾陶洛斯的競技場……" : "你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
         }
         boolean mino = bossId.equals("minotaur");
-        double hp = (mino ? 600 : 400) * (1 + 0.5 * (n - 1));
+        double hp = (mino ? 600 : 400) * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
         Mob g = (Mob) w.spawnEntity(center.clone().add(0, 0.2, -HALF + 6), mino ? EntityType.RAVAGER : EntityType.IRON_GOLEM);
         if (g instanceof IronGolem ig) ig.setPlayerCreated(false);
         g.getAttribute(Attribute.SCALE).setBaseValue(mino ? 1.15 : 1.3);
@@ -144,7 +154,8 @@ public class DungeonService implements Listener {
         plugin.damage().markTarget(g);
         troll = g;
         bar = BossBar.bossBar(Component.text(bossName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
-        chances = START_CHANCES;
+        maxChances = START_CHANCES - difficulty;
+        chances = maxChances;
         nextMelee = nextSlam = nextRock = System.currentTimeMillis() + 3000;
         casting = false;
         ai = new BukkitRunnable() {
@@ -339,7 +350,7 @@ public class DungeonService implements Listener {
             d.invulnUntilMs = System.currentTimeMillis() + 2000;
             plugin.stats().sync(p, d);
             for (Player q : inside()) {
-                q.sendMessage(Component.text(p.getName() + " 倒下了，原地復活。剩餘死亡機會：" + chances + "／" + START_CHANCES,
+                q.sendMessage(Component.text(p.getName() + " 倒下了，原地復活。剩餘死亡機會：" + chances + "／" + maxChances,
                         NamedTextColor.RED));
             }
             p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
@@ -403,24 +414,91 @@ public class DungeonService implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         troll = null;
         consumeFort();
+        victory(in);
+    }
+
+    private Location settleCenter() {
+        return center.clone().add(80, 0, 0);
+    }
+
+    private void buildSettle() {
+        Location c = settleCenter();
+        World w = c.getWorld();
+        int y = c.getBlockY();
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                boolean wall = Math.abs(x) == 5 || Math.abs(z) == 5;
+                w.getBlockAt(c.getBlockX() + x, y - 1, c.getBlockZ() + z).setType(Material.POLISHED_BLACKSTONE_BRICKS, false);
+                for (int h = 0; h < 5; h++) {
+                    w.getBlockAt(c.getBlockX() + x, y + h, c.getBlockZ() + z).setType(wall ? Material.DEEPSLATE_BRICKS : Material.AIR, false);
+                }
+                w.getBlockAt(c.getBlockX() + x, y + 5, c.getBlockZ() + z).setType(Material.DEEPSLATE_BRICKS, false);
+            }
+        }
+        for (int[] l : new int[][]{{-4, -4}, {4, -4}, {-4, 4}, {4, 4}}) {
+            w.getBlockAt(c.getBlockX() + l[0], y, c.getBlockZ() + l[1]).setType(Material.SOUL_LANTERN, false);
+        }
+        w.getBlockAt(c.getBlockX(), y, c.getBlockZ() - 3).setType(Material.POLISHED_BLACKSTONE_PRESSURE_PLATE, false);
+    }
+
+    /** 勝利：首領位置出現踏板，踩上去進結算房領獎；60 秒沒踩的自動結算。 */
+    private void victory(List<Player> in) {
+        final String bId = bossId, bName = bossName;
+        Location plate = center.clone().add(0, 0, 0);
+        plate.getWorld().getBlockAt(plate.getBlockX(), plate.getBlockY(), plate.getBlockZ())
+                .setType(Material.POLISHED_BLACKSTONE_PRESSURE_PLATE, false);
+        buildSettle();
+        java.util.Set<java.util.UUID> pending = new java.util.HashSet<>();
         for (Player p : in) {
-            PlayerData d = plugin.data().get(p);
-            if (d == null) continue;
-            d.bossKills.add(bossId);
-            boolean mino = bossId.equals("minotaur");
-            d.stoneMid += mino ? 4 : 2;
-            d.stoneLow += mino ? 12 : 8;
-            p.sendMessage(Component.text(bossName + "倒下了！獲得 初階魔法石 ×" + (mino ? 12 : 8) + "、中階魔法石 ×" + (mino ? 4 : 2) + "。", NamedTextColor.GOLD));
+            pending.add(p.getUniqueId());
+            p.sendMessage(Component.text(bName + "倒下了！踩上中央的踏板前往結算房。", NamedTextColor.GOLD));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            for (Player p : in) {
-                if (p.isOnline()) {
-                    sendBack(p);
-                    plugin.sidebar().update(p);
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                t += 5;
+                plate.getWorld().spawnParticle(Particle.END_ROD, plate.clone().add(0.5, 1.2, 0.5), 6, 0.3, 0.8, 0.3, 0.02);
+                boolean timeout = t >= 20 * 60;
+                for (java.util.Iterator<java.util.UUID> it = pending.iterator(); it.hasNext(); ) {
+                    Player p = Bukkit.getPlayer(it.next());
+                    if (p == null || !p.isOnline()) {
+                        it.remove();
+                        continue;
+                    }
+                    boolean onPlate = p.getWorld().equals(plate.getWorld())
+                            && p.getLocation().distanceSquared(plate.clone().add(0.5, 0, 0.5)) < 1.6 * 1.6;
+                    if (onPlate || timeout) {
+                        it.remove();
+                        settle(p, bId, bName);
+                    }
+                }
+                if (pending.isEmpty()) {
+                    plate.getWorld().getBlockAt(plate.getBlockX(), plate.getBlockY(), plate.getBlockZ()).setType(Material.AIR, false);
+                    cancel();
                 }
             }
-        }, 20L * 8);
+        }.runTaskTimer(plugin, 5L, 5L);
+    }
+
+    private void settle(Player p, String bId, String bName) {
+        PlayerData d = plugin.data().get(p);
+        boolean mino = bId.equals("minotaur");
+        int low = mino ? 12 : 8, mid = mino ? 4 : 2;
+        if (d != null) {
+            d.bossKills.add(bId);
+            d.stoneLow += low;
+            d.stoneMid += mid;
+            plugin.sidebar().update(p);
+        }
+        Location c = settleCenter();
+        p.teleport(c.clone().add(0, 0.2, 2));
+        p.sendMessage(Component.text("結算：獲得 初階魔法石 ×" + low + "、中階魔法石 ×" + mid + "。10 秒後回到入口。", NamedTextColor.GOLD));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) sendBack(p);
+        }, 200L);
     }
 
     /** 競技場內不准原版自然生怪（黑暗、刷怪磚等）；只有程式自己生成的才算數。 */
