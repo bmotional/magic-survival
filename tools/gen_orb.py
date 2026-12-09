@@ -6,10 +6,10 @@
 AI 美術分層（放在 art/orb/，檔名固定）：
   orb_frame.png        邊框，洋紅 #FF00FF 背景，中間開口也是洋紅（必要）
   orb_liquid_red.png   紅色液體，整張滿版（必要）
-  orb_liquid_blue.png  藍色液體，整張滿版（必要）
+  orb_liquid_blue.png  藍色液體，整張滿版（選用；沒有就由紅色液體轉色相產生）
   orb_inner.png        空杯內底，整張滿版（選用）
   orb_gloss.png        玻璃高光，純黑背景（選用）
-三個必要檔都在時，改用這些圖組合出 25 格；缺任何一個就退回程式自己畫的版本。
+邊框與紅色液體都在時，改用這些圖組合出 25 格；缺任何一個就退回程式自己畫的版本。
 """
 import json
 import os
@@ -139,11 +139,22 @@ def _load(name, key_magenta=False):
     return np.dstack([a, alpha * 255])
 
 
+def _blue_from_red(red):
+    """把紅色液體圖的色相轉到藍色（紅 0° → 約 220°），明暗與紋理不變。"""
+    im = Image.fromarray(np.clip(red, 0, 255).astype(np.uint8), "RGB").convert("HSV")
+    h, sat, v = [np.asarray(c).astype(np.int32) for c in im.split()]
+    h = (h + 156) % 256            # 220/360*256 ≈ 156
+    out = Image.merge("HSV", [Image.fromarray(c.astype(np.uint8)) for c in (h, sat, v)]).convert("RGB")
+    return np.asarray(out).astype(np.float32)
+
+
 class AiLayers:
     def __init__(self):
         self.frame = _load("orb_frame.png", True)
         self.red = _load("orb_liquid_red.png")
         self.blue = _load("orb_liquid_blue.png")
+        if self.blue is None and self.red is not None:
+            self.blue = _blue_from_red(self.red)   # 沒有藍色液體圖時，把紅色液體的色相轉成藍色
         self.inner = _load("orb_inner.png")
         self.gloss = _load("orb_gloss.png")
         self.ok = self.frame is not None and self.red is not None and self.blue is not None
@@ -181,8 +192,16 @@ class AiLayers:
             band = np.clip(1.0 - (yy - ys) / (4 * SS), 0, 1) * 0.55
             col = tex * (1 - band[..., None]) + np.array(hi, np.float32) * band[..., None]
             over(col, mask)
-        if self.gloss is not None:
-            g = self.gloss
+        if self.gloss is None:
+            # 沒有 AI 高光圖時：左上一塊柔和的白色月牙，加右下一點淡青邊光
+            hl = np.exp(-(((xx - (cx - 0.38 * r)) / (0.36 * r)) ** 2 + ((yy - (cy - 0.52 * r)) / (0.18 * r)) ** 2))
+            rim = np.clip((d - 0.8 * r) / (0.2 * r), 0, 1) * ((xx - cx) + (yy - cy) > 0)
+            gv = np.clip(hl * 0.22 + rim * 0.18, 0, 1)
+            gloss = np.dstack([gv * 255, gv * 255, gv * 255 * 0.97 + 8]).astype(np.float32)
+        else:
+            gloss = self.gloss
+        if True:
+            g = gloss
             a = g.max(axis=2, keepdims=True) / 255.0 * hole[..., None]
             out[..., :3] = out[..., :3] * (1 - a) + g * a
             out[..., 3:] = np.maximum(out[..., 3:], 255 * a)
