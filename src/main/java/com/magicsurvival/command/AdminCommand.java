@@ -21,7 +21,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest");
+            "progress", "boss", "quest", "hud");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -167,6 +167,15 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 plugin.data().get(t).questsDone = Math.max(0, n);
                 msg(s, t.getName() + " 任務完成數量：" + Math.max(0, n), NamedTextColor.GREEN);
             }
+            case "hud" -> {
+                if (!(s instanceof Player p) || a.length < 2) {
+                    msg(s, "用法：/ms hud <orb|text>（切換自己的魔力顯示）", NamedTextColor.RED);
+                    return true;
+                }
+                boolean orb = a[1].equalsIgnoreCase("orb");
+                plugin.stats().setOrb(p, orb);
+                msg(s, "已切換為" + (orb ? "圓球" : "文字魔力條") + "顯示。", NamedTextColor.GREEN);
+            }
             case "setcity" -> {
                 if (!(s instanceof Player p)) {
                     msg(s, "只有玩家能用。", NamedTextColor.RED);
@@ -294,6 +303,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             for (String x : SUBS) if (x.startsWith(a[0].toLowerCase())) out.add(x);
         } else if (a.length == 2 && a[0].equalsIgnoreCase("stone")) {
             out.addAll(List.of("low", "mid", "high"));
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("hud")) {
+            out.addAll(List.of("orb", "text"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("element")) {
             out.addAll(List.of("fire", "none"));
         }

@@ -23,8 +23,8 @@ public class StatsService {
     private static final int ORB_LEVELS = 24;
 
     private final MagicSurvivalPlugin plugin;
-    /** 已載入材質包的玩家：用圓球顯示；其他人用文字魔力條。 */
-    private final Set<UUID> packPlayers = new HashSet<>();
+    /** 改用文字魔力條的玩家（預設都用圓球；伺服器要求材質包，沒載入的人進不來）。 */
+    private final Set<UUID> textMode = new HashSet<>();
     private final Map<UUID, Component> extra = new HashMap<>();
     private final Map<UUID, Long> extraUntil = new HashMap<>();
 
@@ -94,12 +94,21 @@ public class StatsService {
         extraUntil.put(p.getUniqueId(), System.currentTimeMillis() + seconds * 1000L);
     }
 
+    /** loaded=false 代表材質包沒載入成功，改用文字魔力條。 */
     public void setPackLoaded(Player p, boolean loaded) {
-        if (loaded) packPlayers.add(p.getUniqueId()); else packPlayers.remove(p.getUniqueId());
+        setOrb(p, loaded);
+    }
+
+    public void setOrb(Player p, boolean orb) {
+        if (orb) textMode.remove(p.getUniqueId()); else textMode.add(p.getUniqueId());
+    }
+
+    public boolean usesOrb(Player p) {
+        return plugin.getConfig().getBoolean("hud-orb", true) && !textMode.contains(p.getUniqueId());
     }
 
     public void forget(Player p) {
-        packPlayers.remove(p.getUniqueId());
+        textMode.remove(p.getUniqueId());
         extra.remove(p.getUniqueId());
         extraUntil.remove(p.getUniqueId());
     }
@@ -118,7 +127,7 @@ public class StatsService {
                 d.hp = Math.min(d.maxHp(), d.hp + d.maxHp() * hpPct * TICK_SECONDS);
                 sync(p, d);
             }
-            p.sendActionBar(packPlayers.contains(p.getUniqueId()) ? orb(d) : manaBar(p, d));
+            p.sendActionBar(usesOrb(p) ? orb(d) : manaBar(p, d));
         }
     }
 

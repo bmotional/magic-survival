@@ -17,3 +17,6 @@ hp-regen-percent: 2.0
 out-of-combat-mana-multiplier: 3.0
 # 回城詠唱秒數（已定稿）
 return-cast-seconds: 5
+
+# 左下角血魔圓球（需要材質包）。關掉就一律用文字魔力條。
+hud-orb: true

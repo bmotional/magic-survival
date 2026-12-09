@@ -110,6 +110,29 @@ def render(hp, mp):
     return out.resize((SIZE, SIZE), Image.LANCZOS)
 
 
+def make_cover():
+    """材質包封面（只是縮圖，與遊戲內顯示無關）：紫藍漸層加簡單的魔法陣。"""
+    import math
+    from PIL import ImageDraw
+    n = 256
+    img = Image.new("RGB", (n, n))
+    px = img.load()
+    for y in range(n):
+        for x in range(n):
+            t = (x + y) / (2.0 * n)
+            px[x, y] = (int(60 + (24 - 60) * t), int(24 + (40 - 24) * t), int(110 + (90 - 110) * t))
+    d = ImageDraw.Draw(img)
+    c = n // 2
+    gold = (236, 206, 120)
+    for r, w in ((112, 4), (96, 2)):
+        d.ellipse((c - r, c - r, c + r, c + r), outline=gold, width=w)
+    pts = [(c + 90 * math.cos(math.radians(a - 90)), c + 90 * math.sin(math.radians(a - 90))) for a in range(0, 360, 60)]
+    d.polygon([pts[0], pts[2], pts[4]], outline=gold)
+    d.polygon([pts[1], pts[3], pts[5]], outline=gold)
+    d.ellipse((c - 14, c - 14, c + 14, c + 14), fill=gold)
+    return img.resize((64, 64), Image.LANCZOS)
+
+
 def main():
     os.makedirs(TEX, exist_ok=True)
     os.makedirs(FONT, exist_ok=True)
@@ -133,7 +156,7 @@ def main():
     with open(os.path.join(OUT, "pack.mcmeta"), "w", encoding="utf-8") as fh:
         json.dump({"pack": {"min_format": 80, "max_format": 999,
                             "description": "魔法生存伺服器材質包"}}, fh, ensure_ascii=False, indent=1)
-    render(0.7, 0.7).resize((64, 64), Image.LANCZOS).save(os.path.join(OUT, "pack.png"))
+    make_cover().save(os.path.join(OUT, "pack.png"))
     print("done: %d levels" % (LEVELS + 1))
 
 
