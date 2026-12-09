@@ -99,31 +99,45 @@ def save_icon(im, name, tex, mod, itm, size=SIZE):
     return True
 
 
+COLS, ROWS = 4, 2     # 原版字型單張圖不能超過 256 像素，所以把大背景切成 4x2 小塊
+TEXEL = 3             # 每個遊戲像素用 3 個圖片像素
+
+
 def make_gui():
-    """元素選擇介面背景：art/element_menu_bg.png → 裁到外框、去背，做成自訂字型字元 U+E500。
-    背景在遊戲裡畫成 GUI_H 高、置中於 176 寬的箱子介面；程式用負空白字元把它推到左邊。"""
+    """元素選擇介面背景：art/element_menu_bg.png → 裁到外框、去背、切成 4x2 塊字元（U+E510 起）。
+    背景畫成 GUI_H 高、置中於 176 寬的箱子介面；程式用負空白字元把標題起點退到背景左緣。"""
     src = os.path.join(HERE, "..", "art", "element_menu_bg.png")
     if not os.path.exists(src):
         return
     im = key_magenta(Image.open(src))
     box = im.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
     im = im.crop(box)
-    w_gui = round(GUI_H * im.width / im.height)
-    im = im.resize((w_gui * 3, GUI_H * 3), Image.LANCZOS)
+    tile_w = round(GUI_H * im.width / im.height) // COLS      # 每塊在遊戲裡的寬（像素）
+    tile_h = GUI_H // ROWS
+    w_gui, h_gui = tile_w * COLS, tile_h * ROWS
+    im = im.resize((w_gui * TEXEL, h_gui * TEXEL), Image.LANCZOS)
     tex = os.path.join(OUT, "textures", "gui")
     os.makedirs(tex, exist_ok=True)
-    im.save(os.path.join(tex, "element_menu.png"))
     font = os.path.join(OUT, "font")
     os.makedirs(font, exist_ok=True)
+    prov = []
+    for r in range(ROWS):
+        for c in range(COLS):
+            t = im.crop((c * tile_w * TEXEL, r * tile_h * TEXEL, (c + 1) * tile_w * TEXEL, (r + 1) * tile_h * TEXEL))
+            t.save(os.path.join(tex, "menu_%d_%d.png" % (r, c)))
+            prov.append({"type": "bitmap", "file": "magicsurvival:gui/menu_%d_%d.png" % (r, c),
+                         "ascent": 13 - r * tile_h, "height": tile_h, "chars": [chr(0xE510 + r * COLS + c)]})
     adv = {}
     for k in range(10):
         adv[chr(0xE400 + k)] = -(2 ** k)      # 負空白：往左 1、2、4…512 像素
-    prov = [{"type": "bitmap", "file": "magicsurvival:gui/element_menu.png",
-             "ascent": 13, "height": GUI_H, "chars": [chr(0xE500)]},
-            {"type": "space", "advances": adv}]
+    prov.append({"type": "space", "advances": adv})
     with open(os.path.join(font, "gui.json"), "w", encoding="utf-8") as fh:
         json.dump({"providers": prov}, fh, ensure_ascii=False, indent=1)
-    print("gui: 寬 %d 高 %d（遊戲像素）" % (w_gui, GUI_H))
+    for old in ("element_menu.png",):
+        f = os.path.join(tex, old)
+        if os.path.exists(f):
+            os.remove(f)
+    print("gui: 寬 %d 高 %d，每塊 %dx%d（遊戲像素），圖片 %dx%d" % (w_gui, h_gui, tile_w, tile_h, tile_w * TEXEL, tile_h * TEXEL))
 
 
 def main():

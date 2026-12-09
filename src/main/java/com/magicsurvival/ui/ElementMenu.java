@@ -35,14 +35,28 @@ public class ElementMenu implements InventoryHolder {
         inv.setItem(SLOT_FIRE, fire);
     }
 
-    /** 標題：先用負空白退到背景圖的左緣，再放背景字元。沒載入材質包時只會看到幾個方框，不影響操作。 */
-    private static Component title() {
-        int back = (BG_WIDTH - 176) / 2 + 8;     // 標題起點在介面左邊 8 像素處
-        StringBuilder sb = new StringBuilder();
+    /** 組出標題字串：負空白 n 像素（二進位組合 U+E400 起的負空白字元）。 */
+    private static void back(StringBuilder sb, int n) {
         for (int k = 0; k < 10; k++) {
-            if ((back & (1 << k)) != 0) sb.append(Character.toString(0xE400 + k));
+            if ((n & (1 << k)) != 0) sb.append(Character.toString(0xE400 + k));
         }
-        sb.append(Character.toString(0xE500));
+    }
+
+    /**
+     * 標題：背景圖被切成 4x2 小塊（原版字型單張不能超過 256 像素），逐塊拼回去。
+     * 每塊字元的前進寬度比圖寬多 1 像素，所以每塊後面退 1 像素；第二排前先退回整排寬度。
+     * 沒載入材質包時只會看到幾個方框，不影響操作。
+     */
+    private static Component title() {
+        StringBuilder sb = new StringBuilder();
+        back(sb, (BG_WIDTH - 176) / 2 + 8);      // 標題起點在介面左邊 8 像素處
+        for (int r = 0; r < 2; r++) {
+            for (int c = 0; c < 4; c++) {
+                sb.append(Character.toString(0xE510 + r * 4 + c));
+                back(sb, 1);
+            }
+            if (r == 0) back(sb, BG_WIDTH);
+        }
         return Component.text(sb.toString())
                 .font(net.kyori.adventure.key.Key.key("magicsurvival", "gui"))
                 .color(NamedTextColor.WHITE);

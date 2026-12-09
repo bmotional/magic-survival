@@ -2,11 +2,74 @@
  "providers": [
   {
    "type": "bitmap",
-   "file": "magicsurvival:gui/element_menu.png",
+   "file": "magicsurvival:gui/menu_0_0.png",
    "ascent": 13,
-   "height": 166,
+   "height": 83,
    "chars": [
-    ""
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:gui/menu_0_1.png",
+   "ascent": 13,
+   "height": 83,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:gui/menu_0_2.png",
+   "ascent": 13,
+   "height": 83,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:gui/menu_0_3.png",
+   "ascent": 13,
+   "height": 83,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:gui/menu_1_0.png",
+   "ascent": -70,
+   "height": 83,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:gui/menu_1_1.png",
+   "ascent": -70,
+   "height": 83,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:gui/menu_1_2.png",
+   "ascent": -70,
+   "height": 83,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:gui/menu_1_3.png",
+   "ascent": -70,
+   "height": 83,
+   "chars": [
+    ""
    ]
   },
   {
