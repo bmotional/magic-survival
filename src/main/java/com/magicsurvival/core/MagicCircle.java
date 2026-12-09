@@ -16,6 +16,8 @@ import java.util.List;
 /** 魔法陣：測試期以末影之眼加自訂標記代替，原版行為由 CircleListener 取消。 */
 public final class MagicCircle {
     private static NamespacedKey key;
+    /** 材質包裡的物品外觀：assets/magicsurvival/items/magic_circle.json */
+    private static final NamespacedKey MODEL = new NamespacedKey("magicsurvival", "magic_circle");
 
     private MagicCircle() {}
 
@@ -34,6 +36,7 @@ public final class MagicCircle {
                 Component.text("Q：技能　F：天賦", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
                 Component.text("Shift + F：回主城", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
         meta.setMaxStackSize(1);
+        meta.setItemModel(MODEL);
         meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;
@@ -61,10 +64,19 @@ public final class MagicCircle {
             if (!is(s)) continue;
             if (!kept) {
                 kept = true;
+                boolean changed = false;
                 if (s.getAmount() > 1) {
                     s.setAmount(1);
-                    inv.setItem(i, s);
+                    changed = true;
                 }
+                // 舊版發出的魔法陣沒有自訂外觀，順手補上
+                ItemMeta m = s.getItemMeta();
+                if (!MODEL.equals(m.hasItemModel() ? m.getItemModel() : null)) {
+                    m.setItemModel(MODEL);
+                    s.setItemMeta(m);
+                    changed = true;
+                }
+                if (changed) inv.setItem(i, s);
             } else {
                 inv.setItem(i, null);
             }
