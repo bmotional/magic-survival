@@ -154,7 +154,7 @@ public class CircleListener implements Listener {
         plugin.menus().openGems(e.getPlayer());
     }
 
-    /** F：永遠不換手；Shift+F 回主城；手持魔法陣單按 F 開天賦介面（之後）。 */
+    /** F：永遠不換手；Shift+F 回主城；單按 F 任何時候都開天賦介面。 */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onSwap(PlayerSwapHandItemsEvent e) {
         e.setCancelled(true);
@@ -164,10 +164,8 @@ public class CircleListener implements Listener {
             plugin.city().startReturnCast(p);
             return;
         }
-        if (MagicCircle.is(p.getInventory().getItemInMainHand())) {
-            plugin.wheel().close(p);
-            plugin.menus().openTalents(p);
-        }
+        plugin.wheel().close(p);
+        plugin.menus().openTalents(p);
     }
 
     /** 切回生存時，只保留一個魔法陣（創造模式可以複製）。 */
