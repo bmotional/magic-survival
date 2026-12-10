@@ -195,14 +195,23 @@ public class GameMenus implements Listener {
             int lv = d.tl(def.id());
             lines.add(ico(p, def.id()).append(t(def.name() + "　" + bar(lv, Talents.MAX_LEVEL) + "　" + lv + "／" + Talents.MAX_LEVEL
                     + "　每級：" + def.perLevel(), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY)));
+            Object[] req = Talents.prereq(def.id());
+            boolean locked = req != null && d.tl((String) req[0]) < (int) req[1];
+            if (req != null) {
+                lines.add(t("　　需要：" + Talents.get((String) req[0]).name() + " " + req[1] + " 級" + (locked ? "（未達成）" : "（已達成）"),
+                        locked ? NamedTextColor.RED : NamedTextColor.DARK_GREEN));
+            }
             final String id = def.id();
-            bs.add(btn(p, ico(p, def.id()).append(Component.text("＋ " + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
-                            lv >= Talents.MAX_LEVEL ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
+            bs.add(btn(p, ico(p, def.id()).append(Component.text((locked ? "🔒 " : "＋ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+                            lv >= Talents.MAX_LEVEL || locked ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
                     "每級：" + def.perLevel(), 190, who -> {
                         PlayerData dd = plugin.data().get(who);
                         if (dd == null) return;
                         int cur = dd.tl(id);
-                        if (cur >= Talents.MAX_LEVEL) who.sendMessage(t("已經是最高等級。", NamedTextColor.GRAY));
+                        Object[] rq = Talents.prereq(id);
+                        if (rq != null && dd.tl((String) rq[0]) < (int) rq[1]) who.sendMessage(t("需要先把「" + Talents.get((String) rq[0]).name()
+                                + "」升到 " + rq[1] + " 級。", NamedTextColor.RED));
+                        else if (cur >= Talents.MAX_LEVEL) who.sendMessage(t("已經是最高等級。", NamedTextColor.GRAY));
                         else if (dd.xpAvailable() <= 0) who.sendMessage(t("修為點數不足。", NamedTextColor.RED));
                         else {
                             dd.talents.put(id, cur + 1);
@@ -216,7 +225,14 @@ public class GameMenus implements Listener {
                 PlayerData dd = plugin.data().get(who);
                 if (dd == null) return;
                 int cur = dd.tl(id);
-                if (cur > 0) {
+                String blocker = null;
+                for (String dep : Talents.dependents(id)) {
+                    Object[] rq = Talents.prereq(dep);
+                    if (dd.tl(dep) > 0 && cur - 1 < (int) rq[1]) blocker = Talents.get(dep).name();
+                }
+                if (blocker != null) {
+                    who.sendMessage(t("不能再退：「" + blocker + "」還依賴這個天賦的等級，請先退掉它。", NamedTextColor.RED));
+                } else if (cur > 0) {
                     if (cur == 1) dd.talents.remove(id);
                     else dd.talents.put(id, cur - 1);
                     dd.xpSpent = dd.talentPointsUsed();

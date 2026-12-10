@@ -30,6 +30,30 @@ public final class Talents {
         add("move_speed", "移動速度", "機動性", "移動速度 +8%", Material.LEATHER_BOOTS);
     }
 
+    /** 前置條件（草稿）：id → {父天賦, 父天賦需要的等級}。只在同一分類內鏈狀解鎖。 */
+    private static final Map<String, Object[]> PREREQ = new LinkedHashMap<>();
+
+    static {
+        PREREQ.put("element_boost", new Object[]{"spell_mastery", 3});
+        PREREQ.put("crit_rate", new Object[]{"element_boost", 3});
+        PREREQ.put("crit_damage", new Object[]{"crit_rate", 3});
+        PREREQ.put("guard", new Object[]{"vitality", 3});
+        PREREQ.put("mana_regen", new Object[]{"mana_cap", 3});
+        PREREQ.put("mana_save", new Object[]{"mana_regen", 3});
+    }
+
+    /** 沒有前置條件回傳 null；否則 {父天賦 id, 需要等級}。 */
+    public static Object[] prereq(String id) {
+        return PREREQ.get(id);
+    }
+
+    /** 以此天賦為前置條件的天賦清單。 */
+    public static List<String> dependents(String id) {
+        List<String> out = new java.util.ArrayList<>();
+        for (var e : PREREQ.entrySet()) if (e.getValue()[0].equals(id)) out.add(e.getKey());
+        return out;
+    }
+
     private Talents() {}
 
     private static void add(String id, String name, String cat, String per, Material icon) {
