@@ -471,8 +471,70 @@ public class GameMenus implements Listener {
         List<Component> lines = new ArrayList<>();
         lines.add(t("傳送使者：要出城冒險嗎？回城請按 Shift+F 詠唱。", NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
-        bs.add(btn(p, "前往野外", NamedTextColor.GREEN, "傳送到主世界的出生點地表", 200, who -> plugin.city().goWild(who)));
+        bs.add(btn(p, "前往野外", NamedTextColor.GREEN, "傳送到主世界的出生點附近", 200, who -> plugin.city().goWild(who)));
+        bs.add(btn(p, "領取傳送祭壇", NamedTextColor.LIGHT_PURPLE, "擺在野外，右鍵激活，之後就能從主城的傳送祭壇回來", 200, who -> {
+            var left = who.getInventory().addItem(plugin.altars().item());
+            for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+            who.sendMessage(t("拿到一座傳送祭壇。", NamedTextColor.GREEN));
+        }));
         show(p, Component.text("傳送使者", NamedTextColor.GOLD), lines, bs, 1, null);
+    }
+
+    // ------------------------------------------------------------ 傳送祭壇
+
+    /** 野外的傳送祭壇：看狀態、激活或取消激活。 */
+    public void openAltar(Player p, String id) {
+        PlayerData d = plugin.data().get(p);
+        var a = plugin.altars().get(id);
+        if (d == null || a == null) return;
+        boolean on = id.equals(d.activeAltar);
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("擺放者：" + a.ownerName() + "　位置：" + com.magicsurvival.core.AltarService.where(a), NamedTextColor.GRAY));
+        lines.add(t(on ? "對你而言：已激活（從主城傳送祭壇會傳到這裡）" : "對你而言：未激活", on ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+        List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(p, on ? "取消激活" : "激活這座祭壇", on ? NamedTextColor.RED : NamedTextColor.GREEN,
+                on ? null : "激活後，原本激活的祭壇會自動取消", 220, who -> {
+                    plugin.altars().toggle(who, id);
+                    openAltar(who, id);
+                }));
+        show(p, Component.text("傳送祭壇", NamedTextColor.LIGHT_PURPLE), lines, bs, 1, null);
+    }
+
+    /** 主城傳送祭壇：傳送到自己激活的那座。 */
+    public void openCityAltar(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        var a = plugin.altars().get(d.activeAltar);
+        List<Component> lines = new ArrayList<>();
+        lines.add(t(a == null ? "你還沒有激活任何傳送祭壇。到野外擺一座並右鍵激活它。"
+                : "你激活的祭壇：" + com.magicsurvival.core.AltarService.where(a) + "（" + a.ownerName() + "）", a == null ? NamedTextColor.YELLOW : NamedTextColor.GREEN));
+        List<ActionButton> bs = new ArrayList<>();
+        if (a != null) bs.add(btn(p, "傳送過去", NamedTextColor.GREEN, null, 220, who -> plugin.altars().teleportToActive(who)));
+        bs.add(btn(p, "前往野外出生點", NamedTextColor.GRAY, "沒有祭壇時的備用出口", 220, who -> plugin.city().goWild(who)));
+        show(p, Component.text("主城傳送祭壇", NamedTextColor.GOLD), lines, bs, 1, null);
+    }
+
+    // ------------------------------------------------------------ 創造模式物品目錄
+
+    public void openItems(Player p) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("創造模式物品目錄：點一下就拿到一個。", NamedTextColor.GRAY));
+        List<ActionButton> bs = new ArrayList<>();
+        for (Skills.Def def : Skills.all("fire")) {
+            final String id = def.id();
+            bs.add(btn(p, withIcon(p, id, Component.text(def.name() + "寶石", NamedTextColor.GOLD)), def.desc(), 150, who -> {
+                var left = who.getInventory().addItem(com.magicsurvival.core.Gems.create(id));
+                for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+                openItems(who);
+            }));
+        }
+        bs.add(btn(p, "傳送祭壇", NamedTextColor.LIGHT_PURPLE, null, 150, who -> {
+            var left = who.getInventory().addItem(plugin.altars().item());
+            for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+            openItems(who);
+        }));
+        bs.add(btn(p, "魔法陣", NamedTextColor.LIGHT_PURPLE, null, 150, who -> com.magicsurvival.core.MagicCircle.giveIfMissing(who)));
+        show(p, Component.text("物品目錄", NamedTextColor.GOLD), lines, bs, 3, null);
     }
 
     // ------------------------------------------------------------ 提煉所

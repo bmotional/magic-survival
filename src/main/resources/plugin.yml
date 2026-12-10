@@ -16,6 +16,9 @@ commands:
   wild:
     description: 離開主城，前往野外（主世界）
     usage: /wild
+  items:
+    description: 創造模式物品目錄（技能寶石、傳送祭壇）
+    usage: /items
   progress:
     description: 查看首領首殺與任務進度
     usage: /progress

@@ -168,8 +168,8 @@ public class DungeonService implements Listener {
     }
 
     public String enter(List<Player> party, String fort, String boss, int diff) {
-        difficulty = Math.max(0, Math.min(3, diff));
         if (active()) return "副本正在進行中。";
+        difficulty = Math.max(0, Math.min(3, diff));
         bossId = boss.equals("minotaur") ? "minotaur" : "troll";
         bossName = bossId.equals("minotaur") ? "彌諾陶洛斯" : "巨魔";
         fortId = fort;

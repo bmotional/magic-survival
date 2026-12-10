@@ -83,9 +83,11 @@ public class CityService {
             return;
         }
         Location s = w.getSpawnLocation();
-        int y = w.getHighestBlockYAt(s.getBlockX(), s.getBlockZ()) + 1;
+        java.util.Random rnd = new java.util.Random();
+        int x = s.getBlockX() + rnd.nextInt(25) - 12, z = s.getBlockZ() + rnd.nextInt(25) - 12;
+        int y = w.getHighestBlockYAt(x, z) + 1;
         p.setFallDistance(0);
-        p.teleport(new Location(w, s.getBlockX() + 0.5, y, s.getBlockZ() + 0.5));
+        p.teleport(new Location(w, x + 0.5, y, z + 0.5));
         p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
         p.sendMessage(Component.text("你來到了野外。想回主城按 Shift+F 詠唱。", NamedTextColor.GRAY));
     }

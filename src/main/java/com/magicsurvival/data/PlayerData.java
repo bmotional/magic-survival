@@ -28,6 +28,8 @@ public class PlayerData {
     public int stoneMid = 0;
     public int stoneHigh = 0;
     public long gold = 0;
+    /** 目前激活的傳送祭壇代號（空＝沒有）。每個玩家獨立。 */
+    public String activeAltar = "";
     public double hp;
     public double mana;
     /** 真實取得的首領首殺紀錄（用管理指令補記也會寫在這裡）。 */
@@ -141,6 +143,7 @@ public class PlayerData {
         stoneMid = c.getInt("stones.mid", 0);
         stoneHigh = c.getInt("stones.high", 0);
         gold = c.getLong("gold", 0);
+        activeAltar = c.getString("altar.active", "");
         hp = Math.min(maxHp(), c.getDouble("hp", maxHp()));
         mana = Math.min(maxMana(), c.getDouble("mana", maxMana()));
         if (hp <= 0) hp = maxHp();
@@ -173,6 +176,7 @@ public class PlayerData {
         c.set("stones.mid", stoneMid);
         c.set("stones.high", stoneHigh);
         c.set("gold", gold);
+        c.set("altar.active", activeAltar);
         c.set("hp", hp);
         c.set("mana", mana);
         c.set("progress.boss-kills", new ArrayList<>(bossKills));

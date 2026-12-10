@@ -11,7 +11,9 @@ import java.util.Map;
  * 地面表層方塊 Y=64，玩家站在 Y=65。
  */
 public final class CityPlan {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
+    /** 主城傳送祭壇（青金石磁石方塊）的位置。 */
+    public static final int ALTAR_X = 0, ALTAR_Y = 65, ALTAR_Z = 26;
     public static final int FLOOR = 64;
     public static final double ISLAND_R = 44.5;
     public static final double SPAWN_X = 0.5, SPAWN_Y = 65, SPAWN_Z = 33.5;
@@ -35,6 +37,7 @@ public final class CityPlan {
         p.beds();
         p.lampPosts();
         p.arrival();
+        p.cityAltar();
         p.pavilion(0, 1, "star");
         p.pavilion(-1, 0, "gems");
         p.pavilion(1, 0, "refine");
@@ -253,6 +256,15 @@ public final class CityPlan {
             put(dx, FLOOR + 8, 34, "LANTERN", "[hanging=false]");
         }
         for (int x = -4; x <= 4; x++) put(x, FLOOR + 7, 34, x == -4 || x == 4 ? "CHISELED_QUARTZ_BLOCK" : "QUARTZ_SLAB", x == -4 || x == 4 ? "" : "[type=bottom]");
+    }
+
+    private void cityAltar() {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) put(ALTAR_X + dx, FLOOR, ALTAR_Z + dz, "AMETHYST_BLOCK");
+        put(ALTAR_X, ALTAR_Y, ALTAR_Z, "LODESTONE");
+        for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
+            for (int y = FLOOR + 1; y <= FLOOR + 3; y++) put(ALTAR_X + c[0], y, ALTAR_Z + c[1], "QUARTZ_PILLAR");
+            put(ALTAR_X + c[0], FLOOR + 4, ALTAR_Z + c[1], "LANTERN", "[hanging=false]");
+        }
     }
 
     // ------------------------------------------------------------------ 神殿

@@ -37,6 +37,11 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         if (name.equals("element")) return element(s);
         if (name.equals("circle")) return circle(s);
         if (name.equals("hud")) return hud(s, a);
+        if (name.equals("items")) {
+            if (s instanceof Player p && (p.getGameMode() == org.bukkit.GameMode.CREATIVE || p.isOp())) plugin.menus().openItems(p);
+            else msg(s, "只有創造模式（或管理員）能用這個指令。", NamedTextColor.RED);
+            return true;
+        }
         if (name.equals("wild")) {
             if (s instanceof Player p) plugin.city().goWild(p);
             return true;
@@ -143,17 +148,17 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 showProgress(s, t);
             }
             case "boss" -> {
-                if (a.length >= 3 && (a[2].equalsIgnoreCase("all") || a[2].equalsIgnoreCase("none"))) {
-                    Player t = target(s, a, 3);
+                if (a.length >= 2 && (a[1].equalsIgnoreCase("all") || a[1].equalsIgnoreCase("none"))) {
+                    Player t = target(s, a, 2);
                     if (t == null) return true;
                     PlayerData d = plugin.data().get(t);
-                    if (a[2].equalsIgnoreCase("all")) for (BossRegistry.Boss b : BossRegistry.ALL) d.bossKills.add(b.id());
+                    if (a[1].equalsIgnoreCase("all")) for (BossRegistry.Boss b : BossRegistry.ALL) d.bossKills.add(b.id());
                     else d.bossKills.clear();
                     msg(s, t.getName() + " 的首領首殺：" + d.bossKills.size() + " 隻。", NamedTextColor.GREEN);
                     return true;
                 }
                 if (a.length < 3) {
-                    msg(s, "用法：/ms boss <add|remove> <首領代號> [玩家]", NamedTextColor.RED);
+                    msg(s, "用法：/ms boss <add|remove> <首領代號> [玩家]；/ms boss all（全部首殺）；/ms boss none（清空）", NamedTextColor.RED);
                     return true;
                 }
                 BossRegistry.Boss b = BossRegistry.find(a[2]);
