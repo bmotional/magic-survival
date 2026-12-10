@@ -56,6 +56,7 @@ public class DamageService {
     public boolean isTarget(Entity e) {
         if (!(e instanceof LivingEntity) || e instanceof Player || e instanceof ArmorStand) return false;
         if (e.isDead()) return false;
+        if (plugin.cityBuilder() != null && plugin.cityBuilder().isCity(e.getWorld())) return false;   // 主城是安全地區
         return isTargetType(e);
     }
 

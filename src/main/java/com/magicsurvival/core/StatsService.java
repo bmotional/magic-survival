@@ -43,6 +43,7 @@ public class StatsService {
     public void damage(Player p, double amount) {
         PlayerData d = plugin.data().get(p);
         if (d == null || d.god || amount <= 0) return;
+        if (plugin.cityBuilder() != null && plugin.cityBuilder().isCity(p.getWorld())) return;   // 主城是安全地區
         if (System.currentTimeMillis() < d.invulnUntilMs) return;
         d.markCombat();
         d.hp -= amount * d.takenMult();

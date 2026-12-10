@@ -174,6 +174,10 @@ public class CombatService {
 
     /** 手持魔法陣按左鍵：有選好的技能就施放，沒有就是平 A。 */
     public void onLeftClick(Player p) {
+        if (plugin.cityBuilder().isCity(p.getWorld())) {
+            hint(p, "主城是安全地區，不能攻擊", NamedTextColor.YELLOW);
+            return;
+        }
         PlayerData d = plugin.data().get(p);
         if (d == null || d.element.isEmpty()) return;
         String id = selected.get(p.getUniqueId());
@@ -294,6 +298,10 @@ public class CombatService {
 
     /** lvOverride > 0 時用它當技能等級（寶石），否則讀玩家資料（舊輪盤）。 */
     public boolean cast(Player p, Skills.Def def, int lvOverride, Supports.Mods mods) {
+        if (plugin.cityBuilder().isCity(p.getWorld())) {
+            hint(p, "主城是安全地區，不能施放技能", NamedTextColor.YELLOW);
+            return false;
+        }
         PlayerData d = plugin.data().get(p);
         if (d == null) return false;
         final int lv = lvOverride > 0 ? lvOverride : d.skillLevel(def.id());

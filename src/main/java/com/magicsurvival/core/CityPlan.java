@@ -11,7 +11,7 @@ import java.util.Map;
  * 地面表層方塊 Y=64，玩家站在 Y=65。
  */
 public final class CityPlan {
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     /** 主城傳送祭壇（青金石磁石方塊）的位置。 */
     public static final int ALTAR_X = 0, ALTAR_Y = 65, ALTAR_Z = 26;
     public static final int FLOOR = 64;
@@ -323,6 +323,15 @@ public final class CityPlan {
         // 室內燈
         for (int u : new int[]{-4, 4}) {
             for (int v : new int[]{3, 7}) put(Fx + rx * u + bx * v, y0 + 7, Fz + rz * u + bz * v, "LANTERN", "[hanging=true]");
+        }
+        // 室內照明：天花板嵌一整排海燈，NPC 腳邊再嵌地燈；前方兩側加路燈
+        for (int u : new int[]{-4, 0, 4}) {
+            for (int v : new int[]{2, 5, 8}) put(Fx + rx * u + bx * v, y0 + 8, Fz + rz * u + bz * v, "SEA_LANTERN");
+        }
+        for (int u : new int[]{-2, 2}) put(Fx + rx * u + bx * 5, y0, Fz + rz * u + bz * 5, "SEA_LANTERN");
+        for (int u : new int[]{-8, 8}) {
+            for (int k = 1; k <= 4; k++) put(Fx + rx * u - bx * 2, y0 - 1 + k, Fz + rz * u - bz * 2, "QUARTZ_PILLAR");
+            put(Fx + rx * u - bx * 2, y0 + 4, Fz + rz * u - bz * 2, "SEA_LANTERN");
         }
         interior(kind, Fx, Fz, rx, rz, bx, bz, y0);
     }

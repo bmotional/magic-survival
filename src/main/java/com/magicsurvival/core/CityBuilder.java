@@ -69,6 +69,16 @@ public class CityBuilder implements Listener {
         } else {
             Bukkit.getScheduler().runTaskLater(plugin, this::ensureNpcs, 40L);
         }
+        // 主城不會有怪物：每 5 秒清掉不是 NPC 的生物（防止被帶進來或殘留）
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            World cw = world();
+            if (cw == null) return;
+            for (org.bukkit.entity.LivingEntity le : cw.getLivingEntities()) {
+                if (le instanceof org.bukkit.entity.Player || le instanceof org.bukkit.entity.ArmorStand) continue;
+                if (le.getPersistentDataContainer().has(npcKey, PersistentDataType.STRING)) continue;
+                le.remove();
+            }
+        }, 100L, 100L);
         // 固定白天、晴天
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             World cw = world();
@@ -212,12 +222,19 @@ public class CityBuilder implements Listener {
         for (CityPlan.Npc n : plan.npcs()) {
             Location l = new Location(w, n.x(), n.y(), n.z());
             w.getChunkAt(l).load();
-            boolean found = false;
-            for (Entity e : l.getNearbyEntities(3, 3, 3)) {
+            boolean found = false, label = false;
+            for (Entity e : l.getNearbyEntities(3, 4, 3)) {
                 String id = e.getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
                 if (n.id().equals(id)) found = true;
+                if ((n.id() + "_label").equals(id)) label = true;
             }
-            if (!found) spawn(w, n);
+            if (!found) {
+                for (Entity e : l.getNearbyEntities(3, 4, 3)) {
+                    String id = e.getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
+                    if ((n.id() + "_label").equals(id)) e.remove();
+                }
+                spawn(w, n);
+            } else if (!label) spawnLabel(w, n);
         }
     }
 
@@ -233,10 +250,28 @@ public class CityBuilder implements Listener {
             v.setCollidable(false);
             v.setProfession("TOOLSMITH".equals(n.profession()) ? Villager.Profession.TOOLSMITH
                     : "CARTOGRAPHER".equals(n.profession()) ? Villager.Profession.CARTOGRAPHER : Villager.Profession.LIBRARIAN);
-            v.customName(Component.text(n.name(), NamedTextColor.GOLD));
-            v.setCustomNameVisible(true);
+            v.setGlowing(true);
+            v.setCustomNameVisible(false);
             v.setRotation(n.yaw(), 0);
             v.getPersistentDataContainer().set(npcKey, PersistentDataType.STRING, n.id());
+        });
+        spawnLabel(w, n);
+    }
+
+    /** 頭上的身分文字：放大、金色粗體、深色底、隔牆也看得到。 */
+    private void spawnLabel(World w, CityPlan.Npc n) {
+        Location l = new Location(w, n.x(), n.y() + 2.55, n.z());
+        w.spawn(l, org.bukkit.entity.TextDisplay.class, t -> {
+            t.text(Component.text(n.name(), NamedTextColor.GOLD, net.kyori.adventure.text.format.TextDecoration.BOLD));
+            t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+            t.setSeeThrough(true);
+            t.setShadowed(true);
+            t.setBackgroundColor(org.bukkit.Color.fromARGB(170, 20, 10, 40));
+            t.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),
+                    new org.joml.AxisAngle4f(), new org.joml.Vector3f(1.8f, 1.8f, 1.8f), new org.joml.AxisAngle4f()));
+            t.setViewRange(1.5f);
+            t.setPersistent(true);
+            t.getPersistentDataContainer().set(npcKey, PersistentDataType.STRING, n.id() + "_label");
         });
     }
 
@@ -265,13 +300,58 @@ public class CityBuilder implements Listener {
         e.setCancelled(true);
     }
 
+    /** 主城任何人都不能破壞或放置（只有管理員在創造模式例外，方便修整）。 */
+    private boolean mayBuild(org.bukkit.entity.Player p) {
+        return p.isOp() && p.getGameMode() == GameMode.CREATIVE;
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (isCity(e.getBlock().getWorld()) && e.getPlayer().getGameMode() != GameMode.CREATIVE) e.setCancelled(true);
+        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
-        if (isCity(e.getBlock().getWorld()) && e.getPlayer().getGameMode() != GameMode.CREATIVE) e.setCancelled(true);
+        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBucket(org.bukkit.event.player.PlayerBucketEmptyEvent e) {
+        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBucketFill(org.bukkit.event.player.PlayerBucketFillEvent e) {
+        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onIgnite(org.bukkit.event.block.BlockIgniteEvent e) {
+        if (isCity(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBurn(org.bukkit.event.block.BlockBurnEvent e) {
+        if (isCity(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
+        if (isCity(e.getLocation().getWorld())) e.blockList().clear();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onHanging(org.bukkit.event.hanging.HangingBreakByEntityEvent e) {
+        if (isCity(e.getEntity().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFrame(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (isCity(e.getEntity().getWorld()) && !(e.getEntity() instanceof org.bukkit.entity.Player)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPvp(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (isCity(e.getEntity().getWorld()) && e.getEntity() instanceof org.bukkit.entity.Player) e.setCancelled(true);
     }
 }
