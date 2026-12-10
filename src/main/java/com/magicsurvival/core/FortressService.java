@@ -377,6 +377,7 @@ public class FortressService implements Listener {
                     f.confirmUntil = 0;
                     openPanel(f, who);
                 }));
+        bs.add(btn("移除隊員", NamedTextColor.GOLD, "把隊員請出隊伍", 170, who -> openKick(f, who)));
         bs.add(btn("解散並關閉", NamedTextColor.RED, "解除鎖定，隊伍解散", 170, who -> {
             release(f);
             who.closeDialog();
@@ -386,7 +387,7 @@ public class FortressService implements Listener {
                     start(f, who);
                     if (!f.started) openPanel(f, who);
                 })
-                : btn("出發", NamedTextColor.GREEN, "全員需在入口 20 格內，出發後入口立即失效", 350, who -> {
+                : btn("出發", NamedTextColor.GREEN, "隊員不論在哪都會被傳送進去，結束後回到各自原本的位置；出發後入口立即失效", 350, who -> {
                     start(f, who);
                     if (!f.started) openPanel(f, who);
                 }));
@@ -414,6 +415,50 @@ public class FortressService implements Listener {
         lines.add(0, t("隊長按出發前，所有隊員都要按「準備」。", NamedTextColor.GRAY));
         showDialog(p, Component.text("要塞隊伍", NamedTextColor.GOLD), lines, bs, 1,
                 btn("關閉", NamedTextColor.GRAY, null, 200, who -> { }), null);
+    }
+
+    private void openKick(Fort f, Player leader) {
+        List<ActionButton> bs = new ArrayList<>();
+        for (UUID u : new ArrayList<>(f.party)) {
+            if (u.equals(f.leader)) continue;
+            Player m = Bukkit.getPlayer(u);
+            String nm = m == null ? "（離線）" : m.getName();
+            bs.add(btn(nm, NamedTextColor.RED, "點了就移出隊伍", 180, who -> {
+                f.party.remove(u);
+                f.ready.remove(u);
+                f.confirmUntil = 0;
+                if (m != null) {
+                    m.sendMessage(Component.text("你被隊長請出了隊伍。", NamedTextColor.YELLOW));
+                    m.closeDialog();
+                }
+                who.sendMessage(Component.text("已移除 " + nm + "。", NamedTextColor.YELLOW));
+                openKick(f, who);
+            }));
+        }
+        List<Component> lines = new ArrayList<>();
+        lines.add(t(bs.isEmpty() ? "隊伍裡沒有其他隊員。" : "點名字把隊員移出隊伍。", NamedTextColor.GRAY));
+        showDialog(leader, Component.text("移除隊員", NamedTextColor.GOLD), lines, bs, 2,
+                btn("返回", NamedTextColor.GRAY, null, 200, who -> openPanel(f, who)), null);
+    }
+
+    /** 隊員或隊長下線：隊員自動退隊，隊長下線就解散這個隊伍。 */
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        for (Fort f : forts.values()) {
+            if (f.started || !f.party.contains(id)) continue;
+            if (id.equals(f.leader)) {
+                for (UUID u : new ArrayList<>(f.party)) {
+                    Player m = Bukkit.getPlayer(u);
+                    if (m != null && !u.equals(id)) m.sendMessage(Component.text("隊長下線了，隊伍解散。", NamedTextColor.YELLOW));
+                }
+                release(f);
+            } else {
+                f.party.remove(id);
+                f.ready.remove(id);
+                notifyLeader(f, Component.text(e.getPlayer().getName() + " 下線了，已移出隊伍。", NamedTextColor.YELLOW));
+            }
+        }
     }
 
     private void openNearby(Fort f, Player leader) {
@@ -535,6 +580,8 @@ public class FortressService implements Listener {
 
     private void start(Fort f, Player leader) {
         // 有隊員還沒按「準備」就不能出發（單人直接出發）
+        f.party.removeIf(u -> !u.equals(f.leader) && Bukkit.getPlayer(u) == null);     // 離線的隊員直接移出
+        f.ready.retainAll(f.party);
         List<String> waiting = new ArrayList<>();
         for (UUID u : f.party) {
             if (u.equals(f.leader) || f.ready.contains(u)) continue;
@@ -555,8 +602,8 @@ public class FortressService implements Listener {
         for (UUID u : f.party) {
             Player m = Bukkit.getPlayer(u);
             if (m == null || !m.isOnline()) continue;
-            if (m.getLocation().distance(f.base) > START_RANGE || !m.getWorld().equals(f.base.getWorld())) {
-                leader.sendMessage(Component.text(m.getName() + " 離入口超過 20 格，無法出發。", NamedTextColor.RED));
+            if (plugin.dungeon().isInside(m)) {
+                leader.sendMessage(Component.text(m.getName() + " 還在別的副本裡，暫時無法出發。", NamedTextColor.RED));
                 f.confirmUntil = 0;
                 return;
             }

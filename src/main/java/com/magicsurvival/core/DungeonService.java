@@ -684,14 +684,12 @@ public class DungeonService implements Listener {
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
             troll = null;
             consumeFort();
-            // 不在競技場裡的參加者（休息區、復活室裡）送回原位置，沒有獎勵
+            // 不在競技場裡的參加者也有獎勵：復活室裡的人全額，死亡機會用完留在休息區的人減半
+            final String bId0 = bossId, bName0 = bossName;
             for (java.util.UUID u : new ArrayList<>(origin.keySet())) {
                 Player q = Bukkit.getPlayer(u);
                 if (q == null || !q.isOnline() || in.contains(q)) continue;
-                boolean out = eliminated.contains(u);
-                sendBack(q);
-                q.sendMessage(Component.text(out ? "隊友擊敗了首領，但你的死亡機會已用完，沒有這場的獎勵。"
-                        : "首領被擊敗了，但你當時不在戰場上，沒有這場的獎勵。", NamedTextColor.GRAY));
+                settle(q, bId0, bName0, eliminated.contains(u) ? 0.5 : 1.0);
             }
             eliminated.clear();
             victory(in);
@@ -807,7 +805,7 @@ public class DungeonService implements Listener {
                         it.remove();
                         w.spawnParticle(Particle.END_ROD, p.getLocation().add(0, 1, 0), 30, 0.3, 0.8, 0.3, 0.15);
                         p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.7f, 1.6f);
-                        settle(p, bId, bName);
+                        settle(p, bId, bName, 1.0);
                     }
                 }
                 if (pending.isEmpty()) {
@@ -821,10 +819,10 @@ public class DungeonService implements Listener {
         }.runTaskTimer(plugin, 2L, 2L);
     }
 
-    private void settle(Player p, String bId, String bName) {
+    private void settle(Player p, String bId, String bName, double mult) {
         PlayerData d = plugin.data().get(p);
         boolean mino = bId.equals("minotaur");
-        int low = mino ? 12 : 8, mid = mino ? 4 : 2;
+        int low = (int) Math.max(1, Math.round((mino ? 12 : 8) * mult)), mid = (int) Math.max(1, Math.round((mino ? 4 : 2) * mult));
         if (d != null) {
             d.bossKills.add(bId);
             d.stoneLow += low;
@@ -833,7 +831,8 @@ public class DungeonService implements Listener {
         }
         Location c = settleCenter();
         p.teleport(c.clone().add(0, 0.2, 2));
-        p.sendMessage(Component.text("結算：獲得 初階魔法石 ×" + low + "、中階魔法石 ×" + mid + "。10 秒後回到入口。", NamedTextColor.GOLD));
+        p.sendMessage(Component.text("結算：獲得 初階魔法石 ×" + low + "、中階魔法石 ×" + mid
+                + (mult < 1.0 ? "（死亡機會用完，獎勵減半）" : "") + "。10 秒後回到原本的位置。", NamedTextColor.GOLD));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) sendBack(p);
         }, 200L);
