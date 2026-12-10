@@ -99,12 +99,19 @@ public class GameMenus implements Listener {
         int i = ICON_IDS.indexOf(id);
         if (i < 0 || !plugin.stats().usesOrb(p)) return Component.empty();
         return Component.text(Character.toString(0xE900 + i)).font(ICON_FONT).color(NamedTextColor.WHITE)
-                .shadowColor(net.kyori.adventure.text.format.ShadowColor.none()).append(Component.text(" "));
+                .shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
+    }
+
+    /** 圖示＋名稱。文字必須和圖示分開成兩個同層元件，否則會繼承圖示字型而變成方框。 */
+    private Component withIcon(Player p, String id, Component label) {
+        Component ic = ico(p, id);
+        if (ic.equals(Component.empty())) return label;
+        return Component.text().append(ic).append(Component.text(" ")).append(label).build();
     }
 
     private Component banner(Player p) {
         if (!plugin.stats().usesOrb(p)) return Component.empty();
-        return Component.text(" ".repeat(30) + Character.toString(0xE9F0)).font(ICON_FONT).color(NamedTextColor.WHITE)
+        return Component.text(Character.toString(0xE9F0)).font(ICON_FONT).color(NamedTextColor.WHITE)
                 .shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
     }
 
@@ -205,7 +212,6 @@ public class GameMenus implements Listener {
         boolean pack = plugin.stats().usesOrb(p);
         List<Component> lines = new ArrayList<>();
         lines.add(t(talentHeader(d), NamedTextColor.GREEN));
-        if (pack) lines.add(talentPicture(d, null));
         lines.add(t("【" + cat + "】", NamedTextColor.YELLOW));
         List<ActionButton> bs = new ArrayList<>();
         for (Talents.Def def : Talents.inCategory(cat)) {
@@ -215,7 +221,7 @@ public class GameMenus implements Listener {
                     + (open ? "" : "　（需要本分支較低層已投入 " + Talents.need(def.id()) + " 點，目前 " + Talents.pointsBelow(d, def.id()) + "）"),
                     !open ? NamedTextColor.RED : lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY));
             final String id = def.id();
-            bs.add(btn(p, ico(p, def.id()).append(Component.text((open ? "＋ " : "✖ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+            bs.add(btn(p, withIcon(p, def.id(), Component.text((open ? "＋ " : "✖ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
                             lv >= Talents.MAX_LEVEL || !open ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
                     "每級：" + def.perLevel(), 190, who -> {
                         PlayerData dd = plugin.data().get(who);
@@ -274,25 +280,11 @@ public class GameMenus implements Listener {
         }
         lines.add(t(sb.toString(), NamedTextColor.YELLOW));
         lines.add(t("魔法石　初階 " + d.stoneLow + "　中階 " + d.stoneMid + "　高階 " + d.stoneHigh, NamedTextColor.AQUA));
-        if (plugin.stats().usesOrb(p)) {
-            List<List<TreePicture.Cell>> cols = new ArrayList<>();
-            for (String[] line : SKILL_LINES) {
-                List<TreePicture.Cell> col = new ArrayList<>();
-                for (int k = 0; k < line.length; k++) {
-                    Skills.Def sd = Skills.get(line[k]);
-                    int lv = d.skillLevel(sd.id());
-                    boolean afford = d.stones(sd.unlockTier()) >= sd.unlockAmount();
-                    col.add(new TreePicture.Cell(sd.id(), TreePicture.variant(lv, afford), lv > 0 || k == 0));
-                }
-                cols.add(col);
-            }
-            lines.add(TreePicture.build(cols, null));
-        }
         List<ActionButton> bs = new ArrayList<>();
         for (Skills.Def def : Skills.all(d.element)) {
             int lv = d.skillLevel(def.id());
             final String id = def.id();
-            bs.add(btn(p, ico(p, id).append(Component.text(def.name() + (lv > 0 ? "　Lv " + lv : "　未解鎖"), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY)),
+            bs.add(btn(p, withIcon(p, id, Component.text(def.name() + (lv > 0 ? "　Lv " + lv : "　未解鎖"), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY)),
                     def.desc(), 150, who -> openSkill(who, id)));
         }
         show(p, Component.text("技能（元素：火）", NamedTextColor.GOLD), lines, bs, 3, null);

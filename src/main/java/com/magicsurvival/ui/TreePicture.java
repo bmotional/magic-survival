@@ -36,7 +36,6 @@ public final class TreePicture {
         for (List<Cell> c : columns) rows = Math.max(rows, c.size());
         StringBuilder sb = new StringBuilder();
         for (int t = 0; t < rows; t++) {
-            sb.append(PAD);
             for (int c = 0; c < columns.size(); c++) {
                 List<Cell> col = columns.get(c);
                 if (col.size() > t) {
@@ -51,7 +50,7 @@ public final class TreePicture {
             }
             sb.append("\n \n ");                       // 節點佔三行：第一行放字元，後兩行留白
             if (t < rows - 1) {
-                sb.append('\n').append(PAD);
+                sb.append('\n');
                 for (int c = 0; c < columns.size(); c++) {
                     List<Cell> col = columns.get(c);
                     if (col.size() > t + 1) sb.append(col.get(t + 1).linkGold() ? CONN_GOLD : CONN_DIM);
