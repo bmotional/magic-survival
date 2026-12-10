@@ -97,7 +97,7 @@ public class DungeonService implements Listener {
     }
 
     public boolean isInside(Player p) {
-        return active() && inside().contains(p);
+        return active() && origin.containsKey(p.getUniqueId());
     }
 
     private void sendBack(Player p) {
@@ -190,7 +190,11 @@ public class DungeonService implements Listener {
             if (in.contains(p)) p.showBossBar(bar);
             else p.hideBossBar(bar);
         }
-        if (in.isEmpty()) {
+        boolean anyMember = false;   // 在復活室等待中的人也算還在副本內
+        for (Player q : Bukkit.getOnlinePlayers()) {
+            if (origin.containsKey(q.getUniqueId())) { anyMember = true; break; }
+        }
+        if (in.isEmpty() && !anyMember) {
             end(true);
             consumeFort();
             return;
@@ -370,7 +374,7 @@ public class DungeonService implements Listener {
 
     /** 副本內死亡：扣一次共用機會；還有機會就原地復活並無敵 2 秒，用完就判定失敗。回傳 true＝已處理。 */
     public boolean handleDeath(Player p) {
-        if (!active() || !inside().contains(p)) return false;
+        if (!isInside(p)) return false;
         chances--;
         PlayerData d = plugin.data().get(p);
         if (chances > 0 && d != null) {
@@ -383,7 +387,7 @@ public class DungeonService implements Listener {
             }
             // 先送到復活室等 3 秒，再回到競技場入口
             buildReviveRoom();
-            p.teleport(reviveCenter().clone().add(0, 0.2, 0));
+            p.teleport(reviveCenter().clone().add(0.5, 0.2, 0.5));
             p.sendMessage(Component.text("復活中……", NamedTextColor.GRAY));
             p.showTitle(net.kyori.adventure.title.Title.title(Component.text("倒下了", NamedTextColor.DARK_RED),
                     Component.text("3 秒後回到戰場", NamedTextColor.GRAY)));
@@ -475,7 +479,9 @@ public class DungeonService implements Listener {
                 w.getBlockAt(c.getBlockX() + x, y + 4, c.getBlockZ() + z).setType(Material.DEEPSLATE_BRICKS, false);
             }
         }
-        w.getBlockAt(c.getBlockX(), y, c.getBlockZ()).setType(Material.SOUL_CAMPFIRE, false);
+        for (int[] l : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
+            w.getBlockAt(c.getBlockX() + l[0], y, c.getBlockZ() + l[1]).setType(Material.SOUL_LANTERN, false);
+        }
     }
 
     private Location settleCenter() {

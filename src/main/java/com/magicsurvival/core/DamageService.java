@@ -56,13 +56,17 @@ public class DamageService {
     public boolean isTarget(Entity e) {
         if (!(e instanceof LivingEntity) || e instanceof Player || e instanceof ArmorStand) return false;
         if (e.isDead()) return false;
-        return e instanceof Enemy || e.getPersistentDataContainer().has(targetKey, PersistentDataType.BYTE);
+        return isTargetType(e);
     }
 
     /** 不論死活：是不是屬於「可被玩家技能攻擊」的種類（擊殺回魔用）。 */
     public boolean isTargetType(Entity e) {
         if (!(e instanceof LivingEntity) || e instanceof Player || e instanceof ArmorStand) return false;
-        return e instanceof Enemy || e.getPersistentDataContainer().has(targetKey, PersistentDataType.BYTE);
+        if (e instanceof Enemy || e.getPersistentDataContainer().has(targetKey, PersistentDataType.BYTE)) return true;
+        // 中立、被動生物（牛、羊、狼、蜜蜂…）也吃魔法傷害；寵物與村民、商人不算
+        if (e instanceof org.bukkit.entity.Tameable t && t.isTamed()) return false;
+        if (e instanceof org.bukkit.entity.Villager || e instanceof org.bukkit.entity.WanderingTrader) return false;
+        return e instanceof org.bukkit.entity.Mob;
     }
 
     public void markTarget(Entity e) {
