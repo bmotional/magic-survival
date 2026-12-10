@@ -563,6 +563,24 @@ public class GameMenus implements Listener {
 
     // ------------------------------------------------------------ 創造模式物品目錄
 
+    /** 元素假人蛋：無元素與六個元素各一種。 */
+    public void openDummyEggs(Player p) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("點一下拿一顆蛋，對地面右鍵生成不會動的訓練假人。用來測試元素相剋。", NamedTextColor.GRAY));
+        lines.add(t("相剋環：火 → 冰 → 風 → 岩 → 雷 → 毒 → 火（左邊剋右邊）", NamedTextColor.YELLOW));
+        List<ActionButton> bs = new ArrayList<>();
+        for (String el : com.magicsurvival.core.DummyService.kinds()) {
+            NamedTextColor c = el.equals("none") ? NamedTextColor.YELLOW : com.magicsurvival.core.Elements.color(el);
+            bs.add(btn(p, "假人蛋：" + com.magicsurvival.core.DummyService.label(el), c, null, 170, who -> {
+                var left = who.getInventory().addItem(plugin.dummies().egg(el));
+                for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+                openDummyEggs(who);
+            }));
+        }
+        bs.add(btn(p, "返回物品目錄", NamedTextColor.GRAY, null, 170, who -> openItems(who)));
+        show(p, Component.text("元素假人蛋", NamedTextColor.YELLOW), lines, bs, 2, null);
+    }
+
     public void openItems(Player p) {
         List<Component> lines = new ArrayList<>();
         lines.add(t("創造模式物品目錄：點一下就拿到一個。", NamedTextColor.GRAY));
@@ -580,6 +598,7 @@ public class GameMenus implements Listener {
             for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
             openItems(who);
         }));
+        bs.add(btn(p, "元素假人蛋 ▶", NamedTextColor.YELLOW, "測試相剋用的訓練假人", 150, who -> openDummyEggs(who)));
         bs.add(btn(p, "魔法陣", NamedTextColor.LIGHT_PURPLE, null, 150, who -> com.magicsurvival.core.MagicCircle.giveIfMissing(who)));
         show(p, Component.text("物品目錄", NamedTextColor.GOLD), lines, bs, 3, null);
     }

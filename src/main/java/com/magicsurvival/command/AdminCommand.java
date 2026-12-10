@@ -214,25 +214,19 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     msg(s, "只有玩家能用。", NamedTextColor.RED);
                     return true;
                 }
+                // /ms dummy [元素] [生命]；元素可寫 fire ice wind rock lightning poison，不寫就是無元素
                 double hp = 500;
-                if (a.length > 1) {
-                    try { hp = Double.parseDouble(a[1]); } catch (NumberFormatException ignored) { }
+                String el = "none";
+                int ai = 1;
+                if (a.length > 1 && com.magicsurvival.core.DummyService.kinds().contains(a[1].toLowerCase())) {
+                    el = a[1].toLowerCase();
+                    ai = 2;
                 }
-                final double fhp = hp;
-                p.getWorld().spawn(p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(5)),
-                        org.bukkit.entity.Husk.class, h -> {
-                    h.setAI(false);
-                    h.setSilent(true);
-                    h.setRemoveWhenFarAway(false);
-                    h.setFireTicks(0);
-                    h.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(fhp);
-                    h.setHealth(fhp);
-                    h.customName(Component.text("訓練假人", NamedTextColor.YELLOW));
-                    h.setCustomNameVisible(true);
-                    h.getEquipment().clear();
-                    plugin.damage().markTarget(h);
-                });
-                msg(s, "已在前方 5 格生成訓練假人（生命 " + (int) fhp + "，不會動，不怕陽光）。", NamedTextColor.GREEN);
+                if (a.length > ai) {
+                    try { hp = Double.parseDouble(a[ai]); } catch (NumberFormatException ignored) { }
+                }
+                plugin.dummies().spawn(p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(5)), el, hp);
+                msg(s, "已在前方 5 格生成訓練假人（" + com.magicsurvival.core.DummyService.label(el) + "，生命 " + (int) hp + "，不會動）。", NamedTextColor.GREEN);
             }
             case "dungeon" -> {
                 if (a.length > 1 && a[1].equalsIgnoreCase("stop")) {
@@ -256,8 +250,9 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     msg(s, plugin.fort().remove(a[2]) ? "已移除（木屋保留為一般建築）。" : "找不到這個要塞代號。", NamedTextColor.YELLOW);
                 } else if (s instanceof Player p) {
                     Location at = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(7));
-                    String id = plugin.fort().place(at, a.length > 2 ? a[2] : (a.length > 1 && !a[1].equalsIgnoreCase("place") ? a[1] : "troll"));
-                    msg(s, "已在前方放置巨魔要塞 " + id + "。門朝南（z+），講台在木屋北側內。走進去右鍵講台。", NamedTextColor.GREEN);
+                    String bossArg = a.length > 2 ? a[2] : (a.length > 1 && !a[1].equalsIgnoreCase("place") ? a[1] : "troll");
+                    String id = plugin.fort().place(at, bossArg);
+                    msg(s, "已在前方放置" + (bossArg.equalsIgnoreCase("minotaur") ? "彌諾陶洛斯" : "巨魔") + "要塞 " + id + "。門朝南（z+），講台在木屋北側內。走進去右鍵講台。", NamedTextColor.GREEN);
                 }
             }
             case "cd" -> {
@@ -477,7 +472,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms info|heal|god|tpcity|circle|resetall [玩家]", NamedTextColor.GRAY);
         msg(s, "/ms element <fire|ice|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
-        msg(s, "/ms dummy [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
+        msg(s, "/ms dummy [元素] [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
         msg(s, "/ms fort [place] [troll|minotaur]、/ms fort list、/ms fort remove 代號（放置要塞小木屋）", NamedTextColor.GRAY);
         msg(s, "/ms dungeon [all] [troll|minotaur]（進入副本；all＝全體在線玩家）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
