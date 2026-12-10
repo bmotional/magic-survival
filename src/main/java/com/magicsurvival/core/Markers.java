@@ -59,6 +59,30 @@ public final class Markers {
         return spawn(plugin, center, "range_box", width, length, yaw, only);
     }
 
+    /** 直立光柱：width 為寬（格）、height 為高（格），base 為底部中心；用 pulse 動畫更新寬度。 */
+    public static ItemDisplay beam(MagicSurvivalPlugin plugin, Location base, double width, double height) {
+        Location loc = base.clone().add(0, height / 2.0, 0);
+        return loc.getWorld().spawn(loc, ItemDisplay.class, e -> {
+            e.setItemStack(stack("light_beam"));
+            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                    new Vector3f((float) width, (float) height, (float) width), new Quaternionf()));
+            e.setInterpolationDuration(20);
+            e.setViewRange(3f);
+            e.setPersistent(false);
+        });
+    }
+
+    /** 改變光柱寬度（平滑過渡），做呼吸感。 */
+    public static void pulse(ItemDisplay d, double width, double height) {
+        if (d == null || !d.isValid()) return;
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(20);
+        d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                new Vector3f((float) width, (float) height, (float) width), new Quaternionf()));
+    }
+
     public static void moveTo(ItemDisplay d, Location at, float yaw) {
         if (d == null || !d.isValid()) return;
         Location l = at.clone().add(0, 0.03, 0);

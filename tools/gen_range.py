@@ -26,6 +26,30 @@ def compose(d):
     return np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8)
 
 
+def make_beam(tex):
+    """光柱貼圖：橫向中心最亮、邊緣淡出，縱向頂端淡出；模型是十字交叉的兩片直立面。"""
+    W, H = 128, 256
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    x = (xx + 0.5) / W * 2 - 1
+    y = (yy + 0.5) / H                                   # 0 頂 → 1 底
+    prof = np.exp(-(x / 0.42) ** 2) * 0.85 + np.exp(-(x / 0.12) ** 2) * 0.9
+    fade = np.clip(y / 0.55, 0, 1) ** 1.3 * np.clip((1 - y) / 0.04, 0, 1)   # 頂端長長淡出、底端貼地
+    a = np.clip(prof * fade * 0.8, 0, 0.92)
+    core = np.exp(-(x / 0.16) ** 2)[..., None]
+    col = FILL[None, None, :] * (1 - core) + np.array([255, 245, 210], np.float32)[None, None, :] * core
+    Image.fromarray(np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8), "RGBA").save(os.path.join(tex, "light_beam.png"))
+    model = {"textures": {"0": "magicsurvival:item/light_beam", "particle": "magicsurvival:item/light_beam"},
+             "elements": [
+                 {"from": [0, 0, 8], "to": [16, 16, 8],
+                  "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#0"}, "south": {"uv": [0, 0, 16, 16], "texture": "#0"}}},
+                 {"from": [8, 0, 0], "to": [8, 16, 16],
+                  "faces": {"east": {"uv": [0, 0, 16, 16], "texture": "#0"}, "west": {"uv": [0, 0, 16, 16], "texture": "#0"}}}]}
+    with open(os.path.join(OUT, "models", "item", "light_beam.json"), "w", encoding="utf-8") as fh:
+        json.dump(model, fh, indent=1)
+    with open(os.path.join(OUT, "items", "light_beam.json"), "w", encoding="utf-8") as fh:
+        json.dump({"model": {"type": "minecraft:model", "model": "magicsurvival:item/light_beam"}}, fh, indent=1)
+
+
 def main():
     yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
     cx = (xx + 0.5) / N * 2 - 1
@@ -44,6 +68,7 @@ def main():
             json.dump(model, fh, indent=1)
         with open(os.path.join(OUT, "items", name + ".json"), "w", encoding="utf-8") as fh:
             json.dump({"model": {"type": "minecraft:model", "model": "magicsurvival:item/" + name}}, fh, indent=1)
+    make_beam(tex)
     print("range done")
 
 

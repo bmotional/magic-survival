@@ -511,35 +511,47 @@ public class DungeonService implements Listener {
     /** 勝利：首領位置出現踏板，踩上去進結算房領獎；60 秒沒踩的自動結算。 */
     private void victory(List<Player> in) {
         final String bId = bossId, bName = bossName;
-        Location plate = center.clone().add(0, 0, 0);
-        plate.getWorld().getBlockAt(plate.getBlockX(), plate.getBlockY(), plate.getBlockZ())
-                .setType(Material.POLISHED_BLACKSTONE_PRESSURE_PLATE, false);
+        final Location base = center.clone();
+        final Location pc = base.clone().add(0.5, 0, 0.5);
         buildSettle();
-        org.bukkit.entity.ItemDisplay glowDisc = Markers.disc(plugin, plate.clone().add(0.5, 0, 0.5), 4.0, null);
-        org.bukkit.entity.TextDisplay label = plate.getWorld().spawn(plate.clone().add(0.5, 3.2, 0.5), org.bukkit.entity.TextDisplay.class, td -> {
-            td.text(Component.text("踩上光圈 → 結算", NamedTextColor.GOLD));
-            td.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-            td.setPersistent(false);
-        });
+        final double H = 40;
+        org.bukkit.entity.ItemDisplay ground = Markers.disc(plugin, pc, 5.0, null);
+        org.bukkit.entity.ItemDisplay outer = Markers.beam(plugin, pc, 3.2, H);
+        org.bukkit.entity.ItemDisplay inner = Markers.beam(plugin, pc, 1.1, H);
         java.util.Set<java.util.UUID> pending = new java.util.HashSet<>();
         for (Player p : in) {
             pending.add(p.getUniqueId());
-            p.sendMessage(Component.text(bName + "倒下了！踩上中央的踏板前往結算房。", NamedTextColor.GOLD));
+            p.sendMessage(Component.text(bName + "倒下了！場地中央升起了光柱，走進光柱前往結算。", NamedTextColor.GOLD));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         }
+        World w = pc.getWorld();
+        w.playSound(pc, Sound.BLOCK_BEACON_ACTIVATE, 3f, 1.2f);
         new BukkitRunnable() {
             int t = 0;
 
             @Override
             public void run() {
-                t += 5;
-                // 光柱：從踏板往上 24 格，遠處也看得到
-                for (double h = 0; h < 24; h += 1.5) {
-                    plate.getWorld().spawnParticle(Particle.END_ROD, plate.clone().add(0.5, 0.5 + h, 0.5), 1, 0.15, 0, 0.15, 0.0);
+                t += 2;
+                // 呼吸感與環繞粒子
+                if (t % 20 == 0) {
+                    boolean wide = (t / 20) % 2 == 0;
+                    Markers.pulse(outer, wide ? 3.6 : 2.8, H);
+                    Markers.pulse(inner, wide ? 0.9 : 1.3, H);
                 }
+                for (int k = 0; k < 3; k++) {
+                    double ang = t * 0.25 + k * Math.PI * 2 / 3;
+                    double h = (t * 0.35 + k * 6) % 18;
+                    double rad = 1.9 - h * 0.03;
+                    w.spawnParticle(Particle.END_ROD, pc.clone().add(Math.cos(ang) * rad, 0.2 + h, Math.sin(ang) * rad), 1, 0, 0, 0, 0);
+                }
+                if (t % 6 == 0) {
+                    w.spawnParticle(Particle.ENCHANT, pc.clone().add(0, 1.0, 0), 12, 1.6, 1.0, 1.6, 0.4);
+                    w.spawnParticle(Particle.FLAME, pc.clone().add(0, 0.1, 0), 3, 1.4, 0.0, 1.4, 0.01);
+                }
+                if (t % 80 == 0) w.playSound(pc, Sound.BLOCK_BEACON_AMBIENT, 2.5f, 1.0f);
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    if (pending.contains(p.getUniqueId()) && p.getWorld().equals(plate.getWorld())) {
-                        p.sendActionBar(Component.text("往場地中央的光柱前進（距離 " + (int) p.getLocation().distance(plate.clone().add(0.5, 0, 0.5)) + " 格）", NamedTextColor.GOLD));
+                    if (pending.contains(p.getUniqueId()) && p.getWorld().equals(w)) {
+                        p.sendActionBar(Component.text("光柱在場地中央等著你（距離 " + (int) p.getLocation().distance(pc) + " 格）", NamedTextColor.GOLD));
                     }
                 }
                 boolean timeout = t >= 20 * 60;
@@ -549,21 +561,23 @@ public class DungeonService implements Listener {
                         it.remove();
                         continue;
                     }
-                    boolean onPlate = p.getWorld().equals(plate.getWorld())
-                            && p.getLocation().distanceSquared(plate.clone().add(0.5, 0, 0.5)) < 1.6 * 1.6;
-                    if (onPlate || timeout) {
+                    double dx = p.getLocation().getX() - pc.getX(), dz = p.getLocation().getZ() - pc.getZ();
+                    boolean inBeam = p.getWorld().equals(w) && dx * dx + dz * dz < 1.8 * 1.8;
+                    if (inBeam || timeout) {
                         it.remove();
+                        w.spawnParticle(Particle.END_ROD, p.getLocation().add(0, 1, 0), 30, 0.3, 0.8, 0.3, 0.15);
+                        p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.7f, 1.6f);
                         settle(p, bId, bName);
                     }
                 }
                 if (pending.isEmpty()) {
-                    plate.getWorld().getBlockAt(plate.getBlockX(), plate.getBlockY(), plate.getBlockZ()).setType(Material.AIR, false);
-                    if (glowDisc != null) glowDisc.remove();
-                    label.remove();
+                    if (ground != null) ground.remove();
+                    outer.remove();
+                    inner.remove();
                     cancel();
                 }
             }
-        }.runTaskTimer(plugin, 5L, 5L);
+        }.runTaskTimer(plugin, 2L, 2L);
     }
 
     private void settle(Player p, String bId, String bName) {
