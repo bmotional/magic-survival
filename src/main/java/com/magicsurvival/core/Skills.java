@@ -35,11 +35,11 @@ public final class Skills {
                 "引爆自己點燃的敵人，把剩餘燃燒傷害一次結算並加成 150%。", "半徑 8 格", java.util.Set.of("area", "fire", "spell", "dot")));
         add(new Def("fireball", "火球", "fire", 0, 0.35, 4, 1.8, "low", 5, Material.FIRE_CHARGE,
                 "朝準心射出一顆火球，命中時小範圍爆炸。", "爆炸半徑 1.5 格", java.util.Set.of("projectile", "area", "fire", "spell")));
-        add(new Def("ice_shard", "冰錐", "ice", 0, 0.3, 4, 1.6, "low", 5, Material.SNOWBALL,
+        add(new Def("ice_shard", "冰錐", "ice", 0, 0.3, 4, 2.2, "low", 5, Material.SNOWBALL,
                 "朝準心射出一枚冰錐，命中時小範圍冰爆，並讓敵人緩速。", "爆炸半徑 1.5 格", java.util.Set.of("projectile", "area", "ice", "spell")));
-        add(new Def("frost_nova", "霜凍新星", "ice", 0, 0.5, 8, 3.0, "low", 20, Material.PACKED_ICE,
+        add(new Def("frost_nova", "霜凍新星", "ice", 0, 0.5, 8, 4.2, "low", 20, Material.PACKED_ICE,
                 "以自己為中心的冰爆，敵人緩速 3 秒，不擊退。", "半徑 4 格", java.util.Set.of("area", "ice", "spell")));
-        add(new Def("blizzard", "暴風雪", "ice", 8, 0.7, 20, 7.0, "mid", 5, Material.BLUE_ICE,
+        add(new Def("blizzard", "暴風雪", "ice", 8, 0.7, 20, 9.8, "mid", 5, Material.BLUE_ICE,
                 "在瞄準處降下 3 秒的暴風雪，持續傷害並讓敵人緩速。", "半徑 4 格", java.util.Set.of("area", "ice", "spell")));
     }
 
