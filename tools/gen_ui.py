@@ -82,7 +82,7 @@ def make_button(name, out, gain=1.15, dim=1.0):
 
 
 if __name__ == "__main__":
-    make_container()
+    # make_container()  # 已停用：使用者不要沿用箱子畫面
     a = make_button("button_normal.jpg", "button")
     b = make_button("button_hover.jpg", "button_highlighted", gain=1.3)
     c = make_button("button_disabled.jpg", "button_disabled", gain=1.6, dim=0.55)
