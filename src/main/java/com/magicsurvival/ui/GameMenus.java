@@ -75,7 +75,7 @@ public class GameMenus implements Listener {
             return;
         }
         Holder h = new Holder(Kind.SKILL);
-        h.inv = Bukkit.createInventory(h, 54, Component.text("技能（左鍵解鎖／升級，右鍵裝備）"));
+        h.inv = Bukkit.createInventory(h, 54, title("技能（左鍵解鎖／升級，右鍵裝備）"));
         render(p, h);
         p.openInventory(h.inv);
     }
@@ -131,7 +131,7 @@ public class GameMenus implements Listener {
             return;
         }
         Holder h = new Holder(Kind.TALENT);
-        h.inv = Bukkit.createInventory(h, 54, Component.text("天賦（左鍵 +1，右鍵 -1）"));
+        h.inv = Bukkit.createInventory(h, 54, title("天賦（左鍵 +1，右鍵 -1）"));
         renderTalents(p, h);
         p.openInventory(h.inv);
     }
@@ -249,5 +249,10 @@ public class GameMenus implements Listener {
             else d.talents.put(id, lv - 1);
         }
         d.xpSpent = d.talentPointsUsed();
+    }
+
+    /** 自訂箱子底圖的標題：整體右移並用金色，避開邊框花紋。 */
+    private static Component title(String t) {
+        return Component.text("          " + t, net.kyori.adventure.text.format.NamedTextColor.GOLD);
     }
 }

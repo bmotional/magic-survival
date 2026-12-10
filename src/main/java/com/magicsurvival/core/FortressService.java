@@ -318,7 +318,7 @@ public class FortressService implements Listener {
 
     private void open(Fort f, Player p) {
         Holder h = new Holder(f);
-        h.inv = Bukkit.createInventory(h, 27, Component.text(name(f) + "要塞"));
+        h.inv = Bukkit.createInventory(h, 27, Component.text("          " + name(f) + "要塞", net.kyori.adventure.text.format.NamedTextColor.GOLD));
         render(h);
         p.openInventory(h.inv);
     }
