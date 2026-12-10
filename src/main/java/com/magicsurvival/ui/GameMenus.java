@@ -372,7 +372,7 @@ public class GameMenus implements Listener {
                 boolean owned = false;
                 for (String e : g.supports()) {
                     var od = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(e));
-                    if (od != null && (od.id().equals(sd.id()) || (!sd.group().isEmpty() && od.group().equals(sd.group())))) owned = true;
+                    if (od != null && od.id().equals(sd.id())) owned = true;
                 }
                 if (owned) continue;
                 final String sid = sd.id();
@@ -389,11 +389,15 @@ public class GameMenus implements Listener {
             }
         }
         for (int i = 0; i < g.supports().size(); i++) {
-            var sd = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(g.supports().get(i)));
+            String entry = g.supports().get(i);
+            var sd = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(entry));
             final int idx = i;
-            boolean fitsNow = sd != null && com.magicsurvival.core.Supports.fits(sd, def);
-            bs.add(btn(p, "✖ 移除 " + (sd == null ? "?" : sd.name()) + "（不退還）", fitsNow ? NamedTextColor.GRAY : NamedTextColor.RED,
-                    sd == null ? "" : sd.desc(), 190, who -> gemRemove(who, uid, idx)));
+            boolean off = com.magicsurvival.core.Supports.isOff(entry);
+            String nm = sd == null ? "?" : sd.name();
+            bs.add(btn(p, (off ? "○ 已停用 " : "● 啟用中 ") + nm, off ? NamedTextColor.GRAY : NamedTextColor.GREEN,
+                    (sd == null ? "" : sd.desc()) + (sd != null && !sd.group().isEmpty() ? "（同類輔助只能啟用一個，啟用它會自動停用另一個）" : ""),
+                    190, who -> gemToggle(who, uid, idx)));
+            bs.add(btn(p, "✖ 移除 " + nm + "（不退還）", NamedTextColor.GRAY, null, 190, who -> gemRemove(who, uid, idx)));
         }
         show(p, Component.text(def.name() + "寶石", NamedTextColor.GOLD), lines, bs, 2, null);
     }
@@ -438,12 +442,36 @@ public class GameMenus implements Listener {
         } else {
             d.addStones(sd.tier(), -cost);
             List<String> sup = new ArrayList<>(g.supports());
-            sup.add(sid + "@" + cost);
+            sup.add(com.magicsurvival.core.Supports.entry(sid, cost, false));
             var ng = new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level(), sup,
                     g.low() + (sd.tier().equals("low") ? cost : 0), g.mid() + (sd.tier().equals("mid") ? cost : 0), g.high() + (sd.tier().equals("high") ? cost : 0));
             gemWrite(p, slot, ng);
             p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         }
+        openGem(p, uid);
+    }
+
+    /** 啟用或停用輔助。同組（例如兩種多重投射）一次只能啟用一個，啟用其中一個會自動停用其他。 */
+    private void gemToggle(Player p, String uid, int idx) {
+        int slot = slotOfGem(p, uid);
+        if (slot < 0) return;
+        var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
+        if (g == null || idx < 0 || idx >= g.supports().size()) return;
+        List<String> sup = new ArrayList<>(g.supports());
+        String cur = sup.get(idx);
+        var cd = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(cur));
+        boolean turnOn = com.magicsurvival.core.Supports.isOff(cur);
+        sup.set(idx, com.magicsurvival.core.Supports.entry(com.magicsurvival.core.Supports.idOf(cur), com.magicsurvival.core.Supports.paidOf(cur), !turnOn));
+        if (turnOn && cd != null && !cd.group().isEmpty()) {
+            for (int i = 0; i < sup.size(); i++) {
+                if (i == idx) continue;
+                var od = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(sup.get(i)));
+                if (od != null && od.group().equals(cd.group())) {
+                    sup.set(i, com.magicsurvival.core.Supports.entry(od.id(), com.magicsurvival.core.Supports.paidOf(sup.get(i)), true));
+                }
+            }
+        }
+        gemWrite(p, slot, new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level(), sup, g.low(), g.mid(), g.high()));
         openGem(p, uid);
     }
 

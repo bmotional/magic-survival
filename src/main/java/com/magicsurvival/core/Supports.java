@@ -44,16 +44,24 @@ public final class Supports {
     }
 
     public static int paidOf(String entry) {
-        int i = entry.indexOf('@');
-        if (i < 0) return 0;
+        String[] f = entry.split("@");
+        if (f.length < 2) return 0;
         try {
-            return Integer.parseInt(entry.substring(i + 1));
+            return Integer.parseInt(f[1]);
         } catch (NumberFormatException e) {
             return 0;
         }
     }
 
-    public static List<Def> all() { return List.copyOf(ALL.values()); }
+    /** 第三段是 x 代表這個輔助被停用（仍佔欄位，同組互斥的輔助可以來回切換）。 */
+    public static boolean isOff(String entry) {
+        String[] f = entry.split("@");
+        return f.length > 2 && f[2].equals("x");
+    }
+
+    public static String entry(String id, int paid, boolean off) {
+        return id + "@" + paid + (off ? "@x" : "");
+    }
 
     /** 第 slot（從 0 起算）個輔助的價格：基本價 × (1, 1.5, 2, 3, 4)。 */
     public static int cost(Def d, int slot) {
@@ -74,6 +82,7 @@ public final class Supports {
         double mana = 1, dmg = 1, area = 1, cs = 0;
         int proj = 0;
         for (String entry : supports) {
+            if (isOff(entry)) continue;
             Def d = get(idOf(entry));
             if (d == null || !d.enabled() || !fits(d, skill)) continue;
             mana *= d.mana();

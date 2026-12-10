@@ -403,6 +403,8 @@ public class CombatService {
         w.playSound(eye, Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
         double blastR = 1.5 * am + d.rangeBonus() * 0.3;
         double spread = Math.min(70.0, 9.0 * (n - 1));
+        // 這一次施放裡，每個目標只會被命中一次（所有投射物共用）
+        final java.util.Set<java.util.UUID> hitOnce = new java.util.HashSet<>();
         for (int i = 0; i < n; i++) {
             double off = n == 1 ? 0 : -spread / 2 + spread * i / (n - 1);
             Vector dir = eye.getDirection().clone().normalize();
@@ -425,7 +427,7 @@ public class CombatService {
                         w.spawnParticle(Particle.SMOKE, pos, 1, 0.05, 0.05, 0.05, 0.0);
                         LivingEntity hit = null;
                         for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.9)) {
-                            if (dmg().isTarget(e)) {
+                            if (dmg().isTarget(e) && !hitOnce.contains(e.getUniqueId())) {
                                 hit = e;
                                 break;
                             }
@@ -434,7 +436,10 @@ public class CombatService {
                             w.spawnParticle(Particle.EXPLOSION, pos, 1);
                             w.spawnParticle(Particle.FLAME, pos, 25, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
                             w.playSound(pos, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.4f);
-                            for (LivingEntity e : targets(pos, blastR)) strike(p, d, e, e == hit ? coef : coef * 0.6, true);
+                            for (LivingEntity e : targets(pos, blastR)) {
+                                if (!hitOnce.add(e.getUniqueId())) continue;       // 已被這次施放命中過
+                                strike(p, d, e, e == hit ? coef : coef * 0.6, true);
+                            }
                             cancel();
                             return;
                         }

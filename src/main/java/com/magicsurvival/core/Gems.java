@@ -74,7 +74,12 @@ public final class Gems {
             lore.add(line((def.cd() > 0 ? "冷卻 " + (int) def.cd() + " 秒" : "前搖 " + def.windup() + " 秒")
                     + "　魔力 " + (int) def.mana(), NamedTextColor.GREEN));
         }
-        lore.add(line("輔助 " + g.supports().size() + "／" + MAX_SUPPORTS, NamedTextColor.AQUA));
+        StringBuilder sb = new StringBuilder("輔助 " + g.supports().size() + "／" + MAX_SUPPORTS);
+        for (String e : g.supports()) {
+            Supports.Def sd = Supports.get(Supports.idOf(e));
+            if (sd != null) sb.append(Supports.isOff(e) ? "　○" : "　●").append(sd.name());
+        }
+        lore.add(line(sb.toString(), NamedTextColor.AQUA));
         lore.add(line("左鍵：施放　右鍵：設定與升級", NamedTextColor.YELLOW));
         meta.lore(lore);
         meta.setMaxStackSize(1);
