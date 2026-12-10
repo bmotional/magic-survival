@@ -297,7 +297,7 @@ public class GameMenus implements Listener {
         int lv = d.skillLevel(id);
         List<Component> lines = new ArrayList<>();
         lines.add(t((lv > 0 ? "Lv " + lv + "／" + Skills.MAX_LEVEL + "　傷害 " + (int) Math.round(def.coef() * Skills.levelMult(lv) * 100) + "%　" : "")
-                + "冷卻 " + (int) def.cd() + " 秒　魔力 " + (int) def.mana() + "　範圍 " + def.rangeText(), NamedTextColor.GREEN));
+                + (def.cd() > 0 ? "冷卻 " + (int) def.cd() + " 秒　" : "前搖 " + def.windup() + " 秒　") + "魔力 " + (int) def.mana() + "　範圍 " + def.rangeText(), NamedTextColor.GREEN));
         List<ActionButton> bs = new ArrayList<>();
         if (lv <= 0) {
             lines.add(t("未解鎖：需要 " + def.unlockAmount() + " 個" + PlayerData.tierName(def.unlockTier()) + "（目前 " + d.stones(def.unlockTier()) + "）", NamedTextColor.YELLOW));

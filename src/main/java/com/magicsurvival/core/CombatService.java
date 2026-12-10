@@ -37,6 +37,7 @@ public class CombatService {
     private final Map<UUID, Long> lastBasic = new HashMap<>();
     private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
     private final Map<UUID, String> selected = new HashMap<>();
+    private final Map<UUID, Long> casting = new HashMap<>();
     private final Map<UUID, BukkitRunnable> previews = new HashMap<>();
     private final Map<UUID, ItemDisplay> previewMarks = new HashMap<>();
 
@@ -290,9 +291,54 @@ public class CombatService {
             hint(p, "魔力不足（需要 " + String.format("%.1f", cost) + "）", NamedTextColor.RED);
             return false;
         }
-        d.mana -= cost;
-        cooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>())
-                .put(def.id(), System.currentTimeMillis() + (long) (def.cd() * 1000 * d.cooldownMult()));
+        if (casting.containsKey(p.getUniqueId())) return false;
+        double windup = def.windup() / Math.max(0.2, d.castSpeed());
+        if (windup <= 0.01) {
+            fire(p, d, def, lv);
+            return true;
+        }
+        casting.put(p.getUniqueId(), System.currentTimeMillis());
+        int total = Math.max(1, (int) Math.round(windup * 20));
+        Location from = p.getLocation().clone();
+        p.getWorld().playSound(from, Sound.BLOCK_BEACON_POWER_SELECT, 0.4f, 1.8f);
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline() || p.isDead()) {
+                    casting.remove(p.getUniqueId());
+                    cancel();
+                    return;
+                }
+                if (++t >= total) {
+                    casting.remove(p.getUniqueId());
+                    cancel();
+                    PlayerData dd = plugin.data().get(p);
+                    if (dd == null) return;
+                    double c = def.mana() * dd.manaCostMult();
+                    if (dd.mana < c) {
+                        hint(p, "魔力不足（需要 " + String.format("%.1f", c) + "）", NamedTextColor.RED);
+                        return;
+                    }
+                    fire(p, dd, def, dd.skillLevel(def.id()));
+                    return;
+                }
+                int bars = 10, on = bars * t / total;
+                p.sendActionBar(Component.text("施放中 " + "█".repeat(on) + "░".repeat(bars - on), NamedTextColor.GOLD));
+                p.getWorld().spawnParticle(Particle.ENCHANT, p.getLocation().add(0, 1, 0), 3, 0.4, 0.5, 0.4, 0.3);
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+        return true;
+    }
+
+    /** 前搖結束：扣魔力、記冷卻（有冷卻的技能）、真正放出技能。 */
+    private void fire(Player p, PlayerData d, Skills.Def def, int lv) {
+        d.mana -= def.mana() * d.manaCostMult();
+        if (def.cd() > 0) {
+            cooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>())
+                    .put(def.id(), System.currentTimeMillis() + (long) (def.cd() * 1000 * d.cooldownMult()));
+        }
         double coef = def.coef() * Skills.levelMult(lv);
         switch (def.id()) {
             case "ember_pillar" -> pillar(p, d, coef);
@@ -303,7 +349,6 @@ public class CombatService {
             case "detonate" -> detonate(p, d, coef);
             default -> { }
         }
-        return true;
     }
 
     private boolean hasBurning(Player p, PlayerData d) {
@@ -484,5 +529,6 @@ public class CombatService {
         deselect(p);
         lastBasic.remove(p.getUniqueId());
         cooldowns.remove(p.getUniqueId());
+        casting.remove(p.getUniqueId());
     }
 }

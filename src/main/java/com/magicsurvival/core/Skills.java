@@ -6,28 +6,29 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 技能表（測試版只有火系 6 個）。數值依設計書【暫定】火系基礎係數草案。 */
+/** windup＝施放前搖（秒）；cd＝冷卻（秒，0＝無冷卻，只限大招與位移）。
+ * 技能表（測試版只有火系 6 個）。數值依設計書【暫定】火系基礎係數草案。 */
 public final class Skills {
     public static final int MAX_LEVEL = 20;
 
     /** @param coef 基礎係數（單位：倍），最終 = coef × 等級倍率 */
-    public record Def(String id, String name, String element, double cd, double mana, double coef,
+    public record Def(String id, String name, String element, double cd, double windup, double mana, double coef,
                       String unlockTier, int unlockAmount, Material icon, String desc, String rangeText) {}
 
     private static final Map<String, Def> ALL = new LinkedHashMap<>();
 
     static {
-        add(new Def("ember_pillar", "烈焰火柱", "fire", 6, 6, 2.5, "low", 10, Material.BLAZE_ROD,
+        add(new Def("ember_pillar", "烈焰火柱", "fire", 0, 0.4, 6, 2.5, "low", 10, Material.BLAZE_ROD,
                 "瞄準的地面先出現預警，稍後火焰由下往上轟出，不擊飛。", "半徑 2.5 格"));
-        add(new Def("blast", "爆焰", "fire", 8, 8, 3.4, "low", 20, Material.TNT,
+        add(new Def("blast", "爆焰", "fire", 0, 0.5, 8, 3.4, "low", 20, Material.TNT,
                 "以自己為中心的爆炸，輕微擊退，不破壞方塊。", "半徑 4 格"));
-        add(new Def("meteor", "隕石", "fire", 20, 25, 12.0, "high", 3, Material.MAGMA_BLOCK,
+        add(new Def("meteor", "隕石", "fire", 8, 0.7, 25, 12.0, "high", 3, Material.MAGMA_BLOCK,
                 "延遲落下的巨大火球。落點傷害最高，往外遞減到 1/3。", "半徑 5 格"));
-        add(new Def("meteor_shower", "流星雨", "fire", 60, 60, 6.0, "high", 10, Material.NETHER_STAR,
+        add(new Def("meteor_shower", "流星雨", "fire", 40, 0.8, 60, 6.0, "high", 10, Material.NETHER_STAR,
                 "約 4 秒內落下 12 顆流星，施放期間可自由移動。", "半徑 8 格"));
-        add(new Def("fire_dash", "火焰衝刺", "fire", 8, 8, 1.5, "low", 5, Material.FEATHER,
+        add(new Def("fire_dash", "火焰衝刺", "fire", 4, 0.0, 8, 1.5, "low", 5, Material.FEATHER,
                 "向前短距離衝刺，沿途與留下的火焰軌跡造成傷害。", "距離約 7 格"));
-        add(new Def("detonate", "引爆", "fire", 10, 10, 2.0, "low", 20, Material.GUNPOWDER,
+        add(new Def("detonate", "引爆", "fire", 0, 0.3, 10, 2.0, "low", 20, Material.GUNPOWDER,
                 "引爆自己點燃的敵人，把剩餘燃燒傷害一次結算並加成 150%。", "半徑 8 格"));
     }
 
