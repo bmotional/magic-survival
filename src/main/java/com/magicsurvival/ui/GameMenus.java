@@ -60,13 +60,24 @@ public class GameMenus implements Listener {
         return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
     }
 
-    private static DialogAction act(Player p, Consumer<Player> run) {
+    private DialogAction act(Player p, Consumer<Player> run) {
         return DialogAction.customClick((view, audience) -> {
-            if (audience instanceof Player who) run.accept(who);
+            if (!(audience instanceof Player who)) return;
+            try {
+                run.accept(who);
+            } catch (Throwable ex) {
+                report(who, ex);
+            }
         }, OPT);
     }
 
-    private static ActionButton btn(Player p, String label, NamedTextColor color, String tip, int width, Consumer<Player> run) {
+    /** 介面出錯時直接在聊天欄顯示原因並寫進後台，方便回報。 */
+    private void report(Player who, Throwable ex) {
+        who.sendMessage(Component.text("介面錯誤：" + ex, NamedTextColor.RED));
+        plugin.getLogger().log(java.util.logging.Level.WARNING, "介面錯誤", ex);
+    }
+
+    private ActionButton btn(Player p, String label, NamedTextColor color, String tip, int width, Consumer<Player> run) {
         return ActionButton.create(Component.text(label, color), tip == null ? null : Component.text(tip), width, act(p, run));
     }
 
@@ -83,13 +94,23 @@ public class GameMenus implements Listener {
         for (Component c : lines) body.add(DialogBody.plainMessage(c, 420));
         var type = DialogType.multiAction(buttons).columns(columns);
         if (exit != null) type.exitAction(exit);
-        Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(title.decoration(TextDecoration.BOLD, true))
-                        .canCloseWithEscape(true)
-                        .afterAction(DialogBase.DialogAfterAction.NONE)
-                        .body(body).build())
-                .type(type.build()));
-        p.showDialog(dialog);
+        Dialog dialog;
+        try {
+            dialog = Dialog.create(b -> b.empty()
+                    .base(DialogBase.builder(title.decoration(TextDecoration.BOLD, true))
+                            .canCloseWithEscape(true)
+                            .afterAction(DialogBase.DialogAfterAction.NONE)
+                            .body(body).build())
+                    .type(type.build()));
+        } catch (Throwable ex) {
+            report(p, ex);
+            return;
+        }
+        try {
+            p.showDialog(dialog);
+        } catch (Throwable ex) {
+            report(p, ex);
+        }
     }
 
     private boolean ready(Player p) {
