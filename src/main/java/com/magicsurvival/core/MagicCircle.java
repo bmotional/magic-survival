@@ -32,8 +32,8 @@ public final class MagicCircle {
                 .decoration(TextDecoration.ITALIC, false));
         meta.lore(List.of(
                 Component.text("左鍵：平 A", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-                Component.text("按住右鍵：技能輪盤", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-                Component.text("Q：技能　F：天賦", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                Component.text("技能請用技能寶石（左鍵施放）", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                Component.text("Q：我的寶石　F：天賦", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
                 Component.text("Shift + F：回主城", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
         meta.setMaxStackSize(1);
         meta.setItemModel(MODEL);

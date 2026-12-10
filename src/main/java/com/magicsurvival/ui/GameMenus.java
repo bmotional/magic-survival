@@ -299,8 +299,215 @@ public class GameMenus implements Listener {
         show(p, Component.text("寶石商人", NamedTextColor.GOLD), lines, bs, 2, null);
     }
 
+    // ------------------------------------------------------------ 技能寶石
+
+    private static int slotOfGem(Player p, String uid) {
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            var g = com.magicsurvival.core.Gems.read(inv.getItem(i));
+            if (g != null && g.uid().equals(uid)) return i;
+        }
+        return -1;
+    }
+
+    private static List<com.magicsurvival.core.Gems.Gem> gemsOf(Player p) {
+        List<com.magicsurvival.core.Gems.Gem> out = new ArrayList<>();
+        for (var it : p.getInventory().getContents()) {
+            var g = com.magicsurvival.core.Gems.read(it);
+            if (g != null) out.add(g);
+        }
+        return out;
+    }
+
+    /** Q：列出身上的寶石，點進去設定。 */
+    public void openGems(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("拿起寶石：左鍵施放，右鍵設定。魔法陣只負責平 A。", NamedTextColor.GRAY));
+        lines.add(t("魔法石　初階 " + d.stoneLow + "　中階 " + d.stoneMid + "　高階 " + d.stoneHigh + "　金幣 " + d.gold, NamedTextColor.AQUA));
+        List<ActionButton> bs = new ArrayList<>();
+        for (var g : gemsOf(p)) {
+            Skills.Def def = Skills.get(g.skill());
+            if (def == null) continue;
+            final String uid = g.uid();
+            bs.add(btn(p, withIcon(p, g.skill(), Component.text(def.name() + "　Lv " + g.level() + "　輔助 " + g.supports().size(), NamedTextColor.GOLD)),
+                    def.desc(), 200, who -> openGem(who, uid)));
+        }
+        if (bs.isEmpty()) lines.add(t("你還沒有技能寶石。去主城東邊的寶石商人買一顆吧。", NamedTextColor.YELLOW));
+        show(p, Component.text("我的技能寶石", NamedTextColor.GOLD), lines, bs, 1, null);
+    }
+
+    /** 右鍵寶石：升級、購買輔助、移除輔助。 */
+    public void openGem(Player p, String uid) {
+        PlayerData d = plugin.data().get(p);
+        int slot = slotOfGem(p, uid);
+        if (d == null || slot < 0) return;
+        var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
+        Skills.Def def = g == null ? null : Skills.get(g.skill());
+        if (def == null) return;
+        var mods = com.magicsurvival.core.Supports.mods(def, g.supports());
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("Lv " + g.level() + "／" + Skills.MAX_LEVEL + "　傷害 " + (int) Math.round(def.coef() * Skills.levelMult(g.level()) * mods.dmg() * 100) + "%　"
+                + (def.cd() > 0 ? "冷卻 " + (int) def.cd() + " 秒　" : "前搖 " + String.format("%.2f", def.windup() / Math.max(0.2, 1 + mods.castSpeed())) + " 秒　")
+                + "魔力 " + String.format("%.1f", def.mana() * mods.mana()), NamedTextColor.GREEN));
+        StringBuilder sup = new StringBuilder("輔助 " + g.supports().size() + "／" + com.magicsurvival.core.Gems.MAX_SUPPORTS + "：");
+        if (g.supports().isEmpty()) sup.append("無");
+        for (int i = 0; i < g.supports().size(); i++) {
+            var sd = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(g.supports().get(i)));
+            sup.append(sd == null ? "?" : sd.name()).append(i < g.supports().size() - 1 ? "、" : "");
+        }
+        lines.add(t(sup.toString(), NamedTextColor.AQUA));
+        lines.add(t("魔法石　初階 " + d.stoneLow + "　中階 " + d.stoneMid + "　高階 " + d.stoneHigh, NamedTextColor.YELLOW));
+        List<ActionButton> bs = new ArrayList<>();
+        if (g.level() < Skills.MAX_LEVEL) {
+            String tier = Skills.upgradeTier(g.level() + 1);
+            int amt = Skills.upgradeAmount(g.level() + 1);
+            bs.add(btn(p, "升級　" + amt + " " + PlayerData.tierName(tier), d.stones(tier) >= amt ? NamedTextColor.GREEN : NamedTextColor.RED,
+                    "把這顆寶石升到 " + (g.level() + 1) + " 級", 190, who -> gemUpgrade(who, uid)));
+        }
+        if (g.supports().size() < com.magicsurvival.core.Gems.MAX_SUPPORTS) {
+            for (var sd : com.magicsurvival.core.Supports.all()) {
+                if (!com.magicsurvival.core.Supports.fits(sd, def)) continue;
+                boolean owned = false;
+                for (String e : g.supports()) {
+                    var od = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(e));
+                    if (od != null && (od.id().equals(sd.id()) || (!sd.group().isEmpty() && od.group().equals(sd.group())))) owned = true;
+                }
+                if (owned) continue;
+                final String sid = sd.id();
+                if (!sd.enabled()) {
+                    bs.add(btn(p, "？" + sd.name() + "（未開放）", NamedTextColor.DARK_GRAY, sd.desc(), 190, who -> openGem(who, uid)));
+                } else if (!d.bossKills.contains(sd.unlockBoss())) {
+                    var boss = com.magicsurvival.core.BossRegistry.find(sd.unlockBoss());
+                    bs.add(btn(p, "？" + sd.name() + "（首殺" + (boss == null ? sd.unlockBoss() : boss.name()) + "解鎖）", NamedTextColor.DARK_GRAY, sd.desc(), 190, who -> openGem(who, uid)));
+                } else {
+                    int cost = com.magicsurvival.core.Supports.cost(sd, g.supports().size());
+                    bs.add(btn(p, "＋" + sd.name() + "　" + cost + " " + PlayerData.tierName(sd.tier()),
+                            d.stones(sd.tier()) >= cost ? NamedTextColor.GREEN : NamedTextColor.RED, sd.desc(), 190, who -> gemBuy(who, uid, sid)));
+                }
+            }
+        }
+        for (int i = 0; i < g.supports().size(); i++) {
+            var sd = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(g.supports().get(i)));
+            final int idx = i;
+            boolean fitsNow = sd != null && com.magicsurvival.core.Supports.fits(sd, def);
+            bs.add(btn(p, "✖ 移除 " + (sd == null ? "?" : sd.name()) + "（不退還）", fitsNow ? NamedTextColor.GRAY : NamedTextColor.RED,
+                    sd == null ? "" : sd.desc(), 190, who -> gemRemove(who, uid, idx)));
+        }
+        show(p, Component.text(def.name() + "寶石", NamedTextColor.GOLD), lines, bs, 2, null);
+    }
+
+    private void gemWrite(Player p, int slot, com.magicsurvival.core.Gems.Gem g) {
+        var item = p.getInventory().getItem(slot);
+        com.magicsurvival.core.Gems.write(item, g);
+        p.getInventory().setItem(slot, item);
+    }
+
+    private void gemUpgrade(Player p, String uid) {
+        PlayerData d = plugin.data().get(p);
+        int slot = slotOfGem(p, uid);
+        if (d == null || slot < 0) return;
+        var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
+        if (g == null || g.level() >= Skills.MAX_LEVEL) return;
+        String tier = Skills.upgradeTier(g.level() + 1);
+        int amt = Skills.upgradeAmount(g.level() + 1);
+        if (d.stones(tier) < amt) {
+            p.sendMessage(t("需要 " + amt + " 個" + PlayerData.tierName(tier) + "，目前只有 " + d.stones(tier), NamedTextColor.RED));
+        } else {
+            d.addStones(tier, -amt);
+            var ng = new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level() + 1, g.supports(),
+                    g.low() + (tier.equals("low") ? amt : 0), g.mid() + (tier.equals("mid") ? amt : 0), g.high() + (tier.equals("high") ? amt : 0));
+            gemWrite(p, slot, ng);
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
+        }
+        openGem(p, uid);
+    }
+
+    private void gemBuy(Player p, String uid, String sid) {
+        PlayerData d = plugin.data().get(p);
+        int slot = slotOfGem(p, uid);
+        var sd = com.magicsurvival.core.Supports.get(sid);
+        if (d == null || slot < 0 || sd == null) return;
+        var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
+        if (g == null || g.supports().size() >= com.magicsurvival.core.Gems.MAX_SUPPORTS || !sd.enabled()
+                || !d.bossKills.contains(sd.unlockBoss())) return;
+        int cost = com.magicsurvival.core.Supports.cost(sd, g.supports().size());
+        if (d.stones(sd.tier()) < cost) {
+            p.sendMessage(t("需要 " + cost + " 個" + PlayerData.tierName(sd.tier()) + "，目前只有 " + d.stones(sd.tier()), NamedTextColor.RED));
+        } else {
+            d.addStones(sd.tier(), -cost);
+            List<String> sup = new ArrayList<>(g.supports());
+            sup.add(sid + "@" + cost);
+            var ng = new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level(), sup,
+                    g.low() + (sd.tier().equals("low") ? cost : 0), g.mid() + (sd.tier().equals("mid") ? cost : 0), g.high() + (sd.tier().equals("high") ? cost : 0));
+            gemWrite(p, slot, ng);
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
+        }
+        openGem(p, uid);
+    }
+
+    /** 移除輔助：不退還，累計花費也一併扣掉（之後提煉只退還還在寶石上的部分）。 */
+    private void gemRemove(Player p, String uid, int idx) {
+        int slot = slotOfGem(p, uid);
+        if (slot < 0) return;
+        var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
+        if (g == null || idx < 0 || idx >= g.supports().size()) return;
+        List<String> sup = new ArrayList<>(g.supports());
+        String entry = sup.remove(idx);
+        var sd = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(entry));
+        int paid = com.magicsurvival.core.Supports.paidOf(entry);
+        String tier = sd == null ? "low" : sd.tier();
+        var ng = new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level(), sup,
+                Math.max(0, g.low() - (tier.equals("low") ? paid : 0)), Math.max(0, g.mid() - (tier.equals("mid") ? paid : 0)),
+                Math.max(0, g.high() - (tier.equals("high") ? paid : 0)));
+        gemWrite(p, slot, ng);
+        openGem(p, uid);
+    }
+
+    // ------------------------------------------------------------ 提煉所
+
     public void openRefiner(Player p) {
-        p.sendMessage(t("提煉師：提煉所還在整修，之後再來吧。", NamedTextColor.GRAY));
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("提煉師：把寶石交給我，寶石會消失，我會退還它累計花費的全部魔法石。", NamedTextColor.GRAY));
+        List<ActionButton> bs = new ArrayList<>();
+        for (var g : gemsOf(p)) {
+            Skills.Def def = Skills.get(g.skill());
+            if (def == null) continue;
+            final String uid = g.uid();
+            bs.add(btn(p, withIcon(p, g.skill(), Component.text(def.name() + " Lv " + g.level() + "　退 " + g.low() + "／" + g.mid() + "／" + g.high(), NamedTextColor.GOLD)),
+                    "退還 初階 " + g.low() + "、中階 " + g.mid() + "、高階 " + g.high(), 220, who -> refineConfirm(who, uid)));
+        }
+        if (bs.isEmpty()) lines.add(t("你身上沒有技能寶石。", NamedTextColor.YELLOW));
+        show(p, Component.text("提煉所", NamedTextColor.GOLD), lines, bs, 1, null);
+    }
+
+    private void refineConfirm(Player p, String uid) {
+        int slot = slotOfGem(p, uid);
+        if (slot < 0) return;
+        var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
+        Skills.Def def = g == null ? null : Skills.get(g.skill());
+        if (def == null) return;
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("確定要提煉「" + def.name() + "寶石 Lv " + g.level() + "」嗎？", NamedTextColor.RED));
+        lines.add(t("寶石會永遠消失，退還 初階 " + g.low() + "、中階 " + g.mid() + "、高階 " + g.high() + " 魔法石。", NamedTextColor.YELLOW));
+        List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(p, "確定提煉", NamedTextColor.RED, null, 160, who -> {
+            PlayerData d = plugin.data().get(who);
+            int s2 = slotOfGem(who, uid);
+            if (d == null || s2 < 0) return;
+            var g2 = com.magicsurvival.core.Gems.read(who.getInventory().getItem(s2));
+            if (g2 == null) return;
+            who.getInventory().setItem(s2, null);
+            d.addStones("low", g2.low());
+            d.addStones("mid", g2.mid());
+            d.addStones("high", g2.high());
+            who.playSound(who.getLocation(), Sound.BLOCK_ANVIL_USE, 0.6f, 1.3f);
+            who.sendMessage(t("提煉完成，退還 初階 " + g2.low() + "、中階 " + g2.mid() + "、高階 " + g2.high() + " 魔法石。", NamedTextColor.GREEN));
+            openRefiner(who);
+        }));
+        bs.add(btn(p, "取消", NamedTextColor.GRAY, null, 160, who -> openRefiner(who)));
+        show(p, Component.text("提煉確認", NamedTextColor.RED), lines, bs, 2, null);
     }
 
     // ------------------------------------------------------------ 技能

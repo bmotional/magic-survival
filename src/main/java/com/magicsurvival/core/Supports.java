@@ -37,6 +37,22 @@ public final class Supports {
 
     public static Def get(String id) { return ALL.get(id); }
 
+    /** 寶石上存的輔助格式是「代號@購買價」。 */
+    public static String idOf(String entry) {
+        int i = entry.indexOf('@');
+        return i < 0 ? entry : entry.substring(0, i);
+    }
+
+    public static int paidOf(String entry) {
+        int i = entry.indexOf('@');
+        if (i < 0) return 0;
+        try {
+            return Integer.parseInt(entry.substring(i + 1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     public static List<Def> all() { return List.copyOf(ALL.values()); }
 
     /** 第 slot（從 0 起算）個輔助的價格：基本價 × (1, 1.5, 2, 3, 4)。 */
@@ -57,8 +73,8 @@ public final class Supports {
     public static Mods mods(Skills.Def skill, List<String> supports) {
         double mana = 1, dmg = 1, area = 1, cs = 0;
         int proj = 0;
-        for (String id : supports) {
-            Def d = get(id);
+        for (String entry : supports) {
+            Def d = get(idOf(entry));
             if (d == null || !d.enabled() || !fits(d, skill)) continue;
             mana *= d.mana();
             dmg *= d.dmg();

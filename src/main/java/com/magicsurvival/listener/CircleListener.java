@@ -69,7 +69,7 @@ public class CircleListener implements Listener {
             if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.getClickedBlock().getType().isInteractable()
                     && !p.isSneaking()) return;
             e.setCancelled(true);
-            plugin.wheel().press(p);
+            if (!repeat(lastRight, p)) plugin.combat().hint(p, "技能改用技能寶石：拿起寶石，左鍵施放（Q 看我的寶石）", NamedTextColor.YELLOW);
         }
     }
 
@@ -87,7 +87,8 @@ public class CircleListener implements Listener {
                     && !p.isSneaking()) return;
             e.setCancelled(true);
             if (repeat(lastRight, p)) return;
-            plugin.combat().hint(p, "寶石設定介面還在開發中", NamedTextColor.YELLOW);
+            com.magicsurvival.core.Gems.Gem gg = com.magicsurvival.core.Gems.read(e.getItem());
+            if (gg != null) plugin.menus().openGem(p, gg.uid());
         }
     }
 
@@ -150,7 +151,7 @@ public class CircleListener implements Listener {
         e.setCancelled(true);
         if (repeat(lastDrop, e.getPlayer())) return;
         plugin.wheel().close(e.getPlayer());
-        plugin.menus().openSkills(e.getPlayer());
+        plugin.menus().openGems(e.getPlayer());
     }
 
     /** F：永遠不換手；Shift+F 回主城；手持魔法陣單按 F 開天賦介面（之後）。 */
