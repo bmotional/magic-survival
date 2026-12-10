@@ -62,9 +62,9 @@ public class DungeonService implements Listener {
     }
 
     private Location arenaCenter() {
-        Location c = plugin.city().city();
-        World w = c.getWorld();
-        return new Location(w, c.getBlockX() + 3000, 150, c.getBlockZ(), 0, 0);
+        World w = plugin.cityBuilder().dungeonWorld();
+        if (w == null) w = plugin.city().city().getWorld();
+        return new Location(w, 0, 150, 0, 0, 0);
     }
 
     private void build(Location c) {
@@ -96,8 +96,54 @@ public class DungeonService implements Listener {
         return enter(party, null);
     }
 
+    /** 副本進行中、是參加者，而且人真的在競技場或復活室裡才算「副本內」。 */
     public boolean isInside(Player p) {
-        return active() && origin.containsKey(p.getUniqueId());
+        return active() && origin.containsKey(p.getUniqueId()) && physicallyIn(p.getLocation());
+    }
+
+    private boolean physicallyIn(Location l) {
+        if (center == null || l.getWorld() == null || !l.getWorld().equals(center.getWorld())) return false;
+        boolean arena = Math.abs(l.getX() - center.getX()) <= HALF + 1 && Math.abs(l.getZ() - center.getZ()) <= HALF + 1
+                && Math.abs(l.getY() - center.getY()) < 14;
+        Location rv = reviveCenter();
+        boolean room = Math.abs(l.getX() - rv.getX()) <= 5 && Math.abs(l.getZ() - rv.getZ()) <= 5 && Math.abs(l.getY() - rv.getY()) < 8;
+        return arena || room;
+    }
+
+    private final java.util.Map<java.util.UUID, Long> outSince = new java.util.HashMap<>();
+
+    /** 離開副本範圍超過 4 秒（或離線）就取消參加資格，不會再被當成副本進行中。 */
+    private void pruneMembers() {
+        long now = System.currentTimeMillis();
+        for (java.util.UUID id : new ArrayList<>(origin.keySet())) {
+            Player q = Bukkit.getPlayer(id);
+            if (q != null && q.isOnline() && physicallyIn(q.getLocation())) {
+                outSince.remove(id);
+                continue;
+            }
+            long since = outSince.computeIfAbsent(id, k -> now);
+            if (q == null || !q.isOnline() || now - since > 4000) {
+                origin.remove(id);
+                outSince.remove(id);
+                if (q != null && bar != null) q.hideBossBar(bar);
+            }
+        }
+    }
+
+    /** 管理用：強制結束副本，參加者送回原位置。 */
+    public String abort() {
+        if (!active() && origin.isEmpty()) return "目前沒有進行中的副本。";
+        for (java.util.UUID id : new ArrayList<>(origin.keySet())) {
+            Player q = Bukkit.getPlayer(id);
+            if (q != null) {
+                if (physicallyIn(q.getLocation())) sendBack(q); else origin.remove(id);
+            }
+        }
+        origin.clear();
+        outSince.clear();
+        end(true);
+        consumeFort();
+        return null;
     }
 
     private void sendBack(Player p) {
@@ -131,6 +177,7 @@ public class DungeonService implements Listener {
         center = arenaCenter();
         build(center);
         World w = center.getWorld();
+        outSince.clear();
         int n = Math.max(1, party.size());
         for (Player p : party) {
             plugin.city().cancelCast(p, null);
@@ -185,6 +232,7 @@ public class DungeonService implements Listener {
             end(false);
             return;
         }
+        pruneMembers();
         List<Player> in = inside();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (in.contains(p)) p.showBossBar(bar);

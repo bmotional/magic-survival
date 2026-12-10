@@ -11,7 +11,7 @@ import java.util.Map;
  * 地面表層方塊 Y=64，玩家站在 Y=65。
  */
 public final class CityPlan {
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public static final int FLOOR = 64;
     public static final double ISLAND_R = 44.5;
     public static final double SPAWN_X = 0.5, SPAWN_Y = 65, SPAWN_Z = 33.5;
@@ -353,6 +353,7 @@ public final class CityPlan {
                 put(Fx + bx * 4, y, Fz + bz * 4, "SMOOTH_QUARTZ");
                 put(Fx + bx * 4, y + 1, Fz + bz * 4, "AMETHYST_CLUSTER", "[facing=up]");
                 for (int dx : new int[]{-2, 2}) put(Fx + rx * dx + bx * 6, y, Fz + rz * dx + bz * 6, "CANDLE", "[candles=4,lit=true]");
+                npcs.add(new Npc("traveler", "傳送使者", "CARTOGRAPHER", Fx + rx * 2 + bx * 4 + 0.5, y, Fz + rz * 2 + bz * 4 + 0.5, yaw));
             }
         }
     }

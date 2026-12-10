@@ -78,6 +78,24 @@ public class CityBuilder implements Listener {
         }, 100L, 100L);
     }
 
+    public static final String DUNGEON_WORLD = "ms_dungeon";
+
+    /** 副本專用的空白世界（沒有世界邊界、沒有怪物自然生成）。 */
+    public World dungeonWorld() {
+        World w = Bukkit.getWorld(DUNGEON_WORLD);
+        if (w != null) return w;
+        try {
+            WorldCreator wc = new WorldCreator(DUNGEON_WORLD);
+            wc.generator(new VoidGen());
+            wc.generateStructures(false);
+            w = wc.createWorld();
+        } catch (Throwable ex) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "無法建立副本世界", ex);
+            return null;
+        }
+        return w;
+    }
+
     private World ensureWorld() {
         World w = Bukkit.getWorld(WORLD);
         if (w != null) return w;
@@ -213,7 +231,8 @@ public class CityBuilder implements Listener {
             v.setPersistent(true);
             v.setRemoveWhenFarAway(false);
             v.setCollidable(false);
-            v.setProfession("TOOLSMITH".equals(n.profession()) ? Villager.Profession.TOOLSMITH : Villager.Profession.LIBRARIAN);
+            v.setProfession("TOOLSMITH".equals(n.profession()) ? Villager.Profession.TOOLSMITH
+                    : "CARTOGRAPHER".equals(n.profession()) ? Villager.Profession.CARTOGRAPHER : Villager.Profession.LIBRARIAN);
             v.customName(Component.text(n.name(), NamedTextColor.GOLD));
             v.setCustomNameVisible(true);
             v.setRotation(n.yaw(), 0);
@@ -230,6 +249,7 @@ public class CityBuilder implements Listener {
         switch (id) {
             case "gem_merchant" -> plugin.menus().openMerchant(e.getPlayer());
             case "refiner" -> plugin.menus().openRefiner(e.getPlayer());
+            case "traveler" -> plugin.menus().openTraveler(e.getPlayer());
             default -> { }
         }
     }
@@ -239,7 +259,8 @@ public class CityBuilder implements Listener {
     /** 主城裡不會自然生怪。 */
     @EventHandler
     public void onSpawn(CreatureSpawnEvent e) {
-        if (!isCity(e.getLocation().getWorld())) return;
+        String wn = e.getLocation().getWorld().getName();
+        if (!wn.equals(WORLD) && !wn.equals(DUNGEON_WORLD)) return;
         if (e.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
         e.setCancelled(true);
     }

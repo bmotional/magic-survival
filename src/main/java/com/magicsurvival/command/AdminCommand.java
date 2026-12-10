@@ -22,7 +22,8 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect", "dummy", "cd", "unlock", "dungeon", "fort");
+            "progress", "boss", "quest", "hud", "reselect", "dummy", "cd", "unlock", "dungeon", "fort",
+            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -36,6 +37,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         if (name.equals("element")) return element(s);
         if (name.equals("circle")) return circle(s);
         if (name.equals("hud")) return hud(s, a);
+        if (name.equals("wild")) {
+            if (s instanceof Player p) plugin.city().goWild(p);
+            return true;
+        }
         if (name.equals("progress")) {
             if (s instanceof Player p && plugin.data().get(p) != null) showProgress(s, p);
             return true;
@@ -138,6 +143,15 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 showProgress(s, t);
             }
             case "boss" -> {
+                if (a.length >= 3 && (a[2].equalsIgnoreCase("all") || a[2].equalsIgnoreCase("none"))) {
+                    Player t = target(s, a, 3);
+                    if (t == null) return true;
+                    PlayerData d = plugin.data().get(t);
+                    if (a[2].equalsIgnoreCase("all")) for (BossRegistry.Boss b : BossRegistry.ALL) d.bossKills.add(b.id());
+                    else d.bossKills.clear();
+                    msg(s, t.getName() + " 的首領首殺：" + d.bossKills.size() + " 隻。", NamedTextColor.GREEN);
+                    return true;
+                }
                 if (a.length < 3) {
                     msg(s, "用法：/ms boss <add|remove> <首領代號> [玩家]", NamedTextColor.RED);
                     return true;
@@ -211,6 +225,11 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 msg(s, "已在前方 5 格生成訓練假人（生命 " + (int) fhp + "，不會動，不怕陽光）。", NamedTextColor.GREEN);
             }
             case "dungeon" -> {
+                if (a.length > 1 && a[1].equalsIgnoreCase("stop")) {
+                    String er = plugin.dungeon().abort();
+                    msg(s, er == null ? "已強制結束副本。" : er, er == null ? NamedTextColor.GREEN : NamedTextColor.YELLOW);
+                    return true;
+                }
                 java.util.List<Player> party = new java.util.ArrayList<>();
                 if (a.length > 1 && a[1].equalsIgnoreCase("all")) party.addAll(plugin.getServer().getOnlinePlayers());
                 else if (s instanceof Player p) party.add(p);
@@ -271,6 +290,67 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 }
                 gp.getInventory().addItem(com.magicsurvival.core.Gems.create(a[1]));
                 msg(s, "已給你一顆 " + com.magicsurvival.core.Skills.get(a[1]).name() + " 寶石。", NamedTextColor.GREEN);
+            }
+            case "cheat" -> {
+                Player t = target(s, a, 1);
+                if (t == null) return true;
+                PlayerData d = plugin.data().get(t);
+                for (BossRegistry.Boss b : BossRegistry.ALL) d.bossKills.add(b.id());
+                d.stoneLow = Math.max(d.stoneLow, 999);
+                d.stoneMid = Math.max(d.stoneMid, 999);
+                d.stoneHigh = Math.max(d.stoneHigh, 999);
+                d.gold = Math.max(d.gold, 9999);
+                msg(s, "測試用：已解鎖全部首領首殺（全部輔助配方）、各階魔法石 999、金幣 9999。", NamedTextColor.GREEN);
+            }
+            case "gemlv" -> {
+                if (!(s instanceof Player gp) || a.length < 2) {
+                    msg(s, "用法：/ms gemlv <1-20>（手上拿著技能寶石）", NamedTextColor.RED);
+                    return true;
+                }
+                var g = com.magicsurvival.core.Gems.read(gp.getInventory().getItemInMainHand());
+                if (g == null) {
+                    msg(s, "請先拿起技能寶石。", NamedTextColor.RED);
+                    return true;
+                }
+                int lv;
+                try {
+                    lv = Math.max(1, Math.min(com.magicsurvival.core.Skills.MAX_LEVEL, Integer.parseInt(a[1])));
+                } catch (NumberFormatException ex) {
+                    msg(s, "等級要是整數。", NamedTextColor.RED);
+                    return true;
+                }
+                var it = gp.getInventory().getItemInMainHand();
+                com.magicsurvival.core.Gems.write(it, g.withLevel(lv));
+                gp.getInventory().setItemInMainHand(it);
+                msg(s, "寶石等級設為 " + lv + "。", NamedTextColor.GREEN);
+            }
+            case "gemadd" -> {
+                if (!(s instanceof Player gp) || a.length < 2) {
+                    msg(s, "用法：/ms gemadd <輔助代號>（multi area_up fast_cast spell_up multi_great）；/ms gemadd clear 清空輔助", NamedTextColor.RED);
+                    return true;
+                }
+                var g = com.magicsurvival.core.Gems.read(gp.getInventory().getItemInMainHand());
+                if (g == null) {
+                    msg(s, "請先拿起技能寶石。", NamedTextColor.RED);
+                    return true;
+                }
+                java.util.List<String> sup = new java.util.ArrayList<>(g.supports());
+                if (a[1].equalsIgnoreCase("clear")) sup.clear();
+                else if (com.magicsurvival.core.Supports.get(a[1]) == null) {
+                    msg(s, "找不到輔助代號。", NamedTextColor.RED);
+                    return true;
+                } else if (sup.size() >= com.magicsurvival.core.Gems.MAX_SUPPORTS) {
+                    msg(s, "輔助欄位已滿。", NamedTextColor.RED);
+                    return true;
+                } else sup.add(a[1] + "@0");
+                var it = gp.getInventory().getItemInMainHand();
+                com.magicsurvival.core.Gems.write(it, new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level(), sup, g.low(), g.mid(), g.high()));
+                gp.getInventory().setItemInMainHand(it);
+                msg(s, "已更新寶石的輔助（測試用，不花魔法石）。", NamedTextColor.GREEN);
+            }
+            case "wild" -> {
+                Player t = target(s, a, 1);
+                if (t != null) plugin.city().goWild(t);
             }
             case "buildcity" -> {
                 plugin.cityBuilder().build(true);

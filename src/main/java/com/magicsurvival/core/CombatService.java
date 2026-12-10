@@ -38,6 +38,9 @@ public class CombatService {
     private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
     private final Map<UUID, String> selected = new HashMap<>();
     private final Map<UUID, Long> casting = new HashMap<>();
+    /** 前搖期間再按的施放：排成下一次，前搖結束馬上接著放（只記最後一次）。 */
+    private record Pending(Skills.Def def, int lv, Supports.Mods mods) {}
+    private final Map<UUID, Pending> queued = new HashMap<>();
     private final Map<UUID, BukkitRunnable> previews = new HashMap<>();
     private final Map<UUID, ItemDisplay> previewMarks = new HashMap<>();
 
@@ -298,6 +301,11 @@ public class CombatService {
             hint(p, "尚未解鎖「" + def.name() + "」", NamedTextColor.RED);
             return false;
         }
+        if (casting.containsKey(p.getUniqueId())) {
+            queued.put(p.getUniqueId(), new Pending(def, lvOverride, mods));
+            p.sendActionBar(Component.text("已排入下一次施放：" + def.name(), NamedTextColor.GOLD));
+            return true;
+        }
         long left = cooldownLeftMs(p, def.id());
         if (left > 0) {
             hint(p, def.name() + " 冷卻中 " + String.format("%.1f", left / 1000.0) + " 秒", NamedTextColor.RED);
@@ -312,7 +320,6 @@ public class CombatService {
             hint(p, "魔力不足（需要 " + String.format("%.1f", cost) + "）", NamedTextColor.RED);
             return false;
         }
-        if (casting.containsKey(p.getUniqueId())) return false;
         double windup = def.windup() / Math.max(0.2, d.castSpeed() + mods.castSpeed());
         if (windup <= 0.01) {
             fire(p, d, def, lv, mods);
@@ -329,6 +336,7 @@ public class CombatService {
             public void run() {
                 if (!p.isOnline() || p.isDead()) {
                     casting.remove(p.getUniqueId());
+                    queued.remove(p.getUniqueId());
                     cancel();
                     return;
                 }
@@ -336,13 +344,19 @@ public class CombatService {
                     casting.remove(p.getUniqueId());
                     cancel();
                     PlayerData dd = plugin.data().get(p);
-                    if (dd == null) return;
+                    if (dd == null) {
+                        queued.remove(p.getUniqueId());
+                        return;
+                    }
                     double c = def.mana() * dd.manaCostMult() * mods.mana();
                     if (dd.mana < c) {
                         hint(p, "魔力不足（需要 " + String.format("%.1f", c) + "）", NamedTextColor.RED);
+                        queued.remove(p.getUniqueId());
                         return;
                     }
                     fire(p, dd, def, lv, mods);
+                    Pending nx = queued.remove(p.getUniqueId());
+                    if (nx != null) Bukkit.getScheduler().runTask(plugin, () -> cast(p, nx.def(), nx.lv(), nx.mods()));
                     return;
                 }
                 int bars = 10, on = bars * t / total;
@@ -602,5 +616,6 @@ public class CombatService {
         lastBasic.remove(p.getUniqueId());
         cooldowns.remove(p.getUniqueId());
         casting.remove(p.getUniqueId());
+        queued.remove(p.getUniqueId());
     }
 }

@@ -70,6 +70,26 @@ public class CityService {
         p.teleport(city());
     }
 
+    /** 離開主城去野外：主世界出生點的地表。 */
+    public void goWild(Player p) {
+        World w = Bukkit.getWorlds().get(0);
+        if (w == null || w.getName().equals(CityBuilder.WORLD)) {
+            p.sendMessage(Component.text("找不到野外世界。", NamedTextColor.RED));
+            return;
+        }
+        PlayerData d = plugin.data().get(p);
+        if (d != null && plugin.stats().inCombat(d)) {
+            p.sendMessage(Component.text("戰鬥中無法傳送。", NamedTextColor.RED));
+            return;
+        }
+        Location s = w.getSpawnLocation();
+        int y = w.getHighestBlockYAt(s.getBlockX(), s.getBlockZ()) + 1;
+        p.setFallDistance(0);
+        p.teleport(new Location(w, s.getBlockX() + 0.5, y, s.getBlockZ() + 0.5));
+        p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
+        p.sendMessage(Component.text("你來到了野外。想回主城按 Shift+F 詠唱。", NamedTextColor.GRAY));
+    }
+
     /** 主世界死亡（測試版簡化）：直接回主城，狀態補滿，不掉物品。 */
     public void onDeath(Player p) {
         cancelCast(p, null);

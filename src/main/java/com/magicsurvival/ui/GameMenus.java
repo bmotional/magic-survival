@@ -465,6 +465,16 @@ public class GameMenus implements Listener {
         openGem(p, uid);
     }
 
+    // ------------------------------------------------------------ 傳送使者
+
+    public void openTraveler(Player p) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("傳送使者：要出城冒險嗎？回城請按 Shift+F 詠唱。", NamedTextColor.GRAY));
+        List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(p, "前往野外", NamedTextColor.GREEN, "傳送到主世界的出生點地表", 200, who -> plugin.city().goWild(who)));
+        show(p, Component.text("傳送使者", NamedTextColor.GOLD), lines, bs, 1, null);
+    }
+
     // ------------------------------------------------------------ 提煉所
 
     public void openRefiner(Player p) {

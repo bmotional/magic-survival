@@ -54,7 +54,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new CircleListener(this), this);
 
         AdminCommand cmd = new AdminCommand(this);
-        for (String name : new String[]{"ms", "element", "circle", "progress", "hud"}) {
+        for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild"}) {
             if (getCommand(name) != null) {
                 getCommand(name).setExecutor(cmd);
                 getCommand(name).setTabCompleter(cmd);
