@@ -202,7 +202,7 @@ public class GameMenus implements Listener {
                         locked ? NamedTextColor.RED : NamedTextColor.DARK_GREEN));
             }
             final String id = def.id();
-            bs.add(btn(p, ico(p, def.id()).append(Component.text((locked ? "🔒 " : "＋ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+            bs.add(btn(p, ico(p, def.id()).append(Component.text((locked ? "✖ " : "＋ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
                             lv >= Talents.MAX_LEVEL || locked ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
                     "每級：" + def.perLevel(), 190, who -> {
                         PlayerData dd = plugin.data().get(who);
