@@ -131,7 +131,8 @@ public class GameMenus implements Listener {
             return;
         }
         Holder h = new Holder(Kind.TALENT);
-        h.inv = Bukkit.createInventory(h, 54, Component.text("天賦（左鍵 +1，右鍵 -1）"));
+        TreeGui g = TreeGui.load(plugin, "talent");
+        h.inv = Bukkit.createInventory(h, 54, g.title(plugin.stats().usesOrb(p), "天賦（左鍵 +1，右鍵 -1）"));
         renderTalents(p, h);
         p.openInventory(h.inv);
     }
@@ -139,27 +140,40 @@ public class GameMenus implements Listener {
     private void renderTalents(Player p, Holder h) {
         PlayerData d = plugin.data().get(p);
         Inventory inv = h.inv;
+        TreeGui g = TreeGui.load(plugin, "talent");
         inv.clear();
         java.util.Arrays.fill(h.ids, null);
-        inv.setItem(0, item(Material.EXPERIENCE_BOTTLE, "修為：已用 " + d.talentPointsUsed() + "／" + d.xpTotal + "（上限 " + PlayerData.XP_CAP + "）",
-                NamedTextColor.GREEN, List.of(t("可用 " + d.xpAvailable() + " 點", NamedTextColor.GRAY))));
-        int row = 1;
-        for (String cat : Talents.CATEGORIES) {
-            int col = 0;
-            inv.setItem(row * 9, item(Material.PAPER, cat, NamedTextColor.WHITE, List.of()));
-            for (Talents.Def def : Talents.inCategory(cat)) {
-                col++;
-                int slot = row * 9 + col;
-                int lv = d.tl(def.id());
-                h.ids[slot] = def.id();
-                inv.setItem(slot, icon(p, def.id(), def.icon(), def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
-                        lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY,
-                        List.of(t("每級：" + def.perLevel(), NamedTextColor.GRAY))));
+        for (TreeGui.Node n : g.nodes) {
+            int slot = n.slot();
+            if (n.id().equals("root")) {
+                inv.setItem(slot, item(Material.EXPERIENCE_BOTTLE, "修為：已用 " + d.talentPointsUsed() + "／" + d.xpTotal + "（上限 " + PlayerData.XP_CAP + "）",
+                        NamedTextColor.GREEN, List.of(t("可用 " + d.xpAvailable() + " 點", NamedTextColor.GRAY))));
+                continue;
             }
-            row++;
+            Talents.Def def = Talents.get(n.id());
+            if (def == null) continue;
+            int lv = d.tl(def.id());
+            h.ids[slot] = def.id();
+            ItemStack it = icon(p, def.id(), def.icon(), def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+                    lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+                    List.of(t("每級：" + def.perLevel(), NamedTextColor.GRAY), t("分類：" + def.category(), NamedTextColor.DARK_GRAY)));
+            it.setAmount(Math.max(1, lv));
+            if (lv > 0) {
+                ItemMeta m = it.getItemMeta();
+                m.setEnchantmentGlintOverride(true);
+                it.setItemMeta(m);
+            }
+            inv.setItem(slot, it);
         }
-        inv.setItem(8, item(Material.REDSTONE_BLOCK, "重置全部天賦（測試版免費）", NamedTextColor.RED, List.of()));
-        h.ids[8] = "reset";
+        TreeGui.Node legend = g.node("legend");
+        if (legend != null) inv.setItem(legend.slot(), item(Material.PAPER, "操作", NamedTextColor.WHITE,
+                List.of(t("左鍵：+1 級", NamedTextColor.GRAY), t("右鍵：-1 級", NamedTextColor.GRAY),
+                        t("格子上的數字＝目前等級", NamedTextColor.GRAY))));
+        TreeGui.Node reset = g.node("reset");
+        if (reset != null) {
+            inv.setItem(reset.slot(), item(Material.REDSTONE_BLOCK, "重置全部天賦（測試版免費）", NamedTextColor.RED, List.of()));
+            h.ids[reset.slot()] = "reset";
+        }
     }
 
     // ------------------------------------------------------------ 點擊

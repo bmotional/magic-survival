@@ -1,0 +1,95 @@
+{
+ "page": "talent",
+ "_note": "row/col 對應箱子格：slot = row*9+col。row 0 是標題列（兩角放說明與重置），樹用 1、3、5 列，中間列留給連線。連線只是視覺，目前不設前置條件（草稿）。",
+ "nodes": [
+  {
+   "id": "root",
+   "row": 1,
+   "col": 4
+  },
+  {
+   "id": "spell_mastery",
+   "row": 3,
+   "col": 1,
+   "parent": "root"
+  },
+  {
+   "id": "element_boost",
+   "row": 5,
+   "col": 0,
+   "parent": "spell_mastery"
+  },
+  {
+   "id": "crit_rate",
+   "row": 5,
+   "col": 1,
+   "parent": "spell_mastery"
+  },
+  {
+   "id": "crit_damage",
+   "row": 5,
+   "col": 2,
+   "parent": "spell_mastery"
+  },
+  {
+   "id": "vitality",
+   "row": 3,
+   "col": 3,
+   "parent": "root"
+  },
+  {
+   "id": "guard",
+   "row": 5,
+   "col": 3,
+   "parent": "vitality"
+  },
+  {
+   "id": "cooldown",
+   "row": 3,
+   "col": 5,
+   "parent": "root"
+  },
+  {
+   "id": "mana_cap",
+   "row": 5,
+   "col": 4,
+   "parent": "cooldown"
+  },
+  {
+   "id": "mana_regen",
+   "row": 5,
+   "col": 5,
+   "parent": "cooldown"
+  },
+  {
+   "id": "mana_save",
+   "row": 5,
+   "col": 6,
+   "parent": "cooldown"
+  },
+  {
+   "id": "range",
+   "row": 3,
+   "col": 7,
+   "parent": "root"
+  },
+  {
+   "id": "move_speed",
+   "row": 5,
+   "col": 7,
+   "parent": "range"
+  }
+ ],
+ "footer": [
+  {
+   "id": "legend",
+   "row": 0,
+   "col": 0
+  },
+  {
+   "id": "reset",
+   "row": 0,
+   "col": 8
+  }
+ ]
+}
