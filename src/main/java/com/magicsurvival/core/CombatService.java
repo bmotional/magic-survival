@@ -111,15 +111,18 @@ public class CombatService {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
         double range = d.rangeBonus();
+        double am = 1.0;
+        Gems.Gem hg = Gems.read(p.getInventory().getItemInMainHand());
+        if (hg != null && hg.skill().equals(def.id())) am = Supports.mods(def, hg.supports()).area();
         Location at;
         double diameter;
         boolean line = false;
         switch (def.id()) {
-            case "ember_pillar" -> { at = aim(p, 25); diameter = 2 * (2.5 + range); }
-            case "meteor" -> { at = aim(p, 30); diameter = 2 * (5 + range); }
-            case "meteor_shower" -> { at = aim(p, 25); diameter = 2 * (8 + range); }
-            case "blast" -> { at = p.getLocation(); diameter = 2 * (4 + range); }
-            case "detonate" -> { at = p.getLocation(); diameter = 2 * (8 + range); }
+            case "ember_pillar" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
+            case "meteor" -> { at = aim(p, 30); diameter = 2 * (5 + range) * am; }
+            case "meteor_shower" -> { at = aim(p, 25); diameter = 2 * (8 + range) * am; }
+            case "blast" -> { at = p.getLocation(); diameter = 2 * (4 + range) * am; }
+            case "detonate" -> { at = p.getLocation(); diameter = 2 * (8 + range) * am; }
             case "fire_dash" -> {
                 Vector dir = flat(p);
                 at = p.getLocation().add(dir.multiply(3.5));
@@ -275,7 +278,7 @@ public class CombatService {
     // ---------------------------------------------------------------- 技能
 
     public boolean cast(Player p, Skills.Def def) {
-        return cast(p, def, 0);
+        return cast(p, def, 0, Supports.Mods.NONE);
     }
 
     /** 手持技能寶石左鍵：用寶石本身的等級施放。 */
@@ -283,11 +286,11 @@ public class CombatService {
         Gems.Gem g = Gems.read(item);
         Skills.Def def = g == null ? null : Skills.get(g.skill());
         if (def == null) return false;
-        return cast(p, def, g.level());
+        return cast(p, def, g.level(), Supports.mods(def, g.supports()));
     }
 
     /** lvOverride > 0 時用它當技能等級（寶石），否則讀玩家資料（舊輪盤）。 */
-    public boolean cast(Player p, Skills.Def def, int lvOverride) {
+    public boolean cast(Player p, Skills.Def def, int lvOverride, Supports.Mods mods) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return false;
         final int lv = lvOverride > 0 ? lvOverride : d.skillLevel(def.id());
@@ -304,15 +307,15 @@ public class CombatService {
             hint(p, "附近沒有被你點燃的敵人", NamedTextColor.RED);
             return false;
         }
-        double cost = def.mana() * d.manaCostMult();
+        double cost = def.mana() * d.manaCostMult() * mods.mana();
         if (d.mana < cost) {
             hint(p, "魔力不足（需要 " + String.format("%.1f", cost) + "）", NamedTextColor.RED);
             return false;
         }
         if (casting.containsKey(p.getUniqueId())) return false;
-        double windup = def.windup() / Math.max(0.2, d.castSpeed());
+        double windup = def.windup() / Math.max(0.2, d.castSpeed() + mods.castSpeed());
         if (windup <= 0.01) {
-            fire(p, d, def, lv);
+            fire(p, d, def, lv, mods);
             return true;
         }
         casting.put(p.getUniqueId(), System.currentTimeMillis());
@@ -334,12 +337,12 @@ public class CombatService {
                     cancel();
                     PlayerData dd = plugin.data().get(p);
                     if (dd == null) return;
-                    double c = def.mana() * dd.manaCostMult();
+                    double c = def.mana() * dd.manaCostMult() * mods.mana();
                     if (dd.mana < c) {
                         hint(p, "魔力不足（需要 " + String.format("%.1f", c) + "）", NamedTextColor.RED);
                         return;
                     }
-                    fire(p, dd, def, lv);
+                    fire(p, dd, def, lv, mods);
                     return;
                 }
                 int bars = 10, on = bars * t / total;
@@ -351,21 +354,72 @@ public class CombatService {
     }
 
     /** 前搖結束：扣魔力、記冷卻（有冷卻的技能）、真正放出技能。 */
-    private void fire(Player p, PlayerData d, Skills.Def def, int lv) {
-        d.mana -= def.mana() * d.manaCostMult();
+    private void fire(Player p, PlayerData d, Skills.Def def, int lv, Supports.Mods m) {
+        d.mana -= def.mana() * d.manaCostMult() * m.mana();
         if (def.cd() > 0) {
             cooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>())
                     .put(def.id(), System.currentTimeMillis() + (long) (def.cd() * 1000 * d.cooldownMult()));
         }
-        double coef = def.coef() * Skills.levelMult(lv);
+        double coef = def.coef() * Skills.levelMult(lv) * m.dmg();
+        double am = m.area();
         switch (def.id()) {
-            case "ember_pillar" -> pillar(p, d, coef);
-            case "blast" -> blast(p, d, coef);
-            case "meteor" -> meteor(p, d, coef, def.coef());
-            case "meteor_shower" -> shower(p, d, coef);
+            case "ember_pillar" -> pillar(p, d, coef, am);
+            case "blast" -> blast(p, d, coef, am);
+            case "meteor" -> meteor(p, d, coef, def.coef() * m.dmg(), am);
+            case "meteor_shower" -> shower(p, d, coef, am);
             case "fire_dash" -> dash(p, d, coef);
-            case "detonate" -> detonate(p, d, coef);
+            case "detonate" -> detonate(p, d, coef, am);
+            case "fireball" -> fireball(p, d, coef, am, 1 + m.projectiles());
             default -> { }
+        }
+    }
+
+    /** 火球：朝準心射出 n 顆（多重投射時左右展開），命中或撞牆時小範圍爆炸。 */
+    private void fireball(Player p, PlayerData d, double coef, double am, int n) {
+        Location eye = p.getEyeLocation();
+        World w = p.getWorld();
+        w.playSound(eye, Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
+        double blastR = 1.5 * am + d.rangeBonus() * 0.3;
+        double spread = Math.min(70.0, 9.0 * (n - 1));
+        for (int i = 0; i < n; i++) {
+            double off = n == 1 ? 0 : -spread / 2 + spread * i / (n - 1);
+            Vector dir = eye.getDirection().clone().normalize();
+            double rad = Math.toRadians(off);
+            double cx = Math.cos(rad), sx = Math.sin(rad);
+            Vector shot = new Vector(dir.getX() * cx - dir.getZ() * sx, dir.getY(), dir.getX() * sx + dir.getZ() * cx).normalize();
+            new BukkitRunnable() {
+                final Location pos = eye.clone().add(shot.clone().multiply(0.8));
+                int ticks = 0;
+
+                @Override
+                public void run() {
+                    if (!p.isOnline()) {
+                        cancel();
+                        return;
+                    }
+                    for (int k = 0; k < 2; k++) {
+                        pos.add(shot.clone().multiply(0.7));
+                        w.spawnParticle(Particle.FLAME, pos, 4, 0.08, 0.08, 0.08, 0.01);
+                        w.spawnParticle(Particle.SMOKE, pos, 1, 0.05, 0.05, 0.05, 0.0);
+                        LivingEntity hit = null;
+                        for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.9)) {
+                            if (dmg().isTarget(e)) {
+                                hit = e;
+                                break;
+                            }
+                        }
+                        if (hit != null || !pos.getBlock().isPassable()) {
+                            w.spawnParticle(Particle.EXPLOSION, pos, 1);
+                            w.spawnParticle(Particle.FLAME, pos, 25, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
+                            w.playSound(pos, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.4f);
+                            for (LivingEntity e : targets(pos, blastR)) strike(p, d, e, e == hit ? coef : coef * 0.6, true);
+                            cancel();
+                            return;
+                        }
+                    }
+                    if (++ticks > 22) cancel();
+                }
+            }.runTaskTimer(plugin, 0L, 1L);
         }
     }
 
@@ -382,9 +436,9 @@ public class CombatService {
         if (burn) dmg().ignite(p, e);
     }
 
-    private void pillar(Player p, PlayerData d, double coef) {
+    private void pillar(Player p, PlayerData d, double coef, double am) {
         Location c = aim(p, 25);
-        double r = 2.5 + d.rangeBonus();
+        double r = (2.5 + d.rangeBonus()) * am;
         ItemDisplay warn = Markers.disc(plugin, c, 2 * r, null);
         Markers.removeLater(plugin, warn, 18);
         new BukkitRunnable() {
@@ -412,9 +466,9 @@ public class CombatService {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private void blast(Player p, PlayerData d, double coef) {
+    private void blast(Player p, PlayerData d, double coef, double am) {
         Location c = p.getLocation();
-        double r = 4 + d.rangeBonus();
+        double r = (4 + d.rangeBonus()) * am;
         World w = c.getWorld();
         w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.1f);
         Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 8);
@@ -437,9 +491,9 @@ public class CombatService {
         }
     }
 
-    private void meteor(Player p, PlayerData d, double centerCoef, double baseCoef) {
+    private void meteor(Player p, PlayerData d, double centerCoef, double baseCoef, double am) {
         Location c = aim(p, 30);
-        double r = 5 + d.rangeBonus();
+        double r = (5 + d.rangeBonus()) * am;
         double edgeCoef = centerCoef / 3.0;        // 設計書：落點中心 1200%、擴散區 400%
         World w = c.getWorld();
         Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 32);
@@ -473,10 +527,10 @@ public class CombatService {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private void shower(Player p, PlayerData d, double coef) {
+    private void shower(Player p, PlayerData d, double coef, double am) {
         Location c = aim(p, 25);
-        double r = 8 + d.rangeBonus();
-        double hitR = 2.5 + d.rangeBonus() / 2.0;
+        double r = (8 + d.rangeBonus()) * am;
+        double hitR = (2.5 + d.rangeBonus() / 2.0) * am;
         World w = c.getWorld();
         for (int i = 0; i < 12; i++) {
             long delay = i * 6L;
@@ -528,9 +582,9 @@ public class CombatService {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private void detonate(Player p, PlayerData d, double coef) {
+    private void detonate(Player p, PlayerData d, double coef, double am) {
         Location c = p.getLocation();
-        double r = 8 + d.rangeBonus();
+        double r = (8 + d.rangeBonus()) * am;
         World w = c.getWorld();
         w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
         for (LivingEntity e : targets(c, r)) {
