@@ -41,7 +41,9 @@ def background():
 
 
 def cell_xy(r, c):
-    return 7 + 18 * c, 17 + 18 * r
+    """row 0–5 箱子（y=17+18r）、6–8 背包三排（y=139+18(r-6)）、9 快捷欄（y=197）。"""
+    y = 17 + 18 * r if r <= 5 else (139 + 18 * (r - 6) if r <= 8 else 197)
+    return 7 + 18 * c, y
 
 
 def center(r, c):
@@ -55,7 +57,7 @@ def glow_layer(draw_fn):
     return layer
 
 
-def draw_edges(img, nodes):
+def draw_edges(img, nodes):  # noqa
     byid = {n["id"]: n for n in nodes}
     segs = []
     for n in nodes:
@@ -89,6 +91,30 @@ def octagon(x0, y0, size, cut):
             (x0 + s - cut, y0 + s), (x0 + cut, y0 + s), (x0, y0 + s - cut), (x0, y0 + cut)]
 
 
+def draw_round(img, r, c):
+    x, y = cell_xy(r, c)
+    box = [x * S + S, y * S + S, (x + 18) * S - S, (y + 18) * S - S]
+    glow = glow_layer(lambda d: d.ellipse(box, outline=GOLD + (200,), width=S * 2))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(S * 1.6)))
+    dr = ImageDraw.Draw(img)
+    dr.ellipse(box, fill=(10, 9, 15, 255), outline=GOLD + (255,), width=max(2, S // 2 + 1))
+    dr.ellipse([box[0] + 2 * S, box[1] + 2 * S, box[2] - 2 * S, box[3] - 2 * S], outline=GOLD_DIM + (255,), width=max(1, S // 3))
+
+
+def draw_compass(img, r, c):
+    cx, cy = center(r, c)
+    R = 30 * S
+    layer = glow_layer(lambda d: d.ellipse([cx - R, cy - R, cx + R, cy + R], outline=GOLD + (170,), width=S * 2))
+    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(S * 1.8)))
+    dr = ImageDraw.Draw(img)
+    dr.ellipse([cx - R, cy - R, cx + R, cy + R], outline=GOLD_DIM + (255,), width=S)
+    r2 = R - 3 * S
+    dr.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], outline=(70, 58, 40, 255), width=max(1, S // 2))
+    for a in range(0, 360, 45):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        dr.line([(cx + ca * (R - 3 * S), cy + sa * (R - 3 * S)), (cx + ca * (R + 2 * S), cy + sa * (R + 2 * S))], fill=GOLD + (255,), width=S)
+
+
 def draw_plate(img, r, c, strong=False):
     x, y = cell_xy(r, c)
     x0, y0 = x * S, y * S
@@ -104,34 +130,20 @@ def draw_plate(img, r, c, strong=False):
             dr.polygon([(dx, dy - 2 * S), (dx + 2 * S, dy), (dx, dy + 2 * S), (dx - 2 * S, dy)], fill=GOLD + (255,))
 
 
-def draw_bag(img):
-    dr = ImageDraw.Draw(img)
-    # 分隔線：樹與背包之間
-    y = 131 * S
-    dr.line([(14 * S, y), (162 * S, y)], fill=GOLD_DIM + (255,), width=S)
-    dr.line([(14 * S, y + 2 * S), (162 * S, y + 2 * S)], fill=(70, 58, 40, 255), width=S // 2)
-    cx = 88 * S
-    dr.polygon([(cx, y - 4 * S), (cx + 4 * S, y + S), (cx, y + 6 * S), (cx - 4 * S, y + S)], fill=GOLD + (255,))
-    # 背包格：低調的小方格，避免搶過樹
-    def bag_cell(x, yy):
-        dr.rectangle([x * S, yy * S, (x + 18) * S - 1, (yy + 18) * S - 1], fill=(8, 7, 12, 255),
-                     outline=(52, 46, 58, 255), width=max(1, S // 2))
-    for r in range(3):
-        for c in range(9):
-            bag_cell(7 + 18 * c, 139 + 18 * r)
-    for c in range(9):
-        bag_cell(7 + 18 * c, 197)
-
-
 def make_page(page):
     cfg = json.load(open(os.path.join(LAYOUTS, page + ".json"), encoding="utf-8"))
     img = background()
     draw_edges(img, cfg["nodes"])
     for n in cfg["nodes"]:
         draw_plate(img, n["row"], n["col"], strong=(n["id"] == "root"))
+    for d in cfg.get("decor", []):
+        if d["type"] == "compass":
+            draw_compass(img, d["row"], d["col"])
     for n in cfg.get("footer", []):
-        draw_plate(img, n["row"], n["col"])
-    draw_bag(img)
+        if n.get("style") == "round":
+            draw_round(img, n["row"], n["col"])
+        else:
+            draw_plate(img, n["row"], n["col"])
     small = img.resize((176 * 2, 222 * 2), Image.LANCZOS)
     a = np.array(small)
     a[..., 3] = 255                                   # 整面不透明，避免字型裁掉空白邊使寬度不一致

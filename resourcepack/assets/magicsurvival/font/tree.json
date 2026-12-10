@@ -37,6 +37,42 @@
    ]
   },
   {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tree_skill_0.png",
+   "ascent": 13,
+   "height": 111,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tree_skill_1.png",
+   "ascent": 13,
+   "height": 111,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tree_skill_2.png",
+   "ascent": -98,
+   "height": 111,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tree_skill_3.png",
+   "ascent": -98,
+   "height": 111,
+   "chars": [
+    ""
+   ]
+  },
+  {
    "type": "space",
    "advances": {
     "": -8,

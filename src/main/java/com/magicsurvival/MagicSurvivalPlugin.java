@@ -68,12 +68,14 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (menus != null) menus.shutdown();
         if (dungeon != null) dungeon.shutdown();
         if (data != null) data.saveAll();
     }
 
     /** 玩家進入時的初始化。 */
     public void setupPlayer(Player p) {
+        menus.restoreStash(p);
         PlayerData d = data.load(p);
         MagicCircle.dedupe(p);
         sidebar.create(p);

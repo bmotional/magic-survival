@@ -90,3 +90,4 @@ if __name__ == "__main__":
     for i, im in enumerate((a, b, c)):
         sheet.paste(im, (0, i * 90))
     sheet.save(os.path.join(ART, "_preview_buttons.png"))
+# 注意：格子高亮圓光（container/slot_highlight_back|front.png）是一次性用腳本產生的，換風格時請在此補上產生程式。

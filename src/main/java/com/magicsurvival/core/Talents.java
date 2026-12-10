@@ -16,18 +16,18 @@ public final class Talents {
     private static final Map<String, Def> ALL = new LinkedHashMap<>();
 
     static {
-        add("spell_mastery", "法術精通", "攻擊", "平 A 基礎傷害 +0.1", Material.ENCHANTED_BOOK);
-        add("element_boost", "元素強化", "攻擊", "當前元素傷害 +5%", Material.BLAZE_POWDER);
-        add("crit_rate", "暴擊率", "攻擊", "暴擊機率 +3%", Material.GOLD_NUGGET);
-        add("crit_damage", "暴擊傷害", "攻擊", "暴擊傷害 +10%", Material.REDSTONE);
-        add("vitality", "體魄", "生存", "最大生命 +2", Material.APPLE);
-        add("guard", "護體", "生存", "受到傷害 -2%（最低剩 20%）", Material.SHIELD);
-        add("cooldown", "冷卻縮減", "施法", "技能冷卻 -3%（總上限 40%）", Material.CLOCK);
-        add("mana_cap", "魔力容量", "施法", "最大魔力 +10", Material.LAPIS_LAZULI);
-        add("mana_regen", "魔力回復", "施法", "魔力回復 +0.2／秒", Material.AMETHYST_SHARD);
-        add("mana_save", "魔力節省", "施法", "技能消耗 -3%（最低剩 50%）", Material.GLOW_INK_SAC);
-        add("range", "技能範圍", "範圍與機動", "技能範圍 +0.5 格（總上限 +3 格）", Material.SPYGLASS);
-        add("move_speed", "移動速度", "範圍與機動", "移動速度 +2%", Material.LEATHER_BOOTS);
+        add("spell_mastery", "法術精通", "攻擊", "平 A 基礎傷害 +0.5", Material.ENCHANTED_BOOK);
+        add("element_boost", "元素強化", "攻擊", "當前元素傷害 +25%", Material.BLAZE_POWDER);
+        add("crit_rate", "暴擊率", "攻擊", "暴擊機率 +15%", Material.GOLD_NUGGET);
+        add("crit_damage", "暴擊傷害", "攻擊", "暴擊傷害 +50%", Material.REDSTONE);
+        add("vitality", "體魄", "生存", "最大生命 +10", Material.APPLE);
+        add("guard", "護體", "生存", "受到傷害 -10%（最低剩 20%）", Material.SHIELD);
+        add("cooldown", "冷卻縮減", "施法", "技能冷卻 -10%（總上限 60%）", Material.CLOCK);
+        add("mana_cap", "魔力容量", "施法", "最大魔力 +50", Material.LAPIS_LAZULI);
+        add("mana_regen", "魔力回復", "施法", "魔力回復 +1／秒", Material.AMETHYST_SHARD);
+        add("mana_save", "魔力節省", "施法", "技能消耗 -10%（最低剩 40%）", Material.GLOW_INK_SAC);
+        add("range", "技能範圍", "範圍與機動", "技能範圍 +1 格（總上限 +6 格）", Material.SPYGLASS);
+        add("move_speed", "移動速度", "範圍與機動", "移動速度 +8%", Material.LEATHER_BOOTS);
     }
 
     private Talents() {}

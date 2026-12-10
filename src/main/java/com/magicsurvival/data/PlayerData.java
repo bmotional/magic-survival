@@ -58,20 +58,20 @@ public class PlayerData {
     public int tl(String id) { return talents.getOrDefault(id, 0); }
     public int skillLevel(String id) { return skills.getOrDefault(id, 0); }
 
-    public double maxHp() { return 20.0 + 2.0 * tl("vitality"); }
-    public double maxMana() { return 100.0 + 10.0 * tl("mana_cap"); }
-    public double manaRegen() { return 1.0 + 0.2 * tl("mana_regen"); }
+    public double maxHp() { return 20.0 + 10.0 * tl("vitality"); }
+    public double maxMana() { return 100.0 + 50.0 * tl("mana_cap"); }
+    public double manaRegen() { return 1.0 + 1.0 * tl("mana_regen"); }
     /** 平 A 基礎傷害。 */
-    public double baseAttack() { return 1.0 + 0.1 * tl("spell_mastery"); }
-    public double elementMult() { return 1.0 + 0.05 * tl("element_boost"); }
-    public double critChance() { return 0.05 + 0.03 * tl("crit_rate"); }
-    public double critMult() { return 1.5 + 0.10 * tl("crit_damage"); }
+    public double baseAttack() { return 1.0 + 0.5 * tl("spell_mastery"); }
+    public double elementMult() { return 1.0 + 0.25 * tl("element_boost"); }
+    public double critChance() { return Math.min(1.0, 0.05 + 0.15 * tl("crit_rate")); }
+    public double critMult() { return 1.5 + 0.50 * tl("crit_damage"); }
     /** 受傷乘區（有下限 0.2）。 */
-    public double takenMult() { return Math.max(0.2, 1.0 - 0.02 * tl("guard")); }
-    public double cooldownMult() { return 1.0 - Math.min(0.4, 0.03 * tl("cooldown")); }
-    public double manaCostMult() { return Math.max(0.5, 1.0 - 0.03 * tl("mana_save")); }
-    public double rangeBonus() { return Math.min(3.0, 0.5 * tl("range")); }
-    public double moveSpeedBonus() { return 0.02 * tl("move_speed"); }
+    public double takenMult() { return Math.max(0.2, 1.0 - 0.10 * tl("guard")); }
+    public double cooldownMult() { return 1.0 - Math.min(0.6, 0.10 * tl("cooldown")); }
+    public double manaCostMult() { return Math.max(0.4, 1.0 - 0.10 * tl("mana_save")); }
+    public double rangeBonus() { return Math.min(6.0, 1.0 * tl("range")); }
+    public double moveSpeedBonus() { return 0.08 * tl("move_speed"); }
 
     public int xpAvailable() { return xpTotal - talentPointsUsed(); }
 

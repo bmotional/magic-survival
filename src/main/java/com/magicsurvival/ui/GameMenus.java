@@ -14,7 +14,11 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -23,22 +27,36 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Q 技能介面與 F 天賦介面（測試版用 9×6 箱子，之後換成貼圖版面）。 */
+/** Q 技能介面與 F 天賦介面：整面自製背景的樹狀版面（箱子只負責點擊，背包三排也拿來放節點）。 */
 public class GameMenus implements Listener {
     private enum Kind { SKILL, TALENT }
 
     private static final class Holder implements InventoryHolder {
         final Kind kind;
-        final String[] ids = new String[54];
+        final String[] ids = new String[90];
         Inventory inv;
         Holder(Kind k) { kind = k; }
         @Override public Inventory getInventory() { return inv; }
     }
 
     private final MagicSurvivalPlugin plugin;
+    private final InventoryStash stash;
 
     public GameMenus(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
+        this.stash = new InventoryStash(plugin);
+    }
+
+    public void restoreStash(Player p) {
+        stash.restore(p);
+    }
+
+    /** 關服時把還開著介面的玩家背包還原。 */
+    public void shutdown() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof Holder) p.closeInventory();
+            stash.restore(p);
+        }
     }
 
     private static Component t(String s, NamedTextColor c) {
@@ -65,6 +83,39 @@ public class GameMenus implements Listener {
         return it;
     }
 
+    /** 放進視窗格號（0–53 箱子，其餘是玩家背包／快捷欄）。 */
+    private void put(Player p, Holder h, int raw, ItemStack it) {
+        if (raw < 54) h.inv.setItem(raw, it);
+        else if (raw <= 80) p.getInventory().setItem(9 + (raw - 54), it);
+        else p.getInventory().setItem(raw - 81, it);
+    }
+
+    private void clearAll(Player p, Holder h) {
+        h.inv.clear();
+        p.getInventory().setStorageContents(new ItemStack[36]);
+        java.util.Arrays.fill(h.ids, null);
+    }
+
+    private boolean begin(Player p, Holder h, TreeGui g, String title) {
+        p.closeInventory();                       // 先關掉別的介面（會還原背包），再重新暫存
+        if (!stash.stash(p)) {
+            p.sendMessage(t("目前無法開啟介面，請稍後再試。", NamedTextColor.RED));
+            return false;
+        }
+        h.inv = Bukkit.createInventory(h, 54, g.title(plugin.stats().usesOrb(p), title));
+        return true;
+    }
+
+    private static ItemStack glow(ItemStack it, boolean on, int amount) {
+        it.setAmount(Math.max(1, amount));
+        if (on) {
+            ItemMeta m = it.getItemMeta();
+            m.setEnchantmentGlintOverride(true);
+            it.setItemMeta(m);
+        }
+        return it;
+    }
+
     // ------------------------------------------------------------ 技能
 
     public void openSkills(Player p) {
@@ -75,22 +126,25 @@ public class GameMenus implements Listener {
             return;
         }
         Holder h = new Holder(Kind.SKILL);
-        h.inv = Bukkit.createInventory(h, 54, Component.text("技能（左鍵解鎖／升級，右鍵裝備）"));
+        TreeGui g = TreeGui.load(plugin, "skill");
+        if (!begin(p, h, g, "技能")) return;
         render(p, h);
         p.openInventory(h.inv);
     }
 
     private void render(Player p, Holder h) {
         PlayerData d = plugin.data().get(p);
-        Inventory inv = h.inv;
-        inv.clear();
-        java.util.Arrays.fill(h.ids, null);
-        inv.setItem(0, item(Material.BLAZE_POWDER, "元素：火", NamedTextColor.GOLD, List.of(t("測試版只有火系技能", NamedTextColor.GRAY))));
-        inv.setItem(2, item(Material.LAPIS_LAZULI, "初階魔法石 " + d.stoneLow, NamedTextColor.WHITE, List.of()));
-        inv.setItem(3, item(Material.AMETHYST_SHARD, "中階魔法石 " + d.stoneMid, NamedTextColor.AQUA, List.of()));
-        inv.setItem(4, item(Material.NETHER_STAR, "高階魔法石 " + d.stoneHigh, NamedTextColor.LIGHT_PURPLE, List.of()));
-        int slot = 9;
-        for (Skills.Def def : Skills.all(d.element)) {
+        TreeGui g = TreeGui.load(plugin, "skill");
+        clearAll(p, h);
+        for (TreeGui.Node n : g.nodes) {
+            int slot = n.slot();
+            if (n.id().equals("root")) {
+                put(p, h, slot, item(Material.BLAZE_POWDER, "元素：火", NamedTextColor.GOLD,
+                        List.of(t("測試版只有火系技能", NamedTextColor.GRAY), t("左鍵解鎖／升級，右鍵裝備到技能槽", NamedTextColor.GRAY))));
+                continue;
+            }
+            Skills.Def def = Skills.get(n.id());
+            if (def == null) continue;
             int lv = d.skillLevel(def.id());
             List<Component> lore = new ArrayList<>();
             lore.add(t(def.desc(), NamedTextColor.GRAY));
@@ -105,20 +159,24 @@ public class GameMenus implements Listener {
                 lore.add(t("右鍵：裝備到技能槽", NamedTextColor.YELLOW));
             }
             h.ids[slot] = def.id();
-            inv.setItem(slot, lv > 0 ? icon(p, def.id(), def.icon(), def.name(), NamedTextColor.GOLD, lore)
+            put(p, h, slot, lv > 0 ? glow(icon(p, def.id(), def.icon(), def.name() + "　" + lv + "／" + Skills.MAX_LEVEL, NamedTextColor.GOLD, lore), true, lv)
                     : item(Material.BARRIER, def.name() + "（未解鎖）", NamedTextColor.DARK_GRAY, lore));
-            slot++;
         }
         String[] lab = {"上", "右", "下", "左"};
-        int[] sp = {46, 48, 50, 52};
         for (int i = 0; i < 4; i++) {
+            TreeGui.Node n = g.node("slot" + i);
+            if (n == null) continue;
             Skills.Def def = d.slots[i].isEmpty() ? null : Skills.get(d.slots[i]);
-            h.ids[sp[i]] = "slot" + i;
+            h.ids[n.slot()] = "slot" + i;
             String sn = "技能槽（" + lab[i] + "）：" + (def == null ? "空" : def.name());
-            inv.setItem(sp[i], def == null
-                    ? item(Material.GRAY_STAINED_GLASS_PANE, sn, NamedTextColor.DARK_GRAY, List.of(t("點擊卸下", NamedTextColor.GRAY)))
+            put(p, h, n.slot(), def == null
+                    ? item(Material.GRAY_STAINED_GLASS_PANE, sn, NamedTextColor.DARK_GRAY, List.of(t("右鍵技能裝備到這裡", NamedTextColor.GRAY)))
                     : icon(p, def.id(), def.icon(), sn, NamedTextColor.GOLD, List.of(t("點擊卸下", NamedTextColor.GRAY))));
         }
+        TreeGui.Node n;
+        if ((n = g.node("stone_low")) != null) put(p, h, n.slot(), item(Material.LAPIS_LAZULI, "初階魔法石 " + d.stoneLow, NamedTextColor.WHITE, List.of()));
+        if ((n = g.node("stone_mid")) != null) put(p, h, n.slot(), item(Material.AMETHYST_SHARD, "中階魔法石 " + d.stoneMid, NamedTextColor.AQUA, List.of()));
+        if ((n = g.node("stone_high")) != null) put(p, h, n.slot(), item(Material.NETHER_STAR, "高階魔法石 " + d.stoneHigh, NamedTextColor.LIGHT_PURPLE, List.of()));
     }
 
     // ------------------------------------------------------------ 天賦
@@ -132,21 +190,19 @@ public class GameMenus implements Listener {
         }
         Holder h = new Holder(Kind.TALENT);
         TreeGui g = TreeGui.load(plugin, "talent");
-        h.inv = Bukkit.createInventory(h, 54, g.title(plugin.stats().usesOrb(p), "天賦（左鍵 +1，右鍵 -1）"));
+        if (!begin(p, h, g, "天賦")) return;
         renderTalents(p, h);
         p.openInventory(h.inv);
     }
 
     private void renderTalents(Player p, Holder h) {
         PlayerData d = plugin.data().get(p);
-        Inventory inv = h.inv;
         TreeGui g = TreeGui.load(plugin, "talent");
-        inv.clear();
-        java.util.Arrays.fill(h.ids, null);
+        clearAll(p, h);
         for (TreeGui.Node n : g.nodes) {
             int slot = n.slot();
             if (n.id().equals("root")) {
-                inv.setItem(slot, item(Material.EXPERIENCE_BOTTLE, "修為：已用 " + d.talentPointsUsed() + "／" + d.xpTotal + "（上限 " + PlayerData.XP_CAP + "）",
+                put(p, h, slot, item(Material.EXPERIENCE_BOTTLE, "修為：已用 " + d.talentPointsUsed() + "／" + d.xpTotal + "（上限 " + PlayerData.XP_CAP + "）",
                         NamedTextColor.GREEN, List.of(t("可用 " + d.xpAvailable() + " 點", NamedTextColor.GRAY))));
                 continue;
             }
@@ -154,37 +210,41 @@ public class GameMenus implements Listener {
             if (def == null) continue;
             int lv = d.tl(def.id());
             h.ids[slot] = def.id();
-            ItemStack it = icon(p, def.id(), def.icon(), def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+            put(p, h, slot, glow(icon(p, def.id(), def.icon(), def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
                     lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY,
-                    List.of(t("每級：" + def.perLevel(), NamedTextColor.GRAY), t("分類：" + def.category(), NamedTextColor.DARK_GRAY)));
-            it.setAmount(Math.max(1, lv));
-            if (lv > 0) {
-                ItemMeta m = it.getItemMeta();
-                m.setEnchantmentGlintOverride(true);
-                it.setItemMeta(m);
-            }
-            inv.setItem(slot, it);
+                    List.of(t("每級：" + def.perLevel(), NamedTextColor.GRAY), t("分類：" + def.category(), NamedTextColor.DARK_GRAY))), lv > 0, lv));
         }
-        TreeGui.Node legend = g.node("legend");
-        if (legend != null) inv.setItem(legend.slot(), item(Material.PAPER, "操作", NamedTextColor.WHITE,
+        TreeGui.Node n;
+        if ((n = g.node("legend")) != null) put(p, h, n.slot(), item(Material.PAPER, "操作", NamedTextColor.WHITE,
                 List.of(t("左鍵：+1 級", NamedTextColor.GRAY), t("右鍵：-1 級", NamedTextColor.GRAY),
                         t("格子上的數字＝目前等級", NamedTextColor.GRAY))));
-        TreeGui.Node reset = g.node("reset");
-        if (reset != null) {
-            inv.setItem(reset.slot(), item(Material.REDSTONE_BLOCK, "重置全部天賦（測試版免費）", NamedTextColor.RED, List.of()));
-            h.ids[reset.slot()] = "reset";
+        if ((n = g.node("reset")) != null) {
+            put(p, h, n.slot(), item(Material.REDSTONE_BLOCK, "重置全部天賦（測試版免費）", NamedTextColor.RED, List.of()));
+            h.ids[n.slot()] = "reset";
+        }
+        if ((n = g.node("stats")) != null) {
+            put(p, h, n.slot(), item(Material.BOOK, "目前屬性", NamedTextColor.AQUA, List.of(
+                    t("生命 " + fmt(d.maxHp()) + "　魔力 " + fmt(d.maxMana()) + "（回復 " + fmt(d.manaRegen()) + "／秒）", NamedTextColor.GRAY),
+                    t("平 A 傷害 " + fmt(d.baseAttack()) + "　元素傷害 ×" + fmt(d.elementMult()), NamedTextColor.GRAY),
+                    t("暴擊率 " + fmt(d.critChance() * 100) + "%　暴擊傷害 ×" + fmt(d.critMult()), NamedTextColor.GRAY),
+                    t("受到傷害 ×" + fmt(d.takenMult()) + "　冷卻 ×" + fmt(d.cooldownMult()), NamedTextColor.GRAY),
+                    t("魔力消耗 ×" + fmt(d.manaCostMult()) + "　範圍 +" + fmt(d.rangeBonus()) + " 格　移速 +" + fmt(d.moveSpeedBonus() * 100) + "%", NamedTextColor.GRAY))));
         }
     }
 
-    // ------------------------------------------------------------ 點擊
+    private static String fmt(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.format("%.2f", v);
+    }
+
+    // ------------------------------------------------------------ 點擊與保護
 
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         if (!(e.getInventory().getHolder() instanceof Holder h)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (e.getClickedInventory() != e.getInventory()) return;
-        String id = e.getSlot() >= 0 && e.getSlot() < 54 ? h.ids[e.getSlot()] : null;
+        int raw = e.getRawSlot();
+        String id = raw >= 0 && raw < 90 ? h.ids[raw] : null;
         if (id == null) return;
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
@@ -203,6 +263,26 @@ public class GameMenus implements Listener {
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         if (e.getInventory().getHolder() instanceof Holder) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent e) {
+        if (e.getInventory().getHolder() instanceof Holder && e.getPlayer() instanceof Player p) stash.restore(p);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        stash.restore(e.getPlayer());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent e) {
+        if (e.getEntity() instanceof Player p && p.getOpenInventory().getTopInventory().getHolder() instanceof Holder) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onDropItem(PlayerDropItemEvent e) {
+        if (e.getPlayer().getOpenInventory().getTopInventory().getHolder() instanceof Holder) e.setCancelled(true);
     }
 
     private void clickSkill(Player p, PlayerData d, Holder h, String id, boolean left, boolean right) {

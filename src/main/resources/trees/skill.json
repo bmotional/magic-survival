@@ -1,0 +1,98 @@
+{
+ "page": "skill",
+ "_note": "row 0–5＝箱子六排，row 6–8＝玩家背包三排，row 9＝快捷欄（介面開啟時背包內容暫存到檔案）。slot 轉換見 TreeGui.Node。連線只是視覺，無前置條件（草稿）。",
+ "nodes": [
+  {
+   "id": "root",
+   "row": 1,
+   "col": 4
+  },
+  {
+   "id": "ember_pillar",
+   "row": 3,
+   "col": 1,
+   "parent": "root"
+  },
+  {
+   "id": "blast",
+   "row": 5,
+   "col": 1,
+   "parent": "ember_pillar"
+  },
+  {
+   "id": "fire_dash",
+   "row": 3,
+   "col": 4,
+   "parent": "root"
+  },
+  {
+   "id": "detonate",
+   "row": 5,
+   "col": 4,
+   "parent": "fire_dash"
+  },
+  {
+   "id": "meteor",
+   "row": 3,
+   "col": 7,
+   "parent": "root"
+  },
+  {
+   "id": "meteor_shower",
+   "row": 5,
+   "col": 7,
+   "parent": "meteor"
+  }
+ ],
+ "footer": [
+  {
+   "id": "slot0",
+   "row": 6,
+   "col": 4,
+   "style": "round"
+  },
+  {
+   "id": "slot3",
+   "row": 7,
+   "col": 3,
+   "style": "round"
+  },
+  {
+   "id": "slot1",
+   "row": 7,
+   "col": 5,
+   "style": "round"
+  },
+  {
+   "id": "slot2",
+   "row": 8,
+   "col": 4,
+   "style": "round"
+  },
+  {
+   "id": "stone_low",
+   "row": 8,
+   "col": 0,
+   "style": "round"
+  },
+  {
+   "id": "stone_mid",
+   "row": 8,
+   "col": 1,
+   "style": "round"
+  },
+  {
+   "id": "stone_high",
+   "row": 8,
+   "col": 2,
+   "style": "round"
+  }
+ ],
+ "decor": [
+  {
+   "type": "compass",
+   "row": 7,
+   "col": 4
+  }
+ ]
+}

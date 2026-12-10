@@ -24,7 +24,12 @@ import java.util.Map;
  */
 public final class TreeGui {
     public record Node(String id, int row, int col, String parent) {
-        public int slot() { return row * 9 + col; }
+        /** 視窗內的格號（rawSlot）：0–53 箱子；54–80 背包三排；81–89 快捷欄。row 0–5 箱子、6–8 背包、9 快捷欄。 */
+        public int slot() {
+            if (row <= 5) return row * 9 + col;
+            if (row <= 8) return 54 + (row - 6) * 9 + col;
+            return 81 + col;
+        }
     }
 
     private static final Key FONT = Key.key("magicsurvival", "tree");
