@@ -48,7 +48,7 @@ public final class InventoryStash {
         File f = file(p);
         if (!f.exists()) return;
         try {
-            ItemStack[] items = ItemStack.deserializeItemsAsBytes(Files.readAllBytes(f.toPath()));
+            ItemStack[] items = ItemStack.deserializeItemsFromBytes(Files.readAllBytes(f.toPath()));
             p.getInventory().setStorageContents(items);
             f.delete();
         } catch (Exception e) {
