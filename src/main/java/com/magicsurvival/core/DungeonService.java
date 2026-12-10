@@ -214,6 +214,7 @@ public class DungeonService implements Listener {
     /** 離開副本範圍超過 4 秒（或離線）就取消參加資格，不會再被當成副本進行中。 */
     private void pruneMembers() {
         long now = System.currentTimeMillis();
+        List<Player> left = new ArrayList<>();
         for (java.util.UUID id : new ArrayList<>(origin.keySet())) {
             Player q = Bukkit.getPlayer(id);
             if (q != null && q.isOnline() && physicallyIn(q.getLocation())) {
@@ -224,8 +225,16 @@ public class DungeonService implements Listener {
             if (q == null || !q.isOnline() || now - since > 4000) {
                 origin.remove(id);
                 outSince.remove(id);
-                if (q != null && bar != null) q.hideBossBar(bar);
+                if (q != null && q.isOnline()) {
+                    if (bar != null) q.hideBossBar(bar);
+                    left.add(q);
+                }
             }
+        }
+        boolean over = origin.isEmpty();
+        for (Player q : left) {
+            q.sendMessage(Component.text("你已離開副本，不再參與這場攻堅。", NamedTextColor.YELLOW));
+            if (over) q.sendMessage(Component.text("隊伍已全數離開，這場攻堅結束，這座小木屋已被消耗。", NamedTextColor.GRAY));
         }
     }
 
