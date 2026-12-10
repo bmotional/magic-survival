@@ -99,6 +99,7 @@ public class GameMenus implements Listener {
             dialog = Dialog.create(b -> b.empty()
                     .base(DialogBase.builder(title.decoration(TextDecoration.BOLD, true))
                             .canCloseWithEscape(true)
+                            .pause(false)
                             .afterAction(DialogBase.DialogAfterAction.NONE)
                             .body(body).build())
                     .type(type.build()));
