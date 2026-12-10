@@ -60,6 +60,25 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, stats::tick, 5L, 5L);
         Bukkit.getScheduler().runTaskTimer(this, sidebar::updateAll, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, data::saveAll, 6000L, 6000L);
+        // 保險：魔法陣不見（被其他模組或操作弄丟）時自動補一個。連續兩次檢查（約 6 秒）都沒有才補，
+        // 且開著容器畫面或手上拿著東西時不補，避免把「暫時在游標上」的魔法陣當成遺失。
+        final java.util.Set<java.util.UUID> missing = new java.util.HashSet<>();
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                var gm = p.getGameMode();
+                boolean busy = p.getOpenInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING
+                        || (p.getOpenInventory().getCursor() != null && !p.getOpenInventory().getCursor().getType().isAir());
+                if (data.get(p) == null || busy || gm == org.bukkit.GameMode.CREATIVE || gm == org.bukkit.GameMode.SPECTATOR
+                        || com.magicsurvival.core.MagicCircle.has(p)) {
+                    missing.remove(p.getUniqueId());
+                    continue;
+                }
+                if (missing.add(p.getUniqueId())) continue;
+                missing.remove(p.getUniqueId());
+                com.magicsurvival.core.MagicCircle.giveIfMissing(p);
+                p.sendMessage(net.kyori.adventure.text.Component.text("魔法陣不見了，已補發一個。", net.kyori.adventure.text.format.NamedTextColor.GOLD));
+            }
+        }, 60L, 60L);
 
         // 支援 /reload：已在線的玩家重新建立資料
         for (Player p : Bukkit.getOnlinePlayers()) setupPlayer(p);
