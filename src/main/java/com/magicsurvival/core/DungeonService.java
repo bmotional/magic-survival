@@ -160,8 +160,10 @@ public class DungeonService implements Listener {
     private long nextMelee, nextSlam, nextRock;
     private boolean casting;
     private Location center;
-    /** 全隊共用死亡機會（簡單難度 6：前 5 次死亡原地復活，第 6 次判定失敗）。 */
-    private int chances;
+    /** 每位玩家各自的死亡機會（簡單難度 6：前 5 次死亡復活，第 6 次就被淘汰到休息區）。 */
+    private final java.util.Map<java.util.UUID, Integer> chancesOf = new java.util.HashMap<>();
+    /** 死亡機會用完、待在休息區的玩家。 */
+    private final java.util.Set<java.util.UUID> eliminated = new java.util.HashSet<>();
     private String fortId;
     private final java.util.Map<java.util.UUID, Location> origin = new java.util.HashMap<>();
     private static final int START_CHANCES = 6;
@@ -322,7 +324,9 @@ public class DungeonService implements Listener {
         troll = g;
         bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
         maxChances = START_CHANCES - difficulty;
-        chances = maxChances;
+        chancesOf.clear();
+        eliminated.clear();
+        for (Player pp : party) chancesOf.put(pp.getUniqueId(), maxChances);
         nextMelee = nextSlam = nextRock = System.currentTimeMillis() + 3000;
         casting = false;
         ai = new BukkitRunnable() {
@@ -540,27 +544,39 @@ public class DungeonService implements Listener {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    /** 副本內死亡：扣一次共用機會；還有機會就原地復活並無敵 2 秒，用完就判定失敗。回傳 true＝已處理。 */
+    /** 副本內死亡：扣自己的一次機會；還有機會就送復活室再回戰場，用完就被淘汰到休息區。全員都被淘汰才算失敗。回傳 true＝已處理。 */
     public boolean handleDeath(Player p) {
         if (!isInside(p)) return false;
-        chances--;
+        final java.util.UUID id = p.getUniqueId();
         PlayerData d = plugin.data().get(p);
-        if (chances > 0 && d != null) {
+        if (eliminated.contains(id)) {
+            // 在休息區裡又倒下（不該發生）：直接補滿血留在休息區
+            if (d != null) {
+                d.hp = d.maxHp();
+                d.invulnUntilMs = System.currentTimeMillis() + 6000;
+                plugin.stats().sync(p, d);
+            }
+            p.teleport(reviveCenter().clone().add(0.5, 0.2, 0.5));
+            return true;
+        }
+        int left = chancesOf.getOrDefault(id, maxChances) - 1;
+        chancesOf.put(id, left);
+        if (d != null) {
             d.hp = d.maxHp();
             d.invulnUntilMs = System.currentTimeMillis() + 6000;      // 傳送期間與復活後都不會被打
             plugin.stats().sync(p, d);
+        }
+        buildReviveRoom();
+        p.teleport(reviveCenter().clone().add(0.5, 0.2, 0.5));
+        if (left > 0) {
             for (Player q : inside()) {
-                q.sendMessage(Component.text(p.getName() + " 倒下了，被送往復活室。剩餘死亡機會：" + chances + "／" + maxChances,
-                        NamedTextColor.RED));
+                q.sendMessage(Component.text(p.getName() + " 倒下了，剩餘死亡機會：" + left + "／" + maxChances, NamedTextColor.RED));
             }
-            // 先送到復活室等 3 秒，再回到競技場入口
-            buildReviveRoom();
-            p.teleport(reviveCenter().clone().add(0.5, 0.2, 0.5));
-            p.sendMessage(Component.text("復活中……", NamedTextColor.GRAY));
+            p.sendMessage(Component.text("復活中……你的剩餘死亡機會：" + left + "／" + maxChances, NamedTextColor.GRAY));
             p.showTitle(net.kyori.adventure.title.Title.title(Component.text("倒下了", NamedTextColor.DARK_RED),
                     Component.text("3 秒後回到戰場", NamedTextColor.GRAY)));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isOnline() || !active()) return;
+                if (!p.isOnline() || !active() || eliminated.contains(id)) return;
                 p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
                 PlayerData dd = plugin.data().get(p);
                 if (dd != null) dd.invulnUntilMs = System.currentTimeMillis() + 2000;
@@ -581,13 +597,57 @@ public class DungeonService implements Listener {
                     }, opt)));
             return true;
         }
-        fail(p);
+        // 這位玩家的機會用完了：淘汰，留在休息區
+        eliminated.add(id);
+        for (Player q : inside()) {
+            q.sendMessage(Component.text(p.getName() + " 的死亡機會用完了，被送到休息區。", NamedTextColor.DARK_RED));
+        }
+        p.showTitle(net.kyori.adventure.title.Title.title(Component.text("死亡機會用完了", NamedTextColor.DARK_RED),
+                Component.text("你可以回主世界，或留在休息區等隊友", NamedTextColor.GRAY)));
+        openRest(p);
+        boolean allOut = true;
+        for (java.util.UUID u : origin.keySet()) {
+            Player q = Bukkit.getPlayer(u);
+            if (q != null && q.isOnline() && !eliminated.contains(u)) {
+                allOut = false;
+                break;
+            }
+        }
+        if (allOut) fail(p);
         return true;
+    }
+
+    /** 休息區的選單：回主世界（沒有獎勵）或留下。 */
+    private void openRest(Player p) {
+        var home = io.papermc.paper.registry.data.dialog.ActionButton.create(
+                Component.text("回主世界（放棄獎勵）", NamedTextColor.RED), null, 220,
+                io.papermc.paper.registry.data.dialog.action.DialogAction.customClick((view, aud) -> {
+                    if (aud instanceof Player who && isInside(who)) {
+                        sendBack(who);
+                        who.sendMessage(Component.text("你回到了主世界。", NamedTextColor.GRAY));
+                    }
+                }, net.kyori.adventure.text.event.ClickCallback.Options.builder().uses(1)
+                        .lifetime(java.time.Duration.ofMinutes(30)).build()));
+        var stay = io.papermc.paper.registry.data.dialog.ActionButton.create(
+                Component.text("留在休息區等隊友", NamedTextColor.GRAY), null, 220, null);
+        var dialog = io.papermc.paper.dialog.Dialog.create(b -> b.empty()
+                .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(Component.text("死亡機會用完了", NamedTextColor.DARK_RED))
+                        .canCloseWithEscape(true)
+                        .pause(false)
+                        .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
+                                Component.text("你的死亡機會用完了。隊友打贏的話，你拿不到這場的獎勵；全隊都倒下則攻堅失敗。", NamedTextColor.GRAY), 300)))
+                        .build())
+                .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(List.of(home, stay)).columns(1).build()));
+        p.showDialog(dialog);
     }
 
     /** 失敗：機會用完。全員送回主城，首領移除。 */
     private void fail(Player last) {
         List<Player> in = inside();
+        for (java.util.UUID u : new ArrayList<>(origin.keySet())) {
+            Player q = Bukkit.getPlayer(u);
+            if (q != null && q.isOnline() && !in.contains(q)) in.add(q);       // 休息區裡的人也一起送回
+        }
         if (!in.contains(last)) in.add(last);
         end(true);
         consumeFort();
@@ -600,7 +660,7 @@ public class DungeonService implements Listener {
                 plugin.stats().sync(q, d);
             }
             sendBack(q);
-            q.sendMessage(Component.text("攻堅失敗：死亡機會用完了。", NamedTextColor.DARK_RED));
+            q.sendMessage(Component.text("攻堅失敗：全隊的死亡機會都用完了。", NamedTextColor.DARK_RED));
         }
     }
 
@@ -624,6 +684,16 @@ public class DungeonService implements Listener {
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
             troll = null;
             consumeFort();
+            // 不在競技場裡的參加者（休息區、復活室裡）送回原位置，沒有獎勵
+            for (java.util.UUID u : new ArrayList<>(origin.keySet())) {
+                Player q = Bukkit.getPlayer(u);
+                if (q == null || !q.isOnline() || in.contains(q)) continue;
+                boolean out = eliminated.contains(u);
+                sendBack(q);
+                q.sendMessage(Component.text(out ? "隊友擊敗了首領，但你的死亡機會已用完，沒有這場的獎勵。"
+                        : "首領被擊敗了，但你當時不在戰場上，沒有這場的獎勵。", NamedTextColor.GRAY));
+            }
+            eliminated.clear();
             victory(in);
         }
 

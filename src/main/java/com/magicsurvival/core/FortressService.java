@@ -1,6 +1,13 @@
 package com.magicsurvival.core;
 
 import com.magicsurvival.MagicSurvivalPlugin;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -41,6 +48,7 @@ import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.function.Consumer;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -74,13 +82,6 @@ public class FortressService implements Listener {
         long confirmUntil;
         boolean started;
         int difficulty;
-    }
-
-    private static final class Holder implements InventoryHolder {
-        final Fort fort;
-        Inventory inv;
-        Holder(Fort f) { fort = f; }
-        @Override public Inventory getInventory() { return inv; }
     }
 
     private final MagicSurvivalPlugin plugin;
@@ -301,92 +302,193 @@ public class FortressService implements Listener {
             f.party.add(p.getUniqueId());
         }
         f.lockUntil = now + LOCK_IDLE_MS;
-        open(f, p);
+        openPanel(f, p);
     }
 
     private static Component t(String s, NamedTextColor c) {
         return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
     }
 
-    private static ItemStack item(Material m, String name, NamedTextColor c, String... lore) {
-        ItemStack it = new ItemStack(m);
-        ItemMeta meta = it.getItemMeta();
-        meta.displayName(t(name, c));
-        List<Component> ls = new ArrayList<>();
-        for (String s : lore) ls.add(t(s, NamedTextColor.GRAY));
-        meta.lore(ls);
-        it.setItemMeta(meta);
-        return it;
+    // ------------------------------------------------------------ 對話框介面（不用箱子）
+
+    private static final ClickCallback.Options OPT = ClickCallback.Options.builder()
+            .uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(10)).build();
+
+    private DialogAction act(Consumer<Player> run) {
+        return DialogAction.customClick((view, aud) -> {
+            if (!(aud instanceof Player pl)) return;
+            try {
+                run.accept(pl);
+            } catch (Throwable ex) {
+                pl.sendMessage(Component.text("介面錯誤：" + ex, NamedTextColor.RED));
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "要塞介面錯誤", ex);
+            }
+        }, OPT);
     }
 
-    private void open(Fort f, Player p) {
-        Holder h = new Holder(f);
-        h.inv = Bukkit.createInventory(h, 27, Component.text(name(f) + "要塞"));
-        render(h);
-        p.openInventory(h.inv);
+    private ActionButton btn(String label, NamedTextColor c, String tip, int w, Consumer<Player> run) {
+        return ActionButton.create(Component.text(label, c), tip == null ? null : Component.text(tip), w, act(run));
     }
 
-    private void render(Holder h) {
-        Fort f = h.fort;
-        Inventory inv = h.inv;
-        inv.clear();
-        inv.setItem(4, item(Material.IRON_BLOCK,
-                "要塞：" + name(f), NamedTextColor.GOLD, "首領階級：" + (f.boss.equals("minotaur") ? "紅" : "白") + "　元素：" + Elements.name(Elements.ofBoss(f.boss)), "難度：" + DungeonService.DIFF_NAME[f.difficulty], "全隊共用死亡機會：" + (6 - f.difficulty),
-                "首領血量每多一人 +50%"));
-        int slot = 10;
+    private void showDialog(Player p, Component title, List<Component> lines, List<ActionButton> bs, int cols,
+                            ActionButton exit, List<DialogInput> inputs) {
+        List<DialogBody> body = new ArrayList<>();
+        for (Component c : lines) body.add(DialogBody.plainMessage(c, 380));
+        var type = DialogType.multiAction(bs).columns(cols);
+        if (exit != null) type.exitAction(exit);
+        var base = DialogBase.builder(title.decoration(TextDecoration.BOLD, true))
+                .canCloseWithEscape(true).pause(false).body(body);
+        if (inputs != null && !inputs.isEmpty()) base.inputs(inputs);
+        p.showDialog(Dialog.create(b -> b.empty().base(base.build()).type(type.build())));
+    }
+
+    private static String bossTier(Fort f) {
+        return f.boss.equals("minotaur") ? "紅" : "白";
+    }
+
+    private List<Component> infoLines(Fort f) {
+        String el = Elements.ofBoss(f.boss);
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("首領：" + name(f) + "【" + Elements.name(el) + "】　階級：" + bossTier(f), Elements.color(el)));
+        lines.add(t("難度：" + DungeonService.DIFF_NAME[f.difficulty] + "　每人死亡機會：" + (6 - f.difficulty)
+                + "　首領血量每多一人 +50%", NamedTextColor.GRAY));
+        lines.add(t("隊伍（" + f.party.size() + "／" + MAX_PARTY + "）", NamedTextColor.YELLOW));
         for (UUID u : f.party) {
             Player m = Bukkit.getPlayer(u);
-            boolean lead = u.equals(f.leader);
-            boolean rd = f.ready.contains(u);
-            inv.setItem(slot++, item(Material.PLAYER_HEAD, m == null ? "（離線）" : m.getName(),
-                    lead ? NamedTextColor.GOLD : NamedTextColor.WHITE, lead ? "隊長" : "隊員", lead ? "" : (rd ? "已準備" : "尚未準備")));
+            String nm = m == null ? "（離線）" : m.getName();
+            if (u.equals(f.leader)) lines.add(t("　★ " + nm + "（隊長）", NamedTextColor.GOLD));
+            else if (f.ready.contains(u)) lines.add(t("　✔ " + nm + "　已準備", NamedTextColor.GREEN));
+            else lines.add(t("　✘ " + nm + "　尚未準備", NamedTextColor.RED));
         }
-        while (slot < 10 + MAX_PARTY) inv.setItem(slot++, item(Material.GRAY_STAINED_GLASS_PANE, "空位", NamedTextColor.DARK_GRAY));
-        inv.setItem(18, item(Material.PAPER, "邀請附近玩家", NamedTextColor.AQUA, "對 20 格內、不在副本與隊伍中的玩家",
-                "發出邀請（60 秒內有效）"));
-        boolean confirming = System.currentTimeMillis() < f.confirmUntil;
-        inv.setItem(22, confirming
-                ? item(Material.RED_CONCRETE, "再按一次確認出發", NamedTextColor.RED, "失敗將永久消耗這個要塞")
-                : item(Material.LIME_CONCRETE, "出發", NamedTextColor.GREEN, "全員需在入口 20 格內", "出發後入口立即失效"));
-        inv.setItem(20, item(Material.COMPARATOR, "難度：" + DungeonService.DIFF_NAME[f.difficulty], NamedTextColor.YELLOW,
-                "點擊切換（簡單／中等／困難／夢魘）", "死亡機會 " + (6 - f.difficulty) + "，首領血量 ×" + new double[]{1.0, 1.3, 1.7, 2.2}[f.difficulty]));
-        inv.setItem(26, item(Material.BARRIER, "關閉並解除鎖定", NamedTextColor.RED));
+        return lines;
     }
 
-    @EventHandler
-    public void onClick(InventoryClickEvent e) {
-        if (!(e.getInventory().getHolder() instanceof Holder h)) return;
-        e.setCancelled(true);
-        if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (e.getClickedInventory() != e.getInventory()) return;
-        Fort f = h.fort;
-        if (!p.getUniqueId().equals(f.leader)) return;
+    /** 隊長的面板。 */
+    private void openPanel(Fort f, Player p) {
+        if (!forts.containsKey(f.id) || f.started || !p.getUniqueId().equals(f.leader)) return;
         f.lockUntil = System.currentTimeMillis() + LOCK_IDLE_MS;
-        switch (e.getSlot()) {
-            case 18 -> invite(f, p);
-            case 20 -> {
-                f.difficulty = (f.difficulty + 1) % 4;
-                f.confirmUntil = 0;
-            }
-            case 22 -> start(f, p);
-            case 26 -> {
-                release(f);
-                p.closeInventory();
-                return;
-            }
-            default -> { return; }
+        boolean confirming = System.currentTimeMillis() < f.confirmUntil;
+        List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn("邀請附近玩家", NamedTextColor.AQUA, "列出 20 格內可以邀請的玩家", 170, who -> openNearby(f, who)));
+        bs.add(btn("輸入 ID 邀請", NamedTextColor.AQUA, "輸入玩家名稱，邀請任何在線的人", 170, who -> openIdInvite(f, who)));
+        bs.add(btn("難度：" + DungeonService.DIFF_NAME[f.difficulty], NamedTextColor.YELLOW,
+                "點擊切換（簡單／中等／困難／夢魘）", 170, who -> {
+                    f.difficulty = (f.difficulty + 1) % 4;
+                    f.confirmUntil = 0;
+                    openPanel(f, who);
+                }));
+        bs.add(btn("解散並關閉", NamedTextColor.RED, "解除鎖定，隊伍解散", 170, who -> {
+            release(f);
+            who.closeDialog();
+        }));
+        bs.add(confirming
+                ? btn("再按一次確認出發", NamedTextColor.RED, "失敗將永久消耗這個要塞", 350, who -> {
+                    start(f, who);
+                    if (!f.started) openPanel(f, who);
+                })
+                : btn("出發", NamedTextColor.GREEN, "全員需在入口 20 格內，出發後入口立即失效", 350, who -> {
+                    start(f, who);
+                    if (!f.started) openPanel(f, who);
+                }));
+        showDialog(p, Component.text(name(f) + "要塞", NamedTextColor.GOLD), infoLines(f), bs, 2,
+                btn("關閉（保留隊伍）", NamedTextColor.GRAY, null, 200, who -> { }), null);
+    }
+
+    /** 隊員的面板：準備、離開隊伍。 */
+    private void openMember(Fort f, Player p) {
+        if (!forts.containsKey(f.id) || f.started || !f.party.contains(p.getUniqueId())) return;
+        boolean rd = f.ready.contains(p.getUniqueId());
+        List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(rd ? "取消準備" : "準備", rd ? NamedTextColor.YELLOW : NamedTextColor.GREEN, null, 200, who -> {
+            toggleReady(f, who);
+            openMember(f, who);
+        }));
+        bs.add(btn("離開隊伍", NamedTextColor.RED, null, 200, who -> {
+            f.party.remove(who.getUniqueId());
+            f.ready.remove(who.getUniqueId());
+            who.sendMessage(Component.text("你離開了隊伍。", NamedTextColor.GRAY));
+            notifyLeader(f, Component.text(who.getName() + " 離開了隊伍。", NamedTextColor.YELLOW));
+            who.closeDialog();
+        }));
+        List<Component> lines = infoLines(f);
+        lines.add(0, t("隊長按出發前，所有隊員都要按「準備」。", NamedTextColor.GRAY));
+        showDialog(p, Component.text("要塞隊伍", NamedTextColor.GOLD), lines, bs, 1,
+                btn("關閉", NamedTextColor.GRAY, null, 200, who -> { }), null);
+    }
+
+    private void openNearby(Fort f, Player leader) {
+        List<ActionButton> bs = new ArrayList<>();
+        for (Player q : f.base.getWorld().getPlayers()) {
+            if (canInvite(f, q) != null || q.getLocation().distance(f.base) > START_RANGE) continue;
+            bs.add(btn(q.getName(), NamedTextColor.WHITE, null, 180, who -> {
+                String err = sendInvite(f, who, q);
+                who.sendMessage(Component.text(err == null ? "已邀請 " + q.getName() + "。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED));
+                openNearby(f, who);
+            }));
         }
-        render(h);
+        List<Component> lines = new ArrayList<>();
+        lines.add(t(bs.isEmpty() ? "附近沒有可以邀請的玩家。" : "點名字發出邀請（60 秒內有效）。", NamedTextColor.GRAY));
+        showDialog(leader, Component.text("邀請附近玩家", NamedTextColor.AQUA), lines, bs, 2,
+                btn("返回", NamedTextColor.GRAY, null, 200, who -> openPanel(f, who)), null);
     }
 
-    @EventHandler
-    public void onDrag(InventoryDragEvent e) {
-        if (e.getInventory().getHolder() instanceof Holder) e.setCancelled(true);
+    private void openIdInvite(Fort f, Player leader) {
+        DialogInput input = DialogInput.text("pid", Component.text("玩家名稱", NamedTextColor.WHITE)).width(260).maxLength(16).build();
+        ActionButton go = ActionButton.create(Component.text("邀請", NamedTextColor.GREEN), null, 200,
+                DialogAction.customClick((view, aud) -> {
+                    if (!(aud instanceof Player who)) return;
+                    String typed = view.getText("pid");
+                    String err;
+                    Player target = null;
+                    if (typed == null || typed.isBlank()) {
+                        err = "請輸入玩家名稱。";
+                    } else {
+                        for (Player q : Bukkit.getOnlinePlayers()) {
+                            if (q.getName().equalsIgnoreCase(typed.trim())) {
+                                target = q;
+                                break;
+                            }
+                        }
+                        err = target == null ? "找不到在線的玩家「" + typed.trim() + "」。" : sendInvite(f, who, target);
+                    }
+                    who.sendMessage(Component.text(err == null ? "已邀請 " + target.getName() + "。" : err,
+                            err == null ? NamedTextColor.GREEN : NamedTextColor.RED));
+                    openIdInvite(f, who);
+                }, OPT));
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("輸入對方的遊戲名稱（不分大小寫），對方必須在線、不在副本和其他隊伍裡。", NamedTextColor.GRAY));
+        showDialog(leader, Component.text("輸入 ID 邀請", NamedTextColor.AQUA), lines, List.of(go), 1,
+                btn("返回", NamedTextColor.GRAY, null, 200, who -> openPanel(f, who)), List.of(input));
     }
 
-    @EventHandler
-    public void onClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
-        // 關掉面板不解鎖（隊伍與邀請保留，閒置逾時自動解鎖）
+    /** 這個人現在能不能被邀請？可以回傳 null，不行回傳原因。 */
+    private String canInvite(Fort f, Player q) {
+        if (f.party.contains(q.getUniqueId())) return q.getName() + " 已經在隊伍裡。";
+        if (f.party.size() >= MAX_PARTY) return "隊伍已滿。";
+        if (plugin.dungeon().isInside(q) || inAnyParty(q)) return q.getName() + " 現在不能加入（在副本或其他隊伍）。";
+        return null;
+    }
+
+    private String sendInvite(Fort f, Player leader, Player q) {
+        String why = canInvite(f, q);
+        if (why != null) return why;
+        Component accept = Component.text("[接受]", NamedTextColor.GREEN, TextDecoration.BOLD)
+                .clickEvent(ClickEvent.callback(aud -> {
+                    if (aud instanceof Player pl) join(f, pl);
+                }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofSeconds(60)).build()));
+        q.sendMessage(Component.text(leader.getName() + " 邀請你攻堅" + name(f) + "要塞。", NamedTextColor.GOLD)
+                .append(Component.text(" ")).append(accept).append(Component.text("（60 秒內有效）", NamedTextColor.GRAY)));
+        return null;
+    }
+
+    /** 通知隊長，附一個開啟面板的按鈕。 */
+    private void notifyLeader(Fort f, Component msg) {
+        Player l = f.leader == null ? null : Bukkit.getPlayer(f.leader);
+        if (l == null) return;
+        l.sendMessage(msg.append(Component.text(" ")).append(Component.text("[開啟面板]", NamedTextColor.AQUA, TextDecoration.BOLD)
+                .clickEvent(ClickEvent.callback(aud -> {
+                    if (aud instanceof Player pl) openPanel(f, pl);
+                }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(2)).build()))));
     }
 
     private void release(Fort f) {
@@ -394,24 +496,6 @@ public class FortressService implements Listener {
         f.party.clear();
         f.ready.clear();
         f.confirmUntil = 0;
-    }
-
-    private void invite(Fort f, Player leader) {
-        int n = 0;
-        for (Player q : f.base.getWorld().getPlayers()) {
-            if (f.party.contains(q.getUniqueId())) continue;
-            if (q.getLocation().distance(f.base) > START_RANGE) continue;
-            if (plugin.dungeon().isInside(q) || inAnyParty(q)) continue;
-            n++;
-            Component accept = Component.text("[接受]", NamedTextColor.GREEN, TextDecoration.BOLD)
-                    .clickEvent(ClickEvent.callback(aud -> {
-                        if (!(aud instanceof Player pl)) return;
-                        join(f, pl);
-                    }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofSeconds(60)).build()));
-            q.sendMessage(Component.text(leader.getName() + " 邀請你攻堅" + name(f) + "要塞。", NamedTextColor.GOLD)
-                    .append(Component.text(" ")).append(accept).append(Component.text("（60 秒內有效）", NamedTextColor.GRAY)));
-        }
-        leader.sendMessage(Component.text(n == 0 ? "附近沒有可邀請的玩家。" : "已邀請 " + n + " 位玩家。", NamedTextColor.YELLOW));
     }
 
     private boolean inAnyParty(Player q) {
@@ -433,17 +517,9 @@ public class FortressService implements Listener {
             return;
         }
         f.party.add(p.getUniqueId());
-        p.sendMessage(Component.text("你加入了隊伍。準備好了就按：", NamedTextColor.GREEN)
-                .append(Component.text("[準備]", NamedTextColor.AQUA, TextDecoration.BOLD)
-                        .clickEvent(ClickEvent.callback(aud -> {
-                            if (aud instanceof Player pl) toggleReady(f, pl);
-                        }, ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(10)).build())))
-                .append(Component.text("（再按一次取消）", NamedTextColor.GRAY)));
-        Player leader = Bukkit.getPlayer(f.leader);
-        if (leader != null) {
-            leader.sendMessage(Component.text(p.getName() + " 加入了隊伍。", NamedTextColor.GREEN));
-            if (leader.getOpenInventory().getTopInventory().getHolder() instanceof Holder h && h.fort == f) render(h);
-        }
+        p.sendMessage(Component.text("你加入了隊伍。", NamedTextColor.GREEN));
+        notifyLeader(f, Component.text(p.getName() + " 加入了隊伍。", NamedTextColor.GREEN));
+        openMember(f, p);
     }
 
     private void toggleReady(Fort f, Player p) {
@@ -454,11 +530,7 @@ public class FortressService implements Listener {
         boolean now = f.ready.add(p.getUniqueId());
         if (!now) f.ready.remove(p.getUniqueId());
         p.sendMessage(Component.text(now ? "你已準備。" : "你取消了準備。", now ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
-        Player leader = f.leader == null ? null : Bukkit.getPlayer(f.leader);
-        if (leader != null) {
-            leader.sendMessage(Component.text(p.getName() + (now ? " 準備好了。" : " 取消了準備。"), now ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
-            if (leader.getOpenInventory().getTopInventory().getHolder() instanceof Holder h && h.fort == f) render(h);
-        }
+        notifyLeader(f, Component.text(p.getName() + (now ? " 準備好了。" : " 取消了準備。"), now ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
     }
 
     private void start(Fort f, Player leader) {
@@ -498,6 +570,6 @@ public class FortressService implements Listener {
             return;
         }
         f.started = true;      // 入口立即失效
-        leader.closeInventory();
+        leader.closeDialog();
     }
 }
