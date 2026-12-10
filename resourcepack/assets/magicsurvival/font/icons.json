@@ -1,0 +1,175 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_ember_pillar.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_blast.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_meteor.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_meteor_shower.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_fire_dash.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_detonate.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_spell_mastery.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_element_boost.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_crit_rate.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_crit_damage.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_vitality.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_guard.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_cooldown.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_mana_cap.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_mana_regen.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_mana_save.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_range.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:item/skill_move_speed.png",
+   "ascent": 11,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/banner.png",
+   "ascent": 9,
+   "height": 14,
+   "chars": [
+    ""
+   ]
+  }
+ ]
+}

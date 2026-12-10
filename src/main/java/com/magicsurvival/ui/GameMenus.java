@@ -34,6 +34,12 @@ public class GameMenus implements Listener {
     private static final ClickCallback.Options OPT = ClickCallback.Options.builder()
             .uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(30)).build();
 
+    /** 字型圖示順序，必須和 tools/gen_dialog_art.py 的 ICON_IDS 一致。 */
+    private static final List<String> ICON_IDS = List.of("ember_pillar", "blast", "meteor", "meteor_shower", "fire_dash", "detonate",
+            "spell_mastery", "element_boost", "crit_rate", "crit_damage", "vitality", "guard",
+            "cooldown", "mana_cap", "mana_regen", "mana_save", "range", "move_speed");
+    private static final net.kyori.adventure.key.Key ICON_FONT = net.kyori.adventure.key.Key.key("magicsurvival", "icons");
+
     private final MagicSurvivalPlugin plugin;
     private final InventoryStash legacy;
 
@@ -78,7 +84,25 @@ public class GameMenus implements Listener {
     }
 
     private ActionButton btn(Player p, String label, NamedTextColor color, String tip, int width, Consumer<Player> run) {
-        return ActionButton.create(Component.text(label, color), tip == null ? null : Component.text(tip), width, act(p, run));
+        return btn(p, Component.text(label, color), tip, width, run);
+    }
+
+    private ActionButton btn(Player p, Component label, String tip, int width, Consumer<Player> run) {
+        return ActionButton.create(label, tip == null ? null : Component.text(tip), width, act(p, run));
+    }
+
+    /** 有載入材質包時回傳圖示字元加一個空格，否則回傳空字串。 */
+    private Component ico(Player p, String id) {
+        int i = ICON_IDS.indexOf(id);
+        if (i < 0 || !plugin.stats().usesOrb(p)) return Component.empty();
+        return Component.text(Character.toString(0xE900 + i)).font(ICON_FONT).color(NamedTextColor.WHITE)
+                .shadowColor(net.kyori.adventure.text.format.ShadowColor.none()).append(Component.text(" "));
+    }
+
+    private Component banner(Player p) {
+        if (!plugin.stats().usesOrb(p)) return Component.empty();
+        return Component.text(" ".repeat(30) + Character.toString(0xE9F0)).font(ICON_FONT).color(NamedTextColor.WHITE)
+                .shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
     }
 
     private static String bar(int lv, int max) {
@@ -91,6 +115,8 @@ public class GameMenus implements Listener {
 
     private void show(Player p, Component title, List<Component> lines, List<ActionButton> buttons, int columns, ActionButton exit) {
         List<DialogBody> body = new ArrayList<>();
+        Component bn = banner(p);
+        if (!bn.equals(Component.empty())) body.add(DialogBody.plainMessage(bn, 420));
         for (Component c : lines) body.add(DialogBody.plainMessage(c, 420));
         var type = DialogType.multiAction(buttons).columns(columns);
         if (exit != null) type.exitAction(exit);
@@ -144,7 +170,8 @@ public class GameMenus implements Listener {
                 max += Talents.MAX_LEVEL;
             }
             final String c = cat;
-            bs.add(btn(p, cat + "　" + used + "／" + max, used > 0 ? NamedTextColor.GOLD : NamedTextColor.WHITE,
+            String first = Talents.inCategory(cat).get(0).id();
+            bs.add(btn(p, ico(p, first).append(Component.text(cat + "　" + used + "／" + max, used > 0 ? NamedTextColor.GOLD : NamedTextColor.WHITE)),
                     "進入「" + cat + "」加點", 150, who -> openTalentCategory(who, c)));
         }
         bs.add(btn(p, "重置全部天賦（測試版免費）", NamedTextColor.RED, "退回所有已加的點數", 150, who -> {
@@ -166,10 +193,11 @@ public class GameMenus implements Listener {
         List<ActionButton> bs = new ArrayList<>();
         for (Talents.Def def : Talents.inCategory(cat)) {
             int lv = d.tl(def.id());
-            lines.add(t(def.name() + "　" + bar(lv, Talents.MAX_LEVEL) + "　" + lv + "／" + Talents.MAX_LEVEL
-                    + "　每級：" + def.perLevel(), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY));
+            lines.add(ico(p, def.id()).append(t(def.name() + "　" + bar(lv, Talents.MAX_LEVEL) + "　" + lv + "／" + Talents.MAX_LEVEL
+                    + "　每級：" + def.perLevel(), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY)));
             final String id = def.id();
-            bs.add(btn(p, "＋ " + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL, lv >= Talents.MAX_LEVEL ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD,
+            bs.add(btn(p, ico(p, def.id()).append(Component.text("＋ " + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+                            lv >= Talents.MAX_LEVEL ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
                     "每級：" + def.perLevel(), 190, who -> {
                         PlayerData dd = plugin.data().get(who);
                         if (dd == null) return;
@@ -219,7 +247,7 @@ public class GameMenus implements Listener {
         for (Skills.Def def : Skills.all(d.element)) {
             int lv = d.skillLevel(def.id());
             final String id = def.id();
-            bs.add(btn(p, def.name() + (lv > 0 ? "　Lv " + lv : "　未解鎖"), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY,
+            bs.add(btn(p, ico(p, id).append(Component.text(def.name() + (lv > 0 ? "　Lv " + lv : "　未解鎖"), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY)),
                     def.desc(), 150, who -> openSkill(who, id)));
         }
         show(p, Component.text("技能（元素：火）", NamedTextColor.GOLD), lines, bs, 3, null);
