@@ -403,6 +403,11 @@ public class CombatService {
         w.playSound(eye, Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
         double blastR = 1.5 * am + d.rangeBonus() * 0.3;
         double spread = Math.min(70.0, 9.0 * (n - 1));
+        // 第一人稱視角的起點偏移與近距離無粒子範圍（可在 config.yml 的 fireball 底下調整）
+        final double offR = plugin.getConfig().getDouble("fireball.offset-right", 0.35);
+        final double offD = plugin.getConfig().getDouble("fireball.offset-down", 0.28);
+        final double offF = plugin.getConfig().getDouble("fireball.offset-forward", 0.6);
+        final double clearD = plugin.getConfig().getDouble("fireball.clear-distance", 2.0);
         // 這一次施放裡，每個目標只會被命中一次（所有投射物共用）
         final java.util.Set<java.util.UUID> hitOnce = new java.util.HashSet<>();
         for (int i = 0; i < n; i++) {
@@ -411,8 +416,14 @@ public class CombatService {
             double rad = Math.toRadians(off);
             double cx = Math.cos(rad), sx = Math.sin(rad);
             Vector shot = new Vector(dir.getX() * cx - dir.getZ() * sx, dir.getY(), dir.getX() * sx + dir.getZ() * cx).normalize();
+            // 起點偏到右手側偏下，多顆再左右錯開，避免第一人稱時擋住準心
+            Vector right = dir.clone().crossProduct(new Vector(0, 1, 0));
+            if (right.lengthSquared() < 1e-6) right = new Vector(1, 0, 0);
+            right.normalize();
+            double lat = offR + (n == 1 ? 0 : (i - (n - 1) / 2.0) * 0.14);
+            Location startPos = eye.clone().add(right.multiply(lat)).add(0, -offD, 0).add(shot.clone().multiply(offF));
             new BukkitRunnable() {
-                final Location pos = eye.clone().add(shot.clone().multiply(0.8));
+                final Location pos = startPos.clone();
                 int ticks = 0;
 
                 @Override
@@ -423,8 +434,13 @@ public class CombatService {
                     }
                     for (int k = 0; k < 2; k++) {
                         pos.add(shot.clone().multiply(0.7));
-                        w.spawnParticle(Particle.FLAME, pos, 4, 0.08, 0.08, 0.08, 0.01);
-                        w.spawnParticle(Particle.SMOKE, pos, 1, 0.05, 0.05, 0.05, 0.0);
+                        // 剛出手的前幾格不放粒子，之後才漸漸變多，畫面中央不會被糊住
+                        double dist2 = pos.distanceSquared(eye);
+                        if (dist2 > clearD * clearD) {
+                            int cnt = dist2 > (clearD + 1.8) * (clearD + 1.8) ? 3 : 1;
+                            w.spawnParticle(Particle.FLAME, pos, cnt, 0.05, 0.05, 0.05, 0.01);
+                            if (cnt > 1) w.spawnParticle(Particle.SMOKE, pos, 1, 0.04, 0.04, 0.04, 0.0);
+                        }
                         LivingEntity hit = null;
                         for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.9)) {
                             if (dmg().isTarget(e) && !hitOnce.contains(e.getUniqueId())) {
