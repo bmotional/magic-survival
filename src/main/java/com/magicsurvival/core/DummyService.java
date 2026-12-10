@@ -35,7 +35,7 @@ public final class DummyService implements Listener {
     public static List<String> kinds() {
         java.util.ArrayList<String> out = new java.util.ArrayList<>();
         out.add("none");
-        out.addAll(Elements.RING);
+        out.addAll(Elements.ALL);
         return out;
     }
 
@@ -43,10 +43,10 @@ public final class DummyService implements Listener {
         return switch (el) {
             case "fire" -> Material.BLAZE_SPAWN_EGG;
             case "ice" -> Material.STRAY_SPAWN_EGG;
-            case "wind" -> Material.BREEZE_SPAWN_EGG;
-            case "rock" -> Material.ARMADILLO_SPAWN_EGG;
             case "lightning" -> Material.CREEPER_SPAWN_EGG;
+            case "earth" -> Material.ARMADILLO_SPAWN_EGG;
             case "poison" -> Material.CAVE_SPIDER_SPAWN_EGG;
+            case "summon" -> Material.EVOKER_SPAWN_EGG;
             default -> Material.HUSK_SPAWN_EGG;
         };
     }

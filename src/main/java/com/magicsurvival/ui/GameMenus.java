@@ -567,7 +567,7 @@ public class GameMenus implements Listener {
     public void openDummyEggs(Player p) {
         List<Component> lines = new ArrayList<>();
         lines.add(t("點一下拿一顆蛋，對地面右鍵生成不會動的訓練假人。用來測試元素相剋。", NamedTextColor.GRAY));
-        lines.add(t("相剋環：火 → 冰 → 風 → 岩 → 雷 → 毒 → 火（左邊剋右邊）", NamedTextColor.YELLOW));
+        lines.add(t("相剋是雙向的：火 ↔ 冰、雷 ↔ 地，互剋的雙方對彼此傷害都 +25%；毒、召喚中立", NamedTextColor.YELLOW));
         List<ActionButton> bs = new ArrayList<>();
         for (String el : com.magicsurvival.core.DummyService.kinds()) {
             NamedTextColor c = el.equals("none") ? NamedTextColor.YELLOW : com.magicsurvival.core.Elements.color(el);

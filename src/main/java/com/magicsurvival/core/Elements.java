@@ -3,24 +3,23 @@ package com.magicsurvival.core;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.List;
+import java.util.Map;
 
 /**
- * 元素與相剋規則（設計書【草稿】，數值皆為暫定）。
- * 相剋是一個環：火 → 冰 → 風 → 岩 → 雷 → 毒 → 火（箭頭左邊剋右邊）。
+ * 元素與相剋規則（設計書【定稿】：相剋是雙向的）。
+ * 火與冰、雷與地互相克制，雙方對彼此的傷害都提高（暫訂 +25%）；毒、召喚中立。
  * 攻擊端看「技能本身的元素」，受擊端看「玩家的主修元素」。
  */
 public final class Elements {
-    /** 相剋環的順序：每個元素剋它後面的那一個。 */
-    public static final List<String> RING = List.of("fire", "ice", "wind", "rock", "lightning", "poison");
+    /** 全部元素。 */
+    public static final List<String> ALL = List.of("fire", "ice", "lightning", "earth", "poison", "summon");
     /** 目前做出來、玩家可以當主修的元素。 */
     public static final List<String> PLAYABLE = List.of("fire", "ice");
+    /** 互相克制的配對。 */
+    private static final Map<String, String> OPPOSE = Map.of("fire", "ice", "ice", "fire", "lightning", "earth", "earth", "lightning");
 
-    /** 技能打到被剋制的目標。 */
-    public static final double ATTACK_WEAK = 1.25;
-    /** 首領的元素剋你的主修元素時，你受到的傷害。 */
-    public static final double INCOMING_WEAK = 1.25;
-    /** 你的主修元素剋首領的元素時，你受到的傷害。 */
-    public static final double INCOMING_RESIST = 0.80;
+    /** 互剋的雙方，對彼此的傷害倍率（暫定）。 */
+    public static final double OPPOSED = 1.25;
     /** 主修元素相同的寶石魔力消耗。 */
     public static final double MANA_SAME = 0.90;
     /** 跨元素寶石的魔力消耗。 */
@@ -28,11 +27,11 @@ public final class Elements {
 
     private Elements() {}
 
-    /** 首領的元素（暫定）：巨魔＝冰（北歐霜巨人系），彌諾陶洛斯＝風。 */
+    /** 首領的元素（暫定）：巨魔＝冰（北歐霜巨人系），彌諾陶洛斯＝地。 */
     public static String ofBoss(String bossId) {
         return switch (bossId == null ? "" : bossId) {
             case "troll" -> "ice";
-            case "minotaur" -> "wind";
+            case "minotaur" -> "earth";
             default -> "";
         };
     }
@@ -41,10 +40,10 @@ public final class Elements {
         return switch (el == null ? "" : el) {
             case "fire" -> "火";
             case "ice" -> "冰";
-            case "wind" -> "風";
-            case "rock" -> "岩";
             case "lightning" -> "雷";
+            case "earth" -> "地";
             case "poison" -> "毒";
+            case "summon" -> "召喚";
             default -> "無";
         };
     }
@@ -53,30 +52,27 @@ public final class Elements {
         return switch (el == null ? "" : el) {
             case "fire" -> NamedTextColor.GOLD;
             case "ice" -> NamedTextColor.AQUA;
-            case "wind" -> NamedTextColor.GREEN;
-            case "rock" -> NamedTextColor.GRAY;
             case "lightning" -> NamedTextColor.YELLOW;
+            case "earth" -> NamedTextColor.GRAY;
             case "poison" -> NamedTextColor.DARK_GREEN;
+            case "summon" -> NamedTextColor.LIGHT_PURPLE;
             default -> NamedTextColor.WHITE;
         };
     }
 
-    /** a 剋 b？ */
-    public static boolean beats(String a, String b) {
-        int i = RING.indexOf(a);
-        return i >= 0 && RING.get((i + 1) % RING.size()).equals(b);
+    /** a 和 b 是互相克制的一對嗎？（雙向，所以順序不重要。） */
+    public static boolean opposed(String a, String b) {
+        return a != null && b != null && b.equals(OPPOSE.get(a));
     }
 
     /** 技能（元素 skillEl）打向目標（元素 targetEl）的傷害倍率；目標沒有元素就是 1。 */
     public static double attack(String skillEl, String targetEl) {
-        return beats(skillEl, targetEl) ? ATTACK_WEAK : 1.0;
+        return opposed(skillEl, targetEl) ? OPPOSED : 1.0;
     }
 
-    /** 首領（元素 bossEl）打到玩家（主修 playerEl）的傷害倍率。 */
+    /** 首領（元素 bossEl）打到玩家（主修 playerEl）的傷害倍率：互剋時雙方對彼此都加成。 */
     public static double incoming(String bossEl, String playerEl) {
-        if (beats(bossEl, playerEl)) return INCOMING_WEAK;
-        if (beats(playerEl, bossEl)) return INCOMING_RESIST;
-        return 1.0;
+        return opposed(bossEl, playerEl) ? OPPOSED : 1.0;
     }
 
     /** 寶石元素與主修元素的魔力倍率。還沒選主修時不加不減。 */

@@ -238,7 +238,7 @@ public class DungeonService implements Listener {
         }
     }
 
-    /** 首領傷害玩家：依首領元素與玩家主修元素相剋調整（剋你 ×1.25、被你剋 ×0.8）。 */
+    /** 首領傷害玩家：首領元素與玩家主修元素互剋時 ×1.25（雙向，你打它也 ×1.25）。 */
     private void hurt(Player p, double amount) {
         PlayerData pd = plugin.data().get(p);
         double mult = pd == null ? 1.0 : Elements.incoming(Elements.ofBoss(bossId), pd.element);
@@ -291,7 +291,7 @@ public class DungeonService implements Listener {
             String be = Elements.ofBoss(bossId);
             PlayerData pdd = plugin.data().get(p);
             double inc = pdd == null ? 1.0 : Elements.incoming(be, pdd.element);
-            String note = inc > 1.0 ? "　你的主修被剋制，受到的傷害 +25%" : inc < 1.0 ? "　你的主修剋制它，受到的傷害 −20%" : "";
+            String note = inc > 1.0 ? "　你的主修和它互相克制，你受到的傷害 +25%（你打它也 +25%）" : "";
             p.sendMessage(Component.text("首領元素：" + Elements.name(be) + note, Elements.color(be)));
         }
         boolean mino = bossId.equals("minotaur");
