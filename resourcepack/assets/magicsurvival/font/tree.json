@@ -1,0 +1,2093 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_8.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_9.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_10.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_11.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_12.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_13.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_14.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_15.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_16.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_17.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_18.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_19.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_20.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_0_21.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_8.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_9.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_10.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_11.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_12.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_13.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_14.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_15.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_16.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_17.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_18.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_19.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_20.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_1_21.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_8.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_9.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_10.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_11.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_12.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_13.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_14.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_15.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_16.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_17.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_18.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_19.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_20.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_2_21.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_8.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_9.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_10.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_11.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_12.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_13.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_14.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_15.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_16.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_17.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_18.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_19.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_20.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_3_21.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_8.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_9.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_10.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_11.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_12.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_13.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_14.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_15.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_16.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_17.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_18.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_19.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_20.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_4_21.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_8.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_9.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_10.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_11.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_12.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_13.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_14.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_15.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_16.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_17.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_18.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_19.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_20.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_5_21.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_6_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_7_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_8_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_9_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_10_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_11_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_12_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_13_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_14_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_15_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_16_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_0.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_1.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_2.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_3.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_4.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_5.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_6.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_17_7.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_ring.png",
+   "ascent": 7,
+   "height": 27,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_conn_dim.png",
+   "ascent": 7,
+   "height": 9,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "magicsurvival:font/tn_conn_gold.png",
+   "ascent": 7,
+   "height": 9,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "space",
+   "advances": {
+    "": 6,
+    "": -28,
+    "": 28,
+    "": 108,
+    " ": 4
+   }
+  }
+ ]
+}

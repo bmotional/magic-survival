@@ -40,6 +40,9 @@ public class GameMenus implements Listener {
             "cooldown", "mana_cap", "mana_regen", "mana_save", "range", "move_speed");
     private static final net.kyori.adventure.key.Key ICON_FONT = net.kyori.adventure.key.Key.key("magicsurvival", "icons");
 
+    /** 技能樹的三條線（由上到下）；連線只是視覺。 */
+    private static final String[][] SKILL_LINES = {{"ember_pillar", "blast"}, {"fire_dash", "detonate"}, {"meteor", "meteor_shower"}};
+
     private final MagicSurvivalPlugin plugin;
     private final InventoryStash legacy;
 
@@ -105,10 +108,6 @@ public class GameMenus implements Listener {
                 .shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
     }
 
-    private static String bar(int lv, int max) {
-        return "■".repeat(lv) + "□".repeat(Math.max(0, max - lv));
-    }
-
     private static String fmt(double v) {
         return v == Math.rint(v) ? String.valueOf((long) v) : String.format("%.2f", v);
     }
@@ -152,26 +151,41 @@ public class GameMenus implements Listener {
 
     // ------------------------------------------------------------ 天賦
 
+    private Component talentPicture(PlayerData d, String selected) {
+        List<List<TreePicture.Cell>> cols = new ArrayList<>();
+        for (String cat : Talents.CATEGORIES) {
+            List<TreePicture.Cell> col = new ArrayList<>();
+            for (Talents.Def def : Talents.inCategory(cat)) {
+                int lv = d.tl(def.id());
+                boolean open = Talents.unlocked(d, def.id());
+                col.add(new TreePicture.Cell(def.id(), TreePicture.variant(lv, open), open));
+            }
+            cols.add(col);
+        }
+        return TreePicture.build(cols, selected);
+    }
+
+    private String talentHeader(PlayerData d) {
+        return "修為　可用 " + d.xpAvailable() + " 點　已用 " + d.talentPointsUsed() + "／" + d.xpTotal + "（上限 " + PlayerData.XP_CAP + "）";
+    }
+
     public void openTalents(Player p) {
         if (!ready(p)) return;
         PlayerData d = plugin.data().get(p);
+        boolean pack = plugin.stats().usesOrb(p);
         List<Component> lines = new ArrayList<>();
-        lines.add(t("修為　已用 " + d.talentPointsUsed() + "／" + d.xpTotal + "　可用 " + d.xpAvailable() + " 點（上限 " + PlayerData.XP_CAP + "）", NamedTextColor.GREEN));
-        lines.add(t("生命 " + fmt(d.maxHp()) + "　魔力 " + fmt(d.maxMana()) + "（每秒回 " + fmt(d.manaRegen()) + "）　平 A " + fmt(d.baseAttack())
-                + "　元素 ×" + fmt(d.elementMult()), NamedTextColor.GRAY));
-        lines.add(t("暴擊 " + fmt(d.critChance() * 100) + "%　爆傷 ×" + fmt(d.critMult()) + "　受傷 ×" + fmt(d.takenMult())
-                + "　冷卻 ×" + fmt(d.cooldownMult()) + "　耗魔 ×" + fmt(d.manaCostMult()), NamedTextColor.GRAY));
-        lines.add(t("範圍 +" + fmt(d.rangeBonus()) + " 格　移速 +" + fmt(d.moveSpeedBonus() * 100) + "%", NamedTextColor.GRAY));
+        lines.add(t(talentHeader(d), NamedTextColor.GREEN));
+        if (pack) lines.add(talentPicture(d, null));
+        lines.add(t("生命 " + fmt(d.maxHp()) + "　魔力 " + fmt(d.maxMana()) + "（每秒 " + fmt(d.manaRegen()) + "）　平 A " + fmt(d.baseAttack())
+                + "　元素 ×" + fmt(d.elementMult()) + "　暴擊 " + fmt(d.critChance() * 100) + "% ×" + fmt(d.critMult()), NamedTextColor.GRAY));
+        lines.add(t("受傷 ×" + fmt(d.takenMult()) + "　冷卻 ×" + fmt(d.cooldownMult()) + "　耗魔 ×" + fmt(d.manaCostMult())
+                + "　範圍 +" + fmt(d.rangeBonus()) + "　移速 +" + fmt(d.moveSpeedBonus() * 100) + "%", NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
         for (String cat : Talents.CATEGORIES) {
-            int used = 0, max = 0;
-            for (Talents.Def def : Talents.inCategory(cat)) {
-                used += d.tl(def.id());
-                max += Talents.MAX_LEVEL;
-            }
+            int used = 0;
+            for (Talents.Def def : Talents.inCategory(cat)) used += d.tl(def.id());
             final String c = cat;
-            String first = Talents.inCategory(cat).get(0).id();
-            bs.add(btn(p, ico(p, first).append(Component.text(cat + "　" + used + "／" + max, used > 0 ? NamedTextColor.GOLD : NamedTextColor.WHITE)),
+            bs.add(btn(p, cat + "　" + used + " 點", used > 0 ? NamedTextColor.GOLD : NamedTextColor.WHITE,
                     "進入「" + cat + "」加點", 150, who -> openTalentCategory(who, c)));
         }
         bs.add(btn(p, "重置全部天賦（測試版免費）", NamedTextColor.RED, "退回所有已加的點數", 150, who -> {
@@ -182,35 +196,32 @@ public class GameMenus implements Listener {
             plugin.stats().sync(who, dd);
             openTalents(who);
         }));
-        show(p, Component.text("天賦", NamedTextColor.GOLD), lines, bs, 3, null);
+        show(p, Component.text("天賦樹", NamedTextColor.GOLD), lines, bs, 3, null);
     }
 
     private void openTalentCategory(Player p, String cat) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
+        boolean pack = plugin.stats().usesOrb(p);
         List<Component> lines = new ArrayList<>();
-        lines.add(t("【" + cat + "】　可用修為 " + d.xpAvailable() + " 點", NamedTextColor.GREEN));
+        lines.add(t(talentHeader(d), NamedTextColor.GREEN));
+        if (pack) lines.add(talentPicture(d, null));
+        lines.add(t("【" + cat + "】", NamedTextColor.YELLOW));
         List<ActionButton> bs = new ArrayList<>();
         for (Talents.Def def : Talents.inCategory(cat)) {
             int lv = d.tl(def.id());
-            lines.add(ico(p, def.id()).append(t(def.name() + "　" + bar(lv, Talents.MAX_LEVEL) + "　" + lv + "／" + Talents.MAX_LEVEL
-                    + "　每級：" + def.perLevel(), lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY)));
-            Object[] req = Talents.prereq(def.id());
-            boolean locked = req != null && d.tl((String) req[0]) < (int) req[1];
-            if (req != null) {
-                lines.add(t("　　需要：" + Talents.get((String) req[0]).name() + " " + req[1] + " 級" + (locked ? "（未達成）" : "（已達成）"),
-                        locked ? NamedTextColor.RED : NamedTextColor.DARK_GREEN));
-            }
+            boolean open = Talents.unlocked(d, def.id());
+            lines.add(t(def.name() + "　" + lv + "／" + Talents.MAX_LEVEL + "　每級：" + def.perLevel()
+                    + (open ? "" : "　（需要本分支較低層已投入 " + Talents.need(def.id()) + " 點，目前 " + Talents.pointsBelow(d, def.id()) + "）"),
+                    !open ? NamedTextColor.RED : lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY));
             final String id = def.id();
-            bs.add(btn(p, ico(p, def.id()).append(Component.text((locked ? "✖ " : "＋ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
-                            lv >= Talents.MAX_LEVEL || locked ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
+            bs.add(btn(p, ico(p, def.id()).append(Component.text((open ? "＋ " : "✖ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
+                            lv >= Talents.MAX_LEVEL || !open ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
                     "每級：" + def.perLevel(), 190, who -> {
                         PlayerData dd = plugin.data().get(who);
                         if (dd == null) return;
                         int cur = dd.tl(id);
-                        Object[] rq = Talents.prereq(id);
-                        if (rq != null && dd.tl((String) rq[0]) < (int) rq[1]) who.sendMessage(t("需要先把「" + Talents.get((String) rq[0]).name()
-                                + "」升到 " + rq[1] + " 級。", NamedTextColor.RED));
+                        if (!Talents.unlocked(dd, id)) who.sendMessage(t("要先在本分支較低層投入 " + Talents.need(id) + " 點。", NamedTextColor.RED));
                         else if (cur >= Talents.MAX_LEVEL) who.sendMessage(t("已經是最高等級。", NamedTextColor.GRAY));
                         else if (dd.xpAvailable() <= 0) who.sendMessage(t("修為點數不足。", NamedTextColor.RED));
                         else {
@@ -225,16 +236,20 @@ public class GameMenus implements Listener {
                 PlayerData dd = plugin.data().get(who);
                 if (dd == null) return;
                 int cur = dd.tl(id);
+                if (cur <= 0) {
+                    openTalentCategory(who, cat);
+                    return;
+                }
+                dd.talents.put(id, cur - 1);                    // 先試退，若讓高層失去解鎖資格就還原
                 String blocker = null;
-                for (String dep : Talents.dependents(id)) {
-                    Object[] rq = Talents.prereq(dep);
-                    if (dd.tl(dep) > 0 && cur - 1 < (int) rq[1]) blocker = Talents.get(dep).name();
+                for (Talents.Def other : Talents.inCategory(cat)) {
+                    if (dd.tl(other.id()) > 0 && !Talents.unlocked(dd, other.id())) blocker = other.name();
                 }
                 if (blocker != null) {
-                    who.sendMessage(t("不能再退：「" + blocker + "」還依賴這個天賦的等級，請先退掉它。", NamedTextColor.RED));
-                } else if (cur > 0) {
-                    if (cur == 1) dd.talents.remove(id);
-                    else dd.talents.put(id, cur - 1);
+                    dd.talents.put(id, cur);
+                    who.sendMessage(t("不能再退：「" + blocker + "」需要這裡的點數才能維持，請先退掉它。", NamedTextColor.RED));
+                } else {
+                    if (cur - 1 == 0) dd.talents.remove(id);
                     dd.xpSpent = dd.talentPointsUsed();
                     plugin.stats().sync(who, dd);
                 }
@@ -259,6 +274,20 @@ public class GameMenus implements Listener {
         }
         lines.add(t(sb.toString(), NamedTextColor.YELLOW));
         lines.add(t("魔法石　初階 " + d.stoneLow + "　中階 " + d.stoneMid + "　高階 " + d.stoneHigh, NamedTextColor.AQUA));
+        if (plugin.stats().usesOrb(p)) {
+            List<List<TreePicture.Cell>> cols = new ArrayList<>();
+            for (String[] line : SKILL_LINES) {
+                List<TreePicture.Cell> col = new ArrayList<>();
+                for (int k = 0; k < line.length; k++) {
+                    Skills.Def sd = Skills.get(line[k]);
+                    int lv = d.skillLevel(sd.id());
+                    boolean afford = d.stones(sd.unlockTier()) >= sd.unlockAmount();
+                    col.add(new TreePicture.Cell(sd.id(), TreePicture.variant(lv, afford), lv > 0 || k == 0));
+                }
+                cols.add(col);
+            }
+            lines.add(TreePicture.build(cols, null));
+        }
         List<ActionButton> bs = new ArrayList<>();
         for (Skills.Def def : Skills.all(d.element)) {
             int lv = d.skillLevel(def.id());

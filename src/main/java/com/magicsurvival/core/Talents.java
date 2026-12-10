@@ -30,28 +30,33 @@ public final class Talents {
         add("move_speed", "移動速度", "機動性", "移動速度 +8%", Material.LEATHER_BOOTS);
     }
 
-    /** 前置條件（草稿）：id → {父天賦, 父天賦需要的等級}。只在同一分類內鏈狀解鎖。 */
-    private static final Map<String, Object[]> PREREQ = new LinkedHashMap<>();
+    /** 分支投入點數解鎖層級（草稿）：同一分類依順序為第 1、2、3…層，要先在「較低層」投入夠多點數才能點。 */
+    public static final int[] TIER_NEED = {0, 3, 8, 14};
 
-    static {
-        PREREQ.put("element_boost", new Object[]{"spell_mastery", 3});
-        PREREQ.put("crit_rate", new Object[]{"element_boost", 3});
-        PREREQ.put("crit_damage", new Object[]{"crit_rate", 3});
-        PREREQ.put("guard", new Object[]{"vitality", 3});
-        PREREQ.put("mana_regen", new Object[]{"mana_cap", 3});
-        PREREQ.put("mana_save", new Object[]{"mana_regen", 3});
+    public static int tier(String id) {
+        Def d = ALL.get(id);
+        if (d == null) return 0;
+        List<Def> l = inCategory(d.category());
+        for (int i = 0; i < l.size(); i++) if (l.get(i).id().equals(id)) return i;
+        return 0;
     }
 
-    /** 沒有前置條件回傳 null；否則 {父天賦 id, 需要等級}。 */
-    public static Object[] prereq(String id) {
-        return PREREQ.get(id);
+    public static int need(String id) {
+        int t = tier(id);
+        return TIER_NEED[Math.min(t, TIER_NEED.length - 1)];
     }
 
-    /** 以此天賦為前置條件的天賦清單。 */
-    public static List<String> dependents(String id) {
-        List<String> out = new java.util.ArrayList<>();
-        for (var e : PREREQ.entrySet()) if (e.getValue()[0].equals(id)) out.add(e.getKey());
-        return out;
+    /** 此分支中比它低的層已投入的點數總和。 */
+    public static int pointsBelow(com.magicsurvival.data.PlayerData d, String id) {
+        Def me = ALL.get(id);
+        int t = tier(id), sum = 0;
+        List<Def> l = inCategory(me.category());
+        for (int i = 0; i < t && i < l.size(); i++) sum += d.tl(l.get(i).id());
+        return sum;
+    }
+
+    public static boolean unlocked(com.magicsurvival.data.PlayerData d, String id) {
+        return pointsBelow(d, id) >= need(id);
     }
 
     private Talents() {}
