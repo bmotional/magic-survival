@@ -288,8 +288,8 @@ public class FortressService implements Listener {
             p.sendMessage(Component.text("有人正在使用這座要塞的面板。", NamedTextColor.RED));
             return;
         }
-        if (plugin.dungeon().active()) {
-            p.sendMessage(Component.text("副本進行中，請稍後。", NamedTextColor.RED));
+        if (plugin.dungeon().full()) {
+            p.sendMessage(Component.text("所有副本競技場都在使用中，請稍後。", NamedTextColor.RED));
             return;
         }
         if (f.leader == null || !f.leader.equals(p.getUniqueId())) {

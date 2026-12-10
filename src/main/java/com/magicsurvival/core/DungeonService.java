@@ -29,11 +29,121 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 測試版首領副本：巨魔競技場（單一實例）。進入、戰鬥、結算、離開。 */
+/** 測試版首領副本：每一組玩家各自一座競技場（最多同時 6 組，在副本世界裡錯開位置）。進入、戰鬥、結算、離開。 */
 public class DungeonService implements Listener {
     private static final int HALF = 16;            // 競技場半徑（方塊）
     private static final long MELEE_CD = 2000, SLAM_CD = 10000, ROCK_CD = 8000;
+    public static final String[] DIFF_NAME = {"簡單", "中等", "困難", "夢魘"};
+    private static final int MAX_RUNS = 6;
+    private static final int SLOT_SPACING = 400;
 
     private final MagicSurvivalPlugin plugin;
+    private final List<Run> runs = new ArrayList<>();
+
+    public DungeonService(MagicSurvivalPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    /** 是否有任何一場副本正在打。 */
+    public boolean active() {
+        for (Run r : runs) if (r.active()) return true;
+        return false;
+    }
+
+    /** 競技場名額已滿。 */
+    public boolean full() {
+        return runs.size() >= MAX_RUNS;
+    }
+
+    private Run runOf(Player p) {
+        for (Run r : runs) if (r.origin.containsKey(p.getUniqueId())) return r;
+        return null;
+    }
+
+    public boolean isInside(Player p) {
+        Run r = runOf(p);
+        return r != null && r.isInside(p);
+    }
+
+    public boolean handleDeath(Player p) {
+        Run r = runOf(p);
+        return r != null && r.handleDeath(p);
+    }
+
+    public String enter(List<Player> party) {
+        return enter(party, null);
+    }
+
+    public String enter(List<Player> party, String fort) {
+        return enter(party, fort, "troll");
+    }
+
+    public String enter(List<Player> party, String fort, String boss) {
+        return enter(party, fort, boss, 0);
+    }
+
+    public String enter(List<Player> party, String fort, String boss, int diff) {
+        if (party.isEmpty()) return "沒有玩家可以進入。";
+        if (runs.size() >= MAX_RUNS) return "所有副本競技場都在使用中，請稍後。";
+        for (Player p : party) {
+            Run old = runOf(p);
+            if (old != null && old.isInside(p)) return p.getName() + " 已經在副本裡了。";
+        }
+        int slot = 0;
+        while (true) {
+            boolean used = false;
+            for (Run r : runs) if (r.slot == slot) used = true;
+            if (!used) break;
+            slot++;
+        }
+        Run r = new Run(slot);
+        runs.add(r);
+        String err = r.start(party, fort, boss, diff);
+        if (err != null) runs.remove(r);
+        return err;
+    }
+
+    /** 管理用：強制結束所有副本。 */
+    public String abort() {
+        if (runs.isEmpty()) return "目前沒有進行中的副本。";
+        for (Run r : new ArrayList<>(runs)) r.abortRun();
+        return null;
+    }
+
+    public void shutdown() {
+        for (Run r : new ArrayList<>(runs)) r.end(true);
+    }
+
+    @EventHandler
+    public void onDeath(EntityDeathEvent e) {
+        for (Run r : new ArrayList<>(runs)) {
+            if (r.troll != null && e.getEntity().equals(r.troll)) {
+                r.onBossDeath(e);
+                return;
+            }
+        }
+    }
+
+    /** 首領的原版攻擊一律取消，傷害全由首領 AI 自己結算。 */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onVanilla(EntityDamageByEntityEvent e) {
+        for (Run r : runs) {
+            if (r.troll != null && e.getDamager().equals(r.troll)) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    // ================================================================ 單一場副本
+
+    private final class Run {
+        final int slot;
+
+        Run(int slot) {
+            this.slot = slot;
+        }
+
     private Mob troll;
     private String bossId = "troll";
     private String bossName = "巨魔";
@@ -49,13 +159,7 @@ public class DungeonService implements Listener {
     private static final int START_CHANCES = 6;
     private int maxChances = START_CHANCES;
     private int difficulty;
-    public static final String[] DIFF_NAME = {"簡單", "中等", "困難", "夢魘"};
-    /** 首領血量倍率（草稿）。 */
-    private static final double[] DIFF_HP = {1.0, 1.3, 1.7, 2.2};
-
-    public DungeonService(MagicSurvivalPlugin plugin) {
-        this.plugin = plugin;
-    }
+        private static final double[] DIFF_HP = {1.0, 1.3, 1.7, 2.2};
 
     public boolean active() {
         return troll != null && !troll.isDead();
@@ -64,7 +168,7 @@ public class DungeonService implements Listener {
     private Location arenaCenter() {
         World w = plugin.cityBuilder().dungeonWorld();
         if (w == null) w = plugin.city().city().getWorld();
-        return new Location(w, 0, 150, 0, 0, 0);
+        return new Location(w, slot * SLOT_SPACING, 150, 0, 0, 0);
     }
 
     private void build(Location c) {
@@ -89,11 +193,6 @@ public class DungeonService implements Listener {
             }
             w.getBlockAt(c.getBlockX() + pp[0], y + 6, c.getBlockZ() + pp[1]).setType(Material.LANTERN, false);
         }
-    }
-
-    /** 召集玩家進入並開戰。 */
-    public String enter(List<Player> party) {
-        return enter(party, null);
     }
 
     /** 副本進行中、是參加者，而且人真的在競技場或復活室裡才算「副本內」。 */
@@ -130,9 +229,8 @@ public class DungeonService implements Listener {
         }
     }
 
-    /** 管理用：強制結束副本，參加者送回原位置。 */
-    public String abort() {
-        if (!active() && origin.isEmpty()) return "目前沒有進行中的副本。";
+    /** 管理用：強制結束這一場，參加者送回原位置。 */
+    void abortRun() {
         for (java.util.UUID id : new ArrayList<>(origin.keySet())) {
             Player q = Bukkit.getPlayer(id);
             if (q != null) {
@@ -143,7 +241,6 @@ public class DungeonService implements Listener {
         outSince.clear();
         end(true);
         consumeFort();
-        return null;
     }
 
     private void sendBack(Player p) {
@@ -159,16 +256,7 @@ public class DungeonService implements Listener {
         fortId = null;
     }
 
-    public String enter(List<Player> party, String fort) {
-        return enter(party, fort, "troll");
-    }
-
-    public String enter(List<Player> party, String fort, String boss) {
-        return enter(party, fort, boss, 0);
-    }
-
-    public String enter(List<Player> party, String fort, String boss, int diff) {
-        if (active()) return "副本正在進行中。";
+    String start(List<Player> party, String fort, String boss, int diff) {
         difficulty = Math.max(0, Math.min(3, diff));
         bossId = boss.equals("minotaur") ? "minotaur" : "troll";
         bossName = bossId.equals("minotaur") ? "彌諾陶洛斯" : "巨魔";
@@ -492,22 +580,24 @@ public class DungeonService implements Listener {
         if (troll != null && !troll.isDead()) troll.remove();
         troll = null;
         casting = false;
-        if (!abandoned) return;
+        if (abandoned) release();
     }
 
-    /** 勝利結算：記錄擊殺，掉落魔法石，稍後送回主城。 */
-    @EventHandler
-    public void onDeath(EntityDeathEvent e) {
-        if (troll == null || !e.getEntity().equals(troll)) return;
-        e.getDrops().clear();
-        e.setDroppedExp(0);
-        List<Player> in = inside();
-        if (ai != null) ai.cancel();
-        for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
-        troll = null;
-        consumeFort();
-        victory(in);
-    }
+
+        void onBossDeath(EntityDeathEvent e) {
+            e.getDrops().clear();
+            e.setDroppedExp(0);
+            List<Player> in = inside();
+            if (ai != null) ai.cancel();
+            for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
+            troll = null;
+            consumeFort();
+            victory(in);
+        }
+
+        void release() {
+            runs.remove(this);
+        }
 
     private Location reviveCenter() {
         return center.clone().add(-80, 0, 0);
@@ -622,6 +712,7 @@ public class DungeonService implements Listener {
                     if (ground != null) ground.remove();
                     outer.remove();
                     inner.remove();
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> release(), 260L);   // 等結算室的人都回去，再讓出競技場名額
                     cancel();
                 }
             }
@@ -646,26 +737,5 @@ public class DungeonService implements Listener {
         }, 200L);
     }
 
-    /** 競技場內不准原版自然生怪（黑暗、刷怪磚等）；只有程式自己生成的才算數。 */
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onSpawn(CreatureSpawnEvent e) {
-        if (e.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
-        Location c = arenaCenter();
-        Location l = e.getLocation();
-        if (l.getWorld() == null || !l.getWorld().equals(c.getWorld())) return;
-        if (Math.abs(l.getX() - c.getX()) <= HALF + 2 && Math.abs(l.getZ() - c.getZ()) <= HALF + 2
-                && l.getY() >= c.getY() - 3 && l.getY() <= c.getY() + 12) {
-            e.setCancelled(true);
-        }
-    }
-
-    /** 巨魔的原版攻擊一律取消，傷害全由首領 AI 自己結算。 */
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onVanilla(EntityDamageByEntityEvent e) {
-        if (troll != null && e.getDamager().equals(troll)) e.setCancelled(true);
-    }
-
-    public void shutdown() {
-        end(true);
     }
 }
