@@ -26,6 +26,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.DungeonService dungeon;
     private com.magicsurvival.core.FortressService fort;
     private SidebarService sidebar;
+    private com.magicsurvival.core.CityBuilder cityBuilder;
 
     @Override
     public void onEnable() {
@@ -44,6 +45,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         fort = new com.magicsurvival.core.FortressService(this);
         Bukkit.getPluginManager().registerEvents(fort, this);
         city = new CityService(this);
+        cityBuilder = new com.magicsurvival.core.CityBuilder(this);
+        Bukkit.getPluginManager().registerEvents(cityBuilder, this);
         sidebar = new SidebarService(this);
 
         Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
@@ -80,6 +83,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
                 p.sendMessage(net.kyori.adventure.text.Component.text("魔法陣不見了，已補發一個。", net.kyori.adventure.text.format.NamedTextColor.GOLD));
             }
         }, 60L, 60L);
+
+        cityBuilder.start();
 
         // 支援 /reload：已在線的玩家重新建立資料
         for (Player p : Bukkit.getOnlinePlayers()) setupPlayer(p);
@@ -123,5 +128,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.DungeonService dungeon() { return dungeon; }
     public com.magicsurvival.core.FortressService fort() { return fort; }
     public CityService city() { return city; }
+    public com.magicsurvival.core.CityBuilder cityBuilder() { return cityBuilder; }
     public SidebarService sidebar() { return sidebar; }
 }

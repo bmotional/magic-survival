@@ -266,6 +266,43 @@ public class GameMenus implements Listener {
         show(p, Component.text("天賦・" + cat, NamedTextColor.GOLD), lines, bs, 2, back);
     }
 
+    // ------------------------------------------------------------ 主城商人
+
+    /** 【暫定】初階技能寶石售價（金幣）。高階技能的寶石之後靠首領首殺取得。 */
+    private static final int GEM_PRICE = 40;
+
+    public void openMerchant(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("寶石商人：用金幣買一顆技能寶石吧。", NamedTextColor.GRAY));
+        lines.add(t("你的金幣：" + d.gold + "　　每顆 " + GEM_PRICE + " 金幣", NamedTextColor.GOLD));
+        List<ActionButton> bs = new ArrayList<>();
+        for (Skills.Def def : Skills.all("fire")) {
+            if (!def.unlockTier().equals("low")) continue;
+            final String id = def.id();
+            bs.add(btn(p, withIcon(p, id, Component.text(def.name(), NamedTextColor.GOLD)), def.desc(), 150, who -> {
+                PlayerData dd = plugin.data().get(who);
+                if (dd == null) return;
+                if (dd.gold < GEM_PRICE) {
+                    who.sendMessage(t("金幣不夠（需要 " + GEM_PRICE + "）。", NamedTextColor.RED));
+                } else {
+                    dd.gold -= GEM_PRICE;
+                    var left = who.getInventory().addItem(com.magicsurvival.core.Gems.create(id));
+                    for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+                    who.playSound(who.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+                    who.sendMessage(t("買到了「" + Skills.get(id).name() + "寶石」。", NamedTextColor.GREEN));
+                }
+                openMerchant(who);
+            }));
+        }
+        show(p, Component.text("寶石商人", NamedTextColor.GOLD), lines, bs, 2, null);
+    }
+
+    public void openRefiner(Player p) {
+        p.sendMessage(t("提煉師：提煉所還在整修，之後再來吧。", NamedTextColor.GRAY));
+    }
+
     // ------------------------------------------------------------ 技能
 
     public void openSkills(Player p) {

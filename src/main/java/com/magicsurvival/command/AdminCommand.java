@@ -272,6 +272,25 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 gp.getInventory().addItem(com.magicsurvival.core.Gems.create(a[1]));
                 msg(s, "已給你一顆 " + com.magicsurvival.core.Skills.get(a[1]).name() + " 寶石。", NamedTextColor.GREEN);
             }
+            case "buildcity" -> {
+                plugin.cityBuilder().build(true);
+                msg(s, "開始重建主城（分批進行，完成後後台會顯示）。", NamedTextColor.GREEN);
+            }
+            case "gold" -> {
+                Player t = target(s, a, 1);
+                if (t == null || a.length < 3) {
+                    msg(s, "用法：/ms gold <玩家> <數量>", NamedTextColor.RED);
+                    return true;
+                }
+                PlayerData d = plugin.data().get(t);
+                try {
+                    d.gold = Math.max(0, d.gold + Long.parseLong(a[2]));
+                } catch (NumberFormatException ex) {
+                    msg(s, "數量要是整數。", NamedTextColor.RED);
+                    return true;
+                }
+                msg(s, t.getName() + " 的金幣現在是 " + d.gold + "。", NamedTextColor.GREEN);
+            }
             case "circle" -> {
                 Player t = target(s, a, 1);
                 if (t == null) return true;

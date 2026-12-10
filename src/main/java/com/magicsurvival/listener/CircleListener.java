@@ -134,7 +134,13 @@ public class CircleListener implements Listener {
         Player k = e.getEntity().getKiller();
         if (k == null || !plugin.damage().isTargetType(e.getEntity())) return;
         PlayerData d = plugin.data().get(k);
-        if (d != null) d.mana = Math.min(d.maxMana(), d.mana + 5);
+        if (d != null) {
+            d.mana = Math.min(d.maxMana(), d.mana + 5);
+            // 【暫定】擊殺怪物掉金幣 2–4，給商人買第一顆技能寶石用
+            int g = 2 + (int) (Math.random() * 3);
+            d.gold += g;
+            plugin.stats().flash(k, Component.text("+" + g + " 金幣", NamedTextColor.GOLD), 2);
+        }
     }
 
     /** Q：手持魔法陣時不丟出（之後改為開技能介面）；其他物品照常丟。 */
