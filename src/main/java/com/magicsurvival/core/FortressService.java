@@ -180,7 +180,7 @@ public class FortressService implements Listener {
     private void label(Fort f) {
         Location l = f.base.clone().add(0, 2.6, -1.5);
         TextDisplay td = f.base.getWorld().spawn(l, TextDisplay.class, e -> {
-            e.text(Component.text(name(f) + "要塞\n右鍵講台開啟面板", NamedTextColor.GOLD));
+            e.text(Component.text(name(f) + "要塞（" + Elements.name(Elements.ofBoss(f.boss)) + "）\n右鍵講台開啟面板", NamedTextColor.GOLD));
             e.setBillboard(Display.Billboard.CENTER);
             e.setPersistent(true);
             e.addScoreboardTag("ms_fort_label_" + f.id);
@@ -328,7 +328,7 @@ public class FortressService implements Listener {
         Inventory inv = h.inv;
         inv.clear();
         inv.setItem(4, item(Material.IRON_BLOCK,
-                "要塞：" + name(f), NamedTextColor.GOLD, "首領階級：" + (f.boss.equals("minotaur") ? "紅" : "白"), "難度：" + DungeonService.DIFF_NAME[f.difficulty], "全隊共用死亡機會：" + (6 - f.difficulty),
+                "要塞：" + name(f), NamedTextColor.GOLD, "首領階級：" + (f.boss.equals("minotaur") ? "紅" : "白") + "　元素：" + Elements.name(Elements.ofBoss(f.boss)), "難度：" + DungeonService.DIFF_NAME[f.difficulty], "全隊共用死亡機會：" + (6 - f.difficulty),
                 "首領血量每多一人 +50%"));
         int slot = 10;
         for (UUID u : f.party) {

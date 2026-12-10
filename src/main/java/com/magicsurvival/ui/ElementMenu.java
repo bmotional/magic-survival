@@ -1,6 +1,7 @@
 package com.magicsurvival.ui;
 
 import com.magicsurvival.MagicSurvivalPlugin;
+import com.magicsurvival.core.Elements;
 import com.magicsurvival.data.PlayerData;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -16,6 +17,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -28,37 +30,74 @@ public final class ElementMenu {
     private ElementMenu() {}
 
     public static void open(MagicSurvivalPlugin plugin, Player p) {
+        open(plugin, p, false);
+    }
+
+    /** reselect＝在主城更換主修元素（可以按 Esc 關掉；有冷卻）。 */
+    public static void open(MagicSurvivalPlugin plugin, Player p, boolean reselect) {
+        PlayerData d = plugin.data().get(p);
         Component icon = Component.text(Character.toString(0xE600)).font(GUI_FONT).color(NamedTextColor.WHITE);
         // 大圖示比一行文字高，後面補空行把位置留出來（每行 9 像素，圖高 72）
         Component iconBlock = icon.append(Component.text("\n".repeat(8)));
 
-        ActionButton fire = ActionButton.create(
-                Component.text("火系　選擇", NamedTextColor.GOLD),
-                Component.text("測試版唯一的元素"),
-                200,
-                DialogAction.customClick((view, audience) -> {
-                    if (audience instanceof Player who) choose(plugin, who, "fire");
-                }, ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).build()));
+        List<ActionButton> buttons = new ArrayList<>();
+        for (String el : Elements.PLAYABLE) {
+            boolean now = d != null && el.equals(d.element);
+            buttons.add(ActionButton.create(
+                    Component.text(Elements.name(el) + "系　" + (now ? "（目前主修）" : "選擇"), Elements.color(el)),
+                    Component.text(blurb(el)),
+                    200,
+                    DialogAction.customClick((view, audience) -> {
+                        if (audience instanceof Player who) choose(plugin, who, el, reselect);
+                    }, ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).build())));
+        }
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(Component.text("選擇你的元素", NamedTextColor.GOLD)
+                .base(DialogBase.builder(Component.text(reselect ? "更換主修元素" : "選擇你的主修元素", NamedTextColor.GOLD)
                                 .decoration(TextDecoration.BOLD, true))
-                        .canCloseWithEscape(false)
+                        .canCloseWithEscape(reselect)
                         .body(List.of(
-                                DialogBody.plainMessage(Component.text("離開主城前，先選擇你要修習的元素。", NamedTextColor.GRAY), 300),
+                                DialogBody.plainMessage(Component.text("主修元素決定魔法陣平 A 的元素。和主修相同的寶石有增傷與魔力折扣，其他元素的寶石照樣能用。", NamedTextColor.GRAY), 300),
                                 DialogBody.plainMessage(iconBlock, 300),
-                                DialogBody.plainMessage(Component.text("火系：爆發與範圍傷害", NamedTextColor.YELLOW), 300)))
+                                DialogBody.plainMessage(Component.text("元素相剋：火 → 冰 → 風 → 岩 → 雷 → 毒 → 火（左邊剋右邊）", NamedTextColor.YELLOW), 300)))
                         .build())
-                .type(DialogType.multiAction(List.of(fire)).columns(1).build()));
+                .type(DialogType.multiAction(buttons).columns(1).build()));
         p.showDialog(dialog);
     }
 
-    private static void choose(MagicSurvivalPlugin plugin, Player p, String element) {
+    private static String blurb(String el) {
+        return switch (el) {
+            case "fire" -> "爆發與範圍傷害，附帶燃燒";
+            case "ice" -> "控場與緩速，穩定輸出";
+            default -> "";
+        };
+    }
+
+    private static final long RESELECT_COOLDOWN_MS = 5 * 60_000L;
+
+    private static void choose(MagicSurvivalPlugin plugin, Player p, String element, boolean reselect) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
+        if (element.equals(d.element)) {
+            p.sendMessage(Component.text("你本來就是" + Elements.name(element) + "系主修。", NamedTextColor.GRAY));
+            return;
+        }
+        if (reselect) {
+            if (!plugin.cityBuilder().isCity(p.getWorld())) {
+                p.sendMessage(Component.text("只能在主城更換主修元素。", NamedTextColor.RED));
+                return;
+            }
+            long left = d.elementChangedMs + RESELECT_COOLDOWN_MS - System.currentTimeMillis();
+            if (left > 0) {
+                p.sendMessage(Component.text("還要等 " + (left / 1000 + 1) + " 秒才能再次更換主修元素。", NamedTextColor.RED));
+                return;
+            }
+            d.elementChangedMs = System.currentTimeMillis();
+        }
         d.element = element;
-        p.playSound(p.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
-        p.sendMessage(Component.text("你選擇了火系，現在可以離開主城了。", NamedTextColor.GOLD));
+        p.playSound(p.getLocation(), "ice".equals(element) ? Sound.BLOCK_AMETHYST_BLOCK_CHIME : Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
+        p.sendMessage(Component.text("你的主修元素是" + Elements.name(element) + "系"
+                + (reselect ? "。" : "，現在可以離開主城了。"), Elements.color(element)));
         plugin.sidebar().update(p);
     }
 }

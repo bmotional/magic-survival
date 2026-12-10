@@ -85,13 +85,18 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             }
             case "element" -> {
                 if (a.length < 2) {
-                    msg(s, "用法：/ms element <fire|none> [玩家]", NamedTextColor.RED);
+                    msg(s, "用法：/ms element <fire|ice|none> [玩家]", NamedTextColor.RED);
                     return true;
                 }
                 Player t = target(s, a, 2);
                 if (t == null) return true;
                 PlayerData d = plugin.data().get(t);
-                d.element = a[1].equalsIgnoreCase("none") ? "" : a[1].toLowerCase();
+                String want = a[1].equalsIgnoreCase("none") ? "" : a[1].toLowerCase();
+                if (!want.isEmpty() && !com.magicsurvival.core.Elements.PLAYABLE.contains(want)) {
+                    msg(s, "目前可用的元素：fire、ice、none", NamedTextColor.RED);
+                    return true;
+                }
+                d.element = want;
                 plugin.sidebar().update(t);
                 msg(s, t.getName() + " 的元素設為 " + (d.element.isEmpty() ? "無" : d.element), NamedTextColor.GREEN);
             }
@@ -290,7 +295,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             }
             case "gem" -> {
                 if (!(s instanceof Player gp) || a.length < 2 || com.magicsurvival.core.Skills.get(a[1]) == null) {
-                    msg(s, "用法：/ms gem <技能代號>（ember_pillar blast meteor meteor_shower fire_dash detonate）", NamedTextColor.RED);
+                    msg(s, "用法：/ms gem <技能代號>（ember_pillar blast meteor meteor_shower fire_dash detonate fireball ice_shard frost_nova blizzard）", NamedTextColor.RED);
                     return true;
                 }
                 gp.getInventory().addItem(com.magicsurvival.core.Gems.create(a[1]));
@@ -470,7 +475,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
 
     private void help(CommandSender s) {
         msg(s, "/ms info|heal|god|tpcity|circle|resetall [玩家]", NamedTextColor.GRAY);
-        msg(s, "/ms element <fire|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
+        msg(s, "/ms element <fire|ice|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
         msg(s, "/ms dummy [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
         msg(s, "/ms fort [place] [troll|minotaur]、/ms fort list、/ms fort remove 代號（放置要塞小木屋）", NamedTextColor.GRAY);
@@ -527,7 +532,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         } else if (a.length == 2 && a[0].equalsIgnoreCase("hud")) {
             out.addAll(List.of("orb", "text"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("element")) {
-            out.addAll(List.of("fire", "none"));
+            out.addAll(List.of("fire", "ice", "none"));
         }
         return out;
     }

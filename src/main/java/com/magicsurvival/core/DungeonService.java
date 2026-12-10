@@ -238,6 +238,13 @@ public class DungeonService implements Listener {
         }
     }
 
+    /** 首領傷害玩家：依首領元素與玩家主修元素相剋調整（剋你 ×1.25、被你剋 ×0.8）。 */
+    private void hurt(Player p, double amount) {
+        PlayerData pd = plugin.data().get(p);
+        double mult = pd == null ? 1.0 : Elements.incoming(Elements.ofBoss(bossId), pd.element);
+        plugin.stats().damage(p, amount * mult);
+    }
+
     /** 管理用：強制結束這一場，參加者送回原位置。 */
     void abortRun() {
         for (java.util.UUID id : new ArrayList<>(origin.keySet())) {
@@ -281,6 +288,11 @@ public class DungeonService implements Listener {
             origin.put(p.getUniqueId(), p.getLocation().clone());
             p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
             p.sendMessage(Component.text(bossId.equals("minotaur") ? "你踏進了彌諾陶洛斯的競技場……" : "你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
+            String be = Elements.ofBoss(bossId);
+            PlayerData pdd = plugin.data().get(p);
+            double inc = pdd == null ? 1.0 : Elements.incoming(be, pdd.element);
+            String note = inc > 1.0 ? "　你的主修被剋制，受到的傷害 +25%" : inc < 1.0 ? "　你的主修剋制它，受到的傷害 −20%" : "";
+            p.sendMessage(Component.text("首領元素：" + Elements.name(be) + note, Elements.color(be)));
         }
         boolean mino = bossId.equals("minotaur");
         double hp = (mino ? 600 : 400) * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
@@ -291,13 +303,16 @@ public class DungeonService implements Listener {
         g.setHealth(hp);
         g.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(mino ? 0.28 : 0.22);
         NamedTextColor nc = mino ? NamedTextColor.DARK_RED : NamedTextColor.DARK_GREEN;
-        g.customName(Component.text(bossName, nc));
+        final String bossEl = Elements.ofBoss(bossId);
+        final String shownName = bossName + "【" + Elements.name(bossEl) + "】";
+        g.customName(Component.text(shownName, nc));
         g.setCustomNameVisible(true);
         g.setRemoveWhenFarAway(false);
         g.setPersistent(false);
         plugin.damage().markTarget(g);
+        plugin.damage().setElement(g, bossEl);
         troll = g;
-        bar = BossBar.bossBar(Component.text(bossName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
+        bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
         maxChances = START_CHANCES - difficulty;
         chances = maxChances;
         nextMelee = nextSlam = nextRock = System.currentTimeMillis() + 3000;
@@ -370,7 +385,7 @@ public class DungeonService implements Listener {
             troll.swingMainHand();
             for (Player p : in) {
                 if (p.getLocation().distance(troll.getLocation()) < 3.6) {
-                    plugin.stats().damage(p, 2.5);
+                    hurt(p, 2.5);
                     knock(p, troll.getLocation(), 0.8);
                 }
             }
@@ -417,7 +432,7 @@ public class DungeonService implements Listener {
                 c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.6f);
                 for (Player p : inside()) {
                     if (p.getLocation().distance(c) <= 3.5) {
-                        plugin.stats().damage(p, 4);
+                        hurt(p, 4);
                         knock(p, c, 1.1);
                     }
                 }
@@ -460,7 +475,7 @@ public class DungeonService implements Listener {
                     troll.getWorld().spawnParticle(Particle.CLOUD, troll.getLocation(), 6, 0.6, 0.1, 0.6, 0.02);
                     for (Player p : inside()) {
                         if (p.getLocation().distance(troll.getLocation()) < 2.6 && hit.add(p.getUniqueId())) {
-                            plugin.stats().damage(p, 5);
+                            hurt(p, 5);
                             p.setVelocity(d.clone().multiply(1.3).setY(0.4));
                         }
                     }
@@ -507,7 +522,7 @@ public class DungeonService implements Listener {
                 spot.getWorld().playSound(spot, Sound.BLOCK_STONE_BREAK, 1.5f, 0.5f);
                 for (Player p : inside()) {
                     if (p.getLocation().distance(spot) <= 2.2) {
-                        plugin.stats().damage(p, 3);
+                        hurt(p, 3);
                         knock(p, spot, 0.9);
                     }
                 }

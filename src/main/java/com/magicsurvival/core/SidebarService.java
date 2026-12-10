@@ -55,8 +55,8 @@ public class SidebarService {
         Scoreboard sb = boards.get(p.getUniqueId());
         PlayerData d = plugin.data().get(p);
         if (sb == null || d == null) return;
-        String el = d.element.isEmpty() ? "未選擇" : ("fire".equals(d.element) ? "火" : d.element);
-        set(sb, 0, Component.text("元素：", NamedTextColor.GRAY).append(Component.text(el, NamedTextColor.GOLD)));
+        String el = d.element.isEmpty() ? "未選擇" : Elements.name(d.element);
+        set(sb, 0, Component.text("主修：", NamedTextColor.GRAY).append(Component.text(el, d.element.isEmpty() ? NamedTextColor.GOLD : Elements.color(d.element))));
         set(sb, 1, Component.text("生命：", NamedTextColor.GRAY)
                 .append(Component.text((int) Math.ceil(d.hp) + "/" + (int) d.maxHp(), NamedTextColor.RED)));
         set(sb, 2, Component.text("魔力：", NamedTextColor.GRAY)

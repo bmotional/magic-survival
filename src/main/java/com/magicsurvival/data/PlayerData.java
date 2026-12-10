@@ -28,6 +28,10 @@ public class PlayerData {
     public int stoneMid = 0;
     public int stoneHigh = 0;
     public long gold = 0;
+    /** 主修元素的第一顆免費寶石是否已領。 */
+    public boolean freeGemUsed = false;
+    /** 上次更換主修元素的時間（不存檔，重新登入就重算）。 */
+    public long elementChangedMs = 0;
     /** 目前激活的傳送祭壇代號（空＝沒有）。每個玩家獨立。 */
     public String activeAltar = "";
     public double hp;
@@ -66,6 +70,11 @@ public class PlayerData {
     /** 平 A 基礎傷害。 */
     public double baseAttack() { return 1.0 + 0.5 * tl("spell_mastery"); }
     public double elementMult() { return 1.0 + 0.25 * tl("element_boost"); }
+
+    /** 元素增傷只加給和主修元素相同的技能。 */
+    public double elementMultFor(String skillElement) {
+        return skillElement != null && skillElement.equals(element) ? elementMult() : 1.0;
+    }
     public double critChance() { return Math.min(1.0, 0.05 + 0.15 * tl("crit_rate")); }
     public double critMult() { return 1.5 + 0.50 * tl("crit_damage"); }
     /** 受傷乘區（有下限 0.2）。 */
@@ -143,6 +152,7 @@ public class PlayerData {
         stoneMid = c.getInt("stones.mid", 0);
         stoneHigh = c.getInt("stones.high", 0);
         gold = c.getLong("gold", 0);
+        freeGemUsed = c.getBoolean("gem.freeUsed", false);
         activeAltar = c.getString("altar.active", "");
         hp = Math.min(maxHp(), c.getDouble("hp", maxHp()));
         mana = Math.min(maxMana(), c.getDouble("mana", maxMana()));
@@ -176,6 +186,7 @@ public class PlayerData {
         c.set("stones.mid", stoneMid);
         c.set("stones.high", stoneHigh);
         c.set("gold", gold);
+        c.set("gem.freeUsed", freeGemUsed);
         c.set("altar.active", activeAltar);
         c.set("hp", hp);
         c.set("mana", mana);

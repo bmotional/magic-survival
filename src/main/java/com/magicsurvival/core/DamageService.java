@@ -30,6 +30,7 @@ public class DamageService {
     private final MagicSurvivalPlugin plugin;
     private final Random rng = new Random();
     private final NamespacedKey targetKey;
+    private final NamespacedKey elementKey;
     private final Map<UUID, Burn> burns = new HashMap<>();
     /** 我們自己造成傷害的瞬間為 true，讓監聽器不要把它當成玩家的左鍵攻擊。 */
     public boolean hitting = false;
@@ -49,6 +50,7 @@ public class DamageService {
     public DamageService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
         this.targetKey = new NamespacedKey(plugin, "ms_target");
+        this.elementKey = new NamespacedKey(plugin, "ms_el");
         Bukkit.getScheduler().runTaskTimer(plugin, this::tickBurns, 20L, 20L);
     }
 
@@ -70,6 +72,16 @@ public class DamageService {
         return e instanceof org.bukkit.entity.Mob;
     }
 
+    /** 給怪物（首領）標元素；沒標的就是無元素。 */
+    public void setElement(Entity e, String el) {
+        e.getPersistentDataContainer().set(elementKey, PersistentDataType.STRING, el);
+    }
+
+    public String elementOf(Entity e) {
+        String v = e.getPersistentDataContainer().get(elementKey, PersistentDataType.STRING);
+        return v == null ? "" : v;
+    }
+
     public void markTarget(Entity e) {
         e.getPersistentDataContainer().set(targetKey, PersistentDataType.BYTE, (byte) 1);
     }
@@ -77,8 +89,13 @@ public class DamageService {
     /** 一次攻擊的最終數值：基礎攻擊 × 係數 × 元素增傷 ×（暴擊）。 */
     public record Roll(double amount, boolean crit) {}
 
+    /** 沒指定元素時，用玩家的主修元素（魔法陣平 A）。 */
     public Roll roll(PlayerData d, double coefficient, boolean canCrit) {
-        double v = d.baseAttack() * coefficient * d.elementMult();
+        return roll(d, coefficient, canCrit, d.element);
+    }
+
+    public Roll roll(PlayerData d, double coefficient, boolean canCrit, String element) {
+        double v = d.baseAttack() * coefficient * d.elementMultFor(element);
         boolean crit = canCrit && rng.nextDouble() < d.critChance();
         if (crit) v *= d.critMult();
         return new Roll(v, crit);
@@ -86,7 +103,14 @@ public class DamageService {
 
     /** 對目標造成傷害（無敵幀歸零，讓多段傷害不被吞）。回傳是否真的打到。 */
     public boolean hit(Player src, LivingEntity target, double amount, boolean crit) {
+        return hit(src, target, amount, crit, "");
+    }
+
+    /** 帶元素的傷害：技能元素剋目標元素就加成。 */
+    public boolean hit(Player src, LivingEntity target, double amount, boolean crit, String element) {
         if (!isTarget(target) || amount <= 0) return false;
+        double rel = Elements.attack(element, elementOf(target));
+        amount *= rel;
         target.setNoDamageTicks(0);
         hitting = true;
         try {
@@ -95,15 +119,15 @@ public class DamageService {
             hitting = false;
         }
         target.setNoDamageTicks(0);
-        number(src, target, amount, crit);
+        number(src, target, amount, crit, rel > 1.0);
         PlayerData d = plugin.data().get(src);
         if (d != null) d.markCombat();
         return true;
     }
 
-    private void number(Player src, LivingEntity t, double amount, boolean crit) {
+    private void number(Player src, LivingEntity t, double amount, boolean crit, boolean weak) {
         var loc = t.getLocation().add((rng.nextDouble() - 0.5) * 0.8, t.getHeight() + 0.3, (rng.nextDouble() - 0.5) * 0.8);
-        String text = amount >= 10 ? String.format("%.0f", amount) : String.format("%.1f", amount);
+        String text = (amount >= 10 ? String.format("%.0f", amount) : String.format("%.1f", amount)) + (weak ? "↑" : "");
         TextDisplay td = t.getWorld().spawn(loc, TextDisplay.class, e -> {
             e.text(Component.text(crit ? text + "!" : text, crit ? NamedTextColor.GOLD : NamedTextColor.WHITE));
             e.setBillboard(Display.Billboard.CENTER);
@@ -120,7 +144,7 @@ public class DamageService {
     public void ignite(Player src, LivingEntity target) {
         PlayerData d = plugin.data().get(src);
         if (d == null || !isTarget(target)) return;
-        double dps = d.baseAttack() * d.elementMult() * BURN_PER_SEC;
+        double dps = d.baseAttack() * d.elementMultFor("fire") * BURN_PER_SEC;
         burns.put(target.getUniqueId(), new Burn(src.getUniqueId(), dps, System.currentTimeMillis() + BURN_MS));
         target.setFireTicks(20 * 6);
     }

@@ -124,7 +124,8 @@ public class CombatService {
             case "ember_pillar" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
             case "meteor" -> { at = aim(p, 30); diameter = 2 * (5 + range) * am; }
             case "meteor_shower" -> { at = aim(p, 25); diameter = 2 * (8 + range) * am; }
-            case "blast" -> { at = p.getLocation(); diameter = 2 * (4 + range) * am; }
+            case "blast", "frost_nova" -> { at = p.getLocation(); diameter = 2 * (4 + range) * am; }
+            case "blizzard" -> { at = aim(p, 25); diameter = 2 * (4 + range) * am; }
             case "detonate" -> { at = p.getLocation(); diameter = 2 * (8 + range) * am; }
             case "fire_dash" -> {
                 Vector dir = flat(p);
@@ -232,7 +233,8 @@ public class CombatService {
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
         World w = p.getWorld();
-        w.playSound(eye, Sound.ENTITY_BLAZE_SHOOT, 0.35f, 1.5f);
+        w.playSound(eye, "ice".equals(d.element) ? Sound.ENTITY_SNOW_GOLEM_SHOOT : Sound.ENTITY_BLAZE_SHOOT, 0.35f, 1.5f);
+        final Particle tp = trailOf(d.element);
         new BukkitRunnable() {
             final Location pos = eye.clone().add(dir.clone().multiply(0.8));
             int ticks = 0;
@@ -245,7 +247,7 @@ public class CombatService {
                 }
                 for (int i = 0; i < 2; i++) {
                     pos.add(dir.clone().multiply(0.6));
-                    w.spawnParticle(Particle.FLAME, pos, 3, 0.05, 0.05, 0.05, 0.01);
+                    w.spawnParticle(tp, pos, 3, 0.05, 0.05, 0.05, 0.01);
                     LivingEntity hit = null;
                     for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.8)) {
                         if (dmg().isTarget(e)) {
@@ -267,18 +269,19 @@ public class CombatService {
     /** 平 A 命中：主目標 100%，周圍最多再 2 個目標吃 30% 濺射。 */
     private void impact(Player p, PlayerData d, Location at, LivingEntity primary) {
         World w = at.getWorld();
-        w.spawnParticle(Particle.FLAME, at, 14, 0.3, 0.3, 0.3, 0.05);
-        w.playSound(at, Sound.ENTITY_GENERIC_BURN, 0.4f, 1.2f);
+        boolean ice = "ice".equals(d.element);
+        w.spawnParticle(trailOf(d.element), at, 14, 0.3, 0.3, 0.3, 0.05);
+        w.playSound(at, ice ? Sound.BLOCK_GLASS_BREAK : Sound.ENTITY_GENERIC_BURN, 0.4f, 1.2f);
         int splash = primary == null ? 3 : 2;
         if (primary != null) {
             DamageService.Roll r = dmg().roll(d, 1.0, true);
-            dmg().hit(p, primary, r.amount(), r.crit());
+            dmg().hit(p, primary, r.amount(), r.crit(), d.element);
         }
         for (LivingEntity e : targets(at, 1.5)) {
             if (e == primary) continue;
             if (splash-- <= 0) break;
             DamageService.Roll r = dmg().roll(d, 0.3, false);
-            dmg().hit(p, e, r.amount(), false);
+            dmg().hit(p, e, r.amount(), false, d.element);
         }
     }
 
@@ -323,7 +326,7 @@ public class CombatService {
             hint(p, "附近沒有被你點燃的敵人", NamedTextColor.RED);
             return false;
         }
-        double cost = def.mana() * d.manaCostMult() * mods.mana();
+        double cost = manaOf(d, def, mods);
         if (d.mana < cost) {
             hint(p, "魔力不足（需要 " + String.format("%.1f", cost) + "）", NamedTextColor.RED);
             return false;
@@ -356,7 +359,7 @@ public class CombatService {
                         queued.remove(p.getUniqueId());
                         return;
                     }
-                    double c = def.mana() * dd.manaCostMult() * mods.mana();
+                    double c = manaOf(dd, def, mods);
                     if (dd.mana < c) {
                         hint(p, "魔力不足（需要 " + String.format("%.1f", c) + "）", NamedTextColor.RED);
                         queued.remove(p.getUniqueId());
@@ -375,9 +378,22 @@ public class CombatService {
         return true;
     }
 
+    /** 魔力消耗：基礎 × 天賦折扣 × 輔助 × 元素（同主修 ×0.9，跨元素 ×1.1）。 */
+    private double manaOf(PlayerData d, Skills.Def def, Supports.Mods m) {
+        return def.mana() * d.manaCostMult() * m.mana() * Elements.manaMult(d.element, def.element());
+    }
+
+    private static Particle trailOf(String el) {
+        return "ice".equals(el) ? Particle.SNOWFLAKE : Particle.FLAME;
+    }
+
+    private void chill(LivingEntity e, int ticks) {
+        e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, ticks, 1, false, true));
+    }
+
     /** 前搖結束：扣魔力、記冷卻（有冷卻的技能）、真正放出技能。 */
     private void fire(Player p, PlayerData d, Skills.Def def, int lv, Supports.Mods m) {
-        d.mana -= def.mana() * d.manaCostMult() * m.mana();
+        d.mana -= manaOf(d, def, m);
         if (def.cd() > 0) {
             cooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>())
                     .put(def.id(), System.currentTimeMillis() + (long) (def.cd() * 1000 * d.cooldownMult()));
@@ -391,16 +407,20 @@ public class CombatService {
             case "meteor_shower" -> shower(p, d, coef, am);
             case "fire_dash" -> dash(p, d, coef);
             case "detonate" -> detonate(p, d, coef, am);
-            case "fireball" -> fireball(p, d, coef, am, 1 + m.projectiles());
+            case "fireball" -> shoot(p, d, coef, am, 1 + m.projectiles(), "fire");
+            case "ice_shard" -> shoot(p, d, coef, am, 1 + m.projectiles(), "ice");
+            case "frost_nova" -> nova(p, d, coef, am);
+            case "blizzard" -> blizzard(p, d, coef, am);
             default -> { }
         }
     }
 
-    /** 火球：朝準心射出 n 顆（多重投射時左右展開），命中或撞牆時小範圍爆炸。 */
-    private void fireball(Player p, PlayerData d, double coef, double am, int n) {
+    /** 投射物技能（火球、冰錐）：朝準心射出 n 顆（多重投射時左右展開），命中或撞牆時小範圍爆炸。 */
+    private void shoot(Player p, PlayerData d, double coef, double am, int n, String el) {
+        final boolean ice = el.equals("ice");
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
-        w.playSound(eye, Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
+        w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
         double blastR = 1.5 * am + d.rangeBonus() * 0.3;
         double spread = Math.min(70.0, 9.0 * (n - 1));
         // 第一人稱視角的起點偏移與近距離無粒子範圍（可在 config.yml 的 fireball 底下調整）
@@ -438,8 +458,8 @@ public class CombatService {
                         double dist2 = pos.distanceSquared(eye);
                         if (dist2 > clearD * clearD) {
                             int cnt = dist2 > (clearD + 1.8) * (clearD + 1.8) ? 3 : 1;
-                            w.spawnParticle(Particle.FLAME, pos, cnt, 0.05, 0.05, 0.05, 0.01);
-                            if (cnt > 1) w.spawnParticle(Particle.SMOKE, pos, 1, 0.04, 0.04, 0.04, 0.0);
+                            w.spawnParticle(ice ? Particle.SNOWFLAKE : Particle.FLAME, pos, cnt, 0.05, 0.05, 0.05, 0.01);
+                            if (cnt > 1) w.spawnParticle(ice ? Particle.CLOUD : Particle.SMOKE, pos, 1, 0.04, 0.04, 0.04, 0.0);
                         }
                         LivingEntity hit = null;
                         for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.9)) {
@@ -449,12 +469,19 @@ public class CombatService {
                             }
                         }
                         if (hit != null || !pos.getBlock().isPassable()) {
-                            w.spawnParticle(Particle.EXPLOSION, pos, 1);
-                            w.spawnParticle(Particle.FLAME, pos, 25, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
-                            w.playSound(pos, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.4f);
+                            if (ice) {
+                                w.spawnParticle(Particle.SNOWFLAKE, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
+                                w.spawnParticle(Particle.BLOCK, pos, 18, blastR * 0.3, blastR * 0.3, blastR * 0.3, org.bukkit.Material.ICE.createBlockData());
+                                w.playSound(pos, Sound.BLOCK_GLASS_BREAK, 0.8f, 1.2f);
+                            } else {
+                                w.spawnParticle(Particle.EXPLOSION, pos, 1);
+                                w.spawnParticle(Particle.FLAME, pos, 25, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
+                                w.playSound(pos, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.4f);
+                            }
                             for (LivingEntity e : targets(pos, blastR)) {
                                 if (!hitOnce.add(e.getUniqueId())) continue;       // 已被這次施放命中過
-                                strike(p, d, e, e == hit ? coef : coef * 0.6, true);
+                                strike(p, d, e, e == hit ? coef : coef * 0.6, !ice, el);
+                                if (ice) chill(e, 50);
                             }
                             cancel();
                             return;
@@ -474,8 +501,13 @@ public class CombatService {
     }
 
     private void strike(Player p, PlayerData d, LivingEntity e, double coef, boolean burn) {
-        DamageService.Roll r = dmg().roll(d, coef, true);
-        dmg().hit(p, e, r.amount(), r.crit());
+        strike(p, d, e, coef, burn, "fire");
+    }
+
+    /** 一次技能傷害：元素決定增傷（只加同主修）與剋制加成。 */
+    private void strike(Player p, PlayerData d, LivingEntity e, double coef, boolean burn, String el) {
+        DamageService.Roll r = dmg().roll(d, coef, true, el);
+        dmg().hit(p, e, r.amount(), r.crit(), el);
         if (burn) dmg().ignite(p, e);
     }
 
@@ -625,6 +657,62 @@ public class CombatService {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
+    /** 霜凍新星：以自己為中心的冰爆，敵人緩速 3 秒。 */
+    private void nova(Player p, PlayerData d, double coef, double am) {
+        Location c = p.getLocation();
+        double r = (4 + d.rangeBonus()) * am;
+        World w = c.getWorld();
+        w.playSound(c, Sound.BLOCK_GLASS_BREAK, 0.9f, 0.8f);
+        w.playSound(c, Sound.ENTITY_PLAYER_HURT_FREEZE, 0.8f, 1.0f);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 8);
+        new BukkitRunnable() {
+            int t = 1;
+
+            @Override
+            public void run() {
+                double rr = r * t / 5.0;
+                for (int k = 0; k < 24; k++) {
+                    double a = Math.PI * 2 * k / 24;
+                    w.spawnParticle(Particle.SNOWFLAKE, c.getX() + Math.cos(a) * rr, c.getY() + 0.3, c.getZ() + Math.sin(a) * rr, 1, 0.1, 0.2, 0.1, 0.01);
+                }
+                if (++t > 5) cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+        for (LivingEntity e : targets(c, r)) {
+            strike(p, d, e, coef, false, "ice");
+            chill(e, 60);
+        }
+    }
+
+    /** 暴風雪：瞄準處 3 秒、每 0.5 秒一次傷害（總傷害 = coef）。 */
+    private void blizzard(Player p, PlayerData d, double coef, double am) {
+        Location c = aim(p, 25);
+        double r = (4 + d.rangeBonus()) * am;
+        World w = c.getWorld();
+        w.playSound(c, Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.7f);
+        ItemDisplay ring = Markers.disc(plugin, c, 2 * r, null);
+        Markers.removeLater(plugin, ring, 62);
+        final int pulses = 6;
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline()) {
+                    cancel();
+                    return;
+                }
+                w.spawnParticle(Particle.SNOWFLAKE, c.clone().add(0, 2.5, 0), 40, r * 0.5, 1.2, r * 0.5, 0.02);
+                w.spawnParticle(Particle.CLOUD, c.clone().add(0, 1.0, 0), 4, r * 0.4, 0.4, r * 0.4, 0.01);
+                for (LivingEntity e : targets(c, r)) {
+                    strike(p, d, e, coef / pulses, false, "ice");
+                    chill(e, 40);
+                }
+                if (++t >= pulses) cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 10L);
+    }
+
     private void detonate(Player p, PlayerData d, double coef, double am) {
         Location c = p.getLocation();
         double r = (8 + d.rangeBonus()) * am;
@@ -633,8 +721,8 @@ public class CombatService {
         for (LivingEntity e : targets(c, r)) {
             double remain = dmg().consumeBurn(p, e);
             if (remain < 0) continue;
-            DamageService.Roll roll = dmg().roll(d, coef, true);
-            dmg().hit(p, e, roll.amount() + remain * 1.5, roll.crit());
+            DamageService.Roll roll = dmg().roll(d, coef, true, "fire");
+            dmg().hit(p, e, roll.amount() + remain * 1.5, roll.crit(), "fire");
             w.spawnParticle(Particle.EXPLOSION_EMITTER, e.getLocation().add(0, 1, 0), 1);
             w.spawnParticle(Particle.FLAME, e.getLocation().add(0, 1, 0), 25, 0.5, 0.5, 0.5, 0.06);
         }

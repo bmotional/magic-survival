@@ -275,23 +275,40 @@ public class GameMenus implements Listener {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
         List<Component> lines = new ArrayList<>();
-        lines.add(t("寶石商人：用金幣買一顆技能寶石吧。", NamedTextColor.GRAY));
+        lines.add(t("寶石商人：用金幣買技能寶石，任何元素都能買。", NamedTextColor.GRAY));
         lines.add(t("你的金幣：" + d.gold + "　　每顆 " + GEM_PRICE + " 金幣", NamedTextColor.GOLD));
+        boolean freeLeft = !d.freeGemUsed && !d.element.isEmpty();
+        if (freeLeft) {
+            lines.add(t("新手禮：主修（" + com.magicsurvival.core.Elements.name(d.element) + "系）的第一顆寶石免費。", NamedTextColor.GREEN));
+        }
+        // 主修元素的寶石排前面
+        List<Skills.Def> defs = new ArrayList<>();
+        for (Skills.Def def : Skills.everything()) {
+            if (def.unlockTier().equals("low") && def.element().equals(d.element)) defs.add(def);
+        }
+        for (Skills.Def def : Skills.everything()) {
+            if (def.unlockTier().equals("low") && !def.element().equals(d.element)) defs.add(def);
+        }
         List<ActionButton> bs = new ArrayList<>();
-        for (Skills.Def def : Skills.all("fire")) {
-            if (!def.unlockTier().equals("low")) continue;
+        for (Skills.Def def : defs) {
             final String id = def.id();
-            bs.add(btn(p, withIcon(p, id, Component.text(def.name(), NamedTextColor.GOLD)), def.desc(), 150, who -> {
+            final boolean main = def.element().equals(d.element);
+            final boolean free = freeLeft && main;
+            String label = def.name() + (main ? "　★主修" : "") + (free ? "　免費" : "");
+            bs.add(btn(p, withIcon(p, id, Component.text(label, com.magicsurvival.core.Elements.color(def.element()))), def.desc(), 150, who -> {
                 PlayerData dd = plugin.data().get(who);
                 if (dd == null) return;
-                if (dd.gold < GEM_PRICE) {
+                boolean isFree = !dd.freeGemUsed && !dd.element.isEmpty() && Skills.get(id).element().equals(dd.element);
+                long price = isFree ? 0 : GEM_PRICE;
+                if (dd.gold < price) {
                     who.sendMessage(t("金幣不夠（需要 " + GEM_PRICE + "）。", NamedTextColor.RED));
                 } else {
-                    dd.gold -= GEM_PRICE;
+                    dd.gold -= price;
+                    if (isFree) dd.freeGemUsed = true;
                     var left = who.getInventory().addItem(com.magicsurvival.core.Gems.create(id));
                     for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
                     who.playSound(who.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
-                    who.sendMessage(t("買到了「" + Skills.get(id).name() + "寶石」。", NamedTextColor.GREEN));
+                    who.sendMessage(t("買到了「" + Skills.get(id).name() + "寶石」" + (isFree ? "（新手禮，免費）。" : "。"), NamedTextColor.GREEN));
                 }
                 openMerchant(who);
             }));
@@ -500,6 +517,8 @@ public class GameMenus implements Listener {
         lines.add(t("傳送使者：要出城冒險嗎？回城請按 Shift+F 詠唱。", NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
         bs.add(btn(p, "前往野外", NamedTextColor.GREEN, "傳送到主世界的出生點附近", 200, who -> plugin.city().goWild(who)));
+        bs.add(btn(p, "更換主修元素", NamedTextColor.AQUA, "更換魔法陣平 A 的元素；寶石不受影響，每 5 分鐘一次", 200,
+                who -> com.magicsurvival.ui.ElementMenu.open(plugin, who, true)));
         bs.add(btn(p, "領取傳送祭壇", NamedTextColor.LIGHT_PURPLE, "擺在野外，右鍵激活，之後就能從主城的傳送祭壇回來", 200, who -> {
             var left = who.getInventory().addItem(plugin.altars().item());
             for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
@@ -548,9 +567,9 @@ public class GameMenus implements Listener {
         List<Component> lines = new ArrayList<>();
         lines.add(t("創造模式物品目錄：點一下就拿到一個。", NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
-        for (Skills.Def def : Skills.all("fire")) {
+        for (Skills.Def def : Skills.everything()) {
             final String id = def.id();
-            bs.add(btn(p, withIcon(p, id, Component.text(def.name() + "寶石", NamedTextColor.GOLD)), def.desc(), 150, who -> {
+            bs.add(btn(p, withIcon(p, id, Component.text(def.name() + "寶石", com.magicsurvival.core.Elements.color(def.element()))), def.desc(), 150, who -> {
                 var left = who.getInventory().addItem(com.magicsurvival.core.Gems.create(id));
                 for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
                 openItems(who);
