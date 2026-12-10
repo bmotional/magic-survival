@@ -217,13 +217,13 @@ public class GameMenus implements Listener {
         for (Talents.Def def : Talents.inCategory(cat)) {
             int lv = d.tl(def.id());
             boolean open = Talents.unlocked(d, def.id());
-            lines.add(t(def.name() + "　" + lv + "／" + Talents.MAX_LEVEL + "　每級：" + def.perLevel()
-                    + (open ? "" : "　（需要本分支較低層已投入 " + Talents.need(def.id()) + " 點，目前 " + Talents.pointsBelow(d, def.id()) + "）"),
-                    !open ? NamedTextColor.RED : lv > 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY));
             final String id = def.id();
-            bs.add(btn(p, withIcon(p, def.id(), Component.text((open ? "＋ " : "✖ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL,
-                            lv >= Talents.MAX_LEVEL || !open ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD)),
-                    "每級：" + def.perLevel(), 190, who -> {
+            String text = (open ? (lv >= Talents.MAX_LEVEL ? "★ " : "＋ ") : "✖ ") + def.name() + "　" + lv + "／" + Talents.MAX_LEVEL
+                    + (open ? "　" + def.perLevel() + "／級"
+                            : "　需本分支較低層投入 " + Talents.need(def.id()) + " 點（目前 " + Talents.pointsBelow(d, def.id()) + "）");
+            bs.add(btn(p, withIcon(p, def.id(), Component.text(text,
+                            !open ? NamedTextColor.RED : lv >= Talents.MAX_LEVEL ? NamedTextColor.YELLOW : lv > 0 ? NamedTextColor.GOLD : NamedTextColor.WHITE)),
+                    "每級：" + def.perLevel(), 340, who -> {
                         PlayerData dd = plugin.data().get(who);
                         if (dd == null) return;
                         int cur = dd.tl(id);
@@ -238,7 +238,7 @@ public class GameMenus implements Listener {
                         }
                         openTalentCategory(who, cat);
                     }));
-            bs.add(btn(p, "－ 退一級", NamedTextColor.GRAY, null, 110, who -> {
+            bs.add(btn(p, "－ 退一級", NamedTextColor.GRAY, null, 90, who -> {
                 PlayerData dd = plugin.data().get(who);
                 if (dd == null) return;
                 int cur = dd.tl(id);
@@ -296,22 +296,21 @@ public class GameMenus implements Listener {
         if (d == null || def == null) return;
         int lv = d.skillLevel(id);
         List<Component> lines = new ArrayList<>();
-        lines.add(t(def.desc(), NamedTextColor.GRAY));
-        lines.add(t("冷卻 " + (int) def.cd() + " 秒　魔力 " + (int) def.mana() + "　範圍 " + def.rangeText(), NamedTextColor.DARK_AQUA));
+        lines.add(t((lv > 0 ? "Lv " + lv + "／" + Skills.MAX_LEVEL + "　傷害 " + (int) Math.round(def.coef() * Skills.levelMult(lv) * 100) + "%　" : "")
+                + "冷卻 " + (int) def.cd() + " 秒　魔力 " + (int) def.mana() + "　範圍 " + def.rangeText(), NamedTextColor.GREEN));
         List<ActionButton> bs = new ArrayList<>();
         if (lv <= 0) {
             lines.add(t("未解鎖：需要 " + def.unlockAmount() + " 個" + PlayerData.tierName(def.unlockTier()) + "（目前 " + d.stones(def.unlockTier()) + "）", NamedTextColor.YELLOW));
-            bs.add(btn(p, "解鎖", NamedTextColor.GREEN, null, 150, who -> {
+            bs.add(btn(p, "解鎖", NamedTextColor.GREEN, def.desc(), 150, who -> {
                 upgrade(who, id);
                 openSkill(who, id);
             }));
         } else {
-            lines.add(t("等級 " + lv + "／" + Skills.MAX_LEVEL + "　傷害 " + (int) Math.round(def.coef() * Skills.levelMult(lv) * 100) + "%", NamedTextColor.GREEN));
             if (lv < Skills.MAX_LEVEL) {
                 String tier = Skills.upgradeTier(lv + 1);
                 int amt = Skills.upgradeAmount(lv + 1);
                 lines.add(t("升級需要 " + amt + " 個" + PlayerData.tierName(tier) + "（目前 " + d.stones(tier) + "）", NamedTextColor.YELLOW));
-                bs.add(btn(p, "升級到 " + (lv + 1) + " 級", NamedTextColor.GREEN, null, 150, who -> {
+                bs.add(btn(p, "升級到 " + (lv + 1) + " 級", NamedTextColor.GREEN, def.desc(), 150, who -> {
                     upgrade(who, id);
                     openSkill(who, id);
                 }));
