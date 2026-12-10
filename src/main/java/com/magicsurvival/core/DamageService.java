@@ -120,23 +120,50 @@ public class DamageService {
         }
         target.setNoDamageTicks(0);
         number(src, target, amount, crit, rel > 1.0);
+        if (plugin.targetBar() != null) plugin.targetBar().touch(src, target);
         PlayerData d = plugin.data().get(src);
         if (d != null) d.markCombat();
         return true;
     }
 
     private void number(Player src, LivingEntity t, double amount, boolean crit, boolean weak) {
-        var loc = t.getLocation().add((rng.nextDouble() - 0.5) * 0.8, t.getHeight() + 0.3, (rng.nextDouble() - 0.5) * 0.8);
-        String text = (amount >= 10 ? String.format("%.0f", amount) : String.format("%.1f", amount)) + (weak ? "↑" : "");
+        double dist = src.getLocation().distance(t.getLocation());
+        // 比目標頭頂再高一點，並往玩家的方向挪出來，才不會埋進目標的模型裡
+        var loc = t.getLocation().add((rng.nextDouble() - 0.5) * 0.8, t.getHeight() + 0.9, (rng.nextDouble() - 0.5) * 0.8);
+        var toward = src.getEyeLocation().toVector().subtract(loc.toVector());
+        if (toward.lengthSquared() > 1e-4) loc.add(toward.normalize().multiply(Math.min(1.4, 0.4 + dist * 0.12)));
+        String text = (amount >= 10 ? String.format("%.0f", amount) : String.format("%.1f", amount)) + (weak ? "↑" : "") + (crit ? "!" : "");
+        net.kyori.adventure.text.format.TextColor color = crit ? NamedTextColor.GOLD
+                : weak ? net.kyori.adventure.text.format.TextColor.color(0xFF7A1A) : NamedTextColor.WHITE;
+        // 越遠越大，才看得清楚；暴擊與剋制更大
+        float s = (float) Math.min(5.5, (crit ? 2.8 : weak ? 2.4 : 2.0) * (0.8 + dist / 10.0));
         TextDisplay td = t.getWorld().spawn(loc, TextDisplay.class, e -> {
-            e.text(Component.text(crit ? text + "!" : text, crit ? NamedTextColor.GOLD : NamedTextColor.WHITE));
+            e.text(Component.text(text, color, net.kyori.adventure.text.format.TextDecoration.BOLD));
             e.setBillboard(Display.Billboard.CENTER);
             e.setVisibleByDefault(false);
             e.setPersistent(false);
             e.setSeeThrough(true);
+            e.setShadowed(true);
+            e.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+            e.setTeleportDuration(1);
+            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),
+                    new org.joml.AxisAngle4f(), new org.joml.Vector3f(s, s, s), new org.joml.AxisAngle4f()));
         });
         src.showEntity(plugin, td);
-        Bukkit.getScheduler().runTaskLater(plugin, td::remove, 24L);
+        // 往上飄一小段再消失
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int tick = 0;
+
+            @Override
+            public void run() {
+                if (!td.isValid() || ++tick > 26) {
+                    td.remove();
+                    cancel();
+                    return;
+                }
+                td.teleport(td.getLocation().add(0, 0.045, 0));
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     // ---- 燃燒 ----

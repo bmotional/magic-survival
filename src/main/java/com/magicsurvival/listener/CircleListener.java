@@ -127,6 +127,7 @@ public class CircleListener implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         plugin.combat().forget(e.getPlayer());
         plugin.wheel().close(e.getPlayer());
+        plugin.targetBar().forget(e.getPlayer());
     }
 
     /** 擊殺怪物回魔力 +5（防刷規則之後補）。 */

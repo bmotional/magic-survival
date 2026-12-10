@@ -29,6 +29,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.CityBuilder cityBuilder;
     private com.magicsurvival.core.AltarService altars;
     private com.magicsurvival.core.DummyService dummies;
+    private com.magicsurvival.core.TargetBarService targetBar;
 
     @Override
     public void onEnable() {
@@ -50,6 +51,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         cityBuilder = new com.magicsurvival.core.CityBuilder(this);
         altars = new com.magicsurvival.core.AltarService(this);
         Bukkit.getPluginManager().registerEvents(altars, this);
+        targetBar = new com.magicsurvival.core.TargetBarService(this);
         dummies = new com.magicsurvival.core.DummyService(this);
         Bukkit.getPluginManager().registerEvents(dummies, this);
         Bukkit.getPluginManager().registerEvents(cityBuilder, this);
@@ -137,5 +139,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.CityBuilder cityBuilder() { return cityBuilder; }
     public com.magicsurvival.core.AltarService altars() { return altars; }
     public com.magicsurvival.core.DummyService dummies() { return dummies; }
+    public com.magicsurvival.core.TargetBarService targetBar() { return targetBar; }
     public SidebarService sidebar() { return sidebar; }
 }

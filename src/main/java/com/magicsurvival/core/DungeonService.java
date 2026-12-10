@@ -60,6 +60,14 @@ public class DungeonService implements Listener {
         return null;
     }
 
+    /** 這個實體是不是某一場副本的首領（首領有自己的血條）。 */
+    public boolean isBoss(org.bukkit.entity.Entity e) {
+        for (Run r : runs) {
+            if (r.troll == e) return true;
+        }
+        return false;
+    }
+
     public boolean isInside(Player p) {
         Run r = runOf(p);
         return r != null && r.isInside(p);
