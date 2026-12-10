@@ -69,6 +69,8 @@ public class FortressService implements Listener {
         UUID leader;
         long lockUntil;
         final Set<UUID> party = new LinkedHashSet<>();
+        /** 已按「準備」的隊員（隊長不用按）。 */
+        final Set<UUID> ready = new LinkedHashSet<>();
         long confirmUntil;
         boolean started;
         int difficulty;
@@ -295,6 +297,7 @@ public class FortressService implements Listener {
         if (f.leader == null || !f.leader.equals(p.getUniqueId())) {
             f.leader = p.getUniqueId();
             f.party.clear();
+            f.ready.clear();
             f.party.add(p.getUniqueId());
         }
         f.lockUntil = now + LOCK_IDLE_MS;
@@ -333,8 +336,10 @@ public class FortressService implements Listener {
         int slot = 10;
         for (UUID u : f.party) {
             Player m = Bukkit.getPlayer(u);
+            boolean lead = u.equals(f.leader);
+            boolean rd = f.ready.contains(u);
             inv.setItem(slot++, item(Material.PLAYER_HEAD, m == null ? "（離線）" : m.getName(),
-                    u.equals(f.leader) ? NamedTextColor.GOLD : NamedTextColor.WHITE, u.equals(f.leader) ? "隊長" : "隊員"));
+                    lead ? NamedTextColor.GOLD : NamedTextColor.WHITE, lead ? "隊長" : "隊員", lead ? "" : (rd ? "已準備" : "尚未準備")));
         }
         while (slot < 10 + MAX_PARTY) inv.setItem(slot++, item(Material.GRAY_STAINED_GLASS_PANE, "空位", NamedTextColor.DARK_GRAY));
         inv.setItem(18, item(Material.PAPER, "邀請附近玩家", NamedTextColor.AQUA, "對 20 格內、不在副本與隊伍中的玩家",
@@ -387,6 +392,7 @@ public class FortressService implements Listener {
     private void release(Fort f) {
         f.leader = null;
         f.party.clear();
+        f.ready.clear();
         f.confirmUntil = 0;
     }
 
@@ -427,7 +433,12 @@ public class FortressService implements Listener {
             return;
         }
         f.party.add(p.getUniqueId());
-        p.sendMessage(Component.text("你加入了隊伍。", NamedTextColor.GREEN));
+        p.sendMessage(Component.text("你加入了隊伍。準備好了就按：", NamedTextColor.GREEN)
+                .append(Component.text("[準備]", NamedTextColor.AQUA, TextDecoration.BOLD)
+                        .clickEvent(ClickEvent.callback(aud -> {
+                            if (aud instanceof Player pl) toggleReady(f, pl);
+                        }, ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(10)).build())))
+                .append(Component.text("（再按一次取消）", NamedTextColor.GRAY)));
         Player leader = Bukkit.getPlayer(f.leader);
         if (leader != null) {
             leader.sendMessage(Component.text(p.getName() + " 加入了隊伍。", NamedTextColor.GREEN));
@@ -435,7 +446,34 @@ public class FortressService implements Listener {
         }
     }
 
+    private void toggleReady(Fort f, Player p) {
+        if (!forts.containsKey(f.id) || f.started || !f.party.contains(p.getUniqueId()) || p.getUniqueId().equals(f.leader)) {
+            p.sendMessage(Component.text("現在不能準備。", NamedTextColor.RED));
+            return;
+        }
+        boolean now = f.ready.add(p.getUniqueId());
+        if (!now) f.ready.remove(p.getUniqueId());
+        p.sendMessage(Component.text(now ? "你已準備。" : "你取消了準備。", now ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+        Player leader = f.leader == null ? null : Bukkit.getPlayer(f.leader);
+        if (leader != null) {
+            leader.sendMessage(Component.text(p.getName() + (now ? " 準備好了。" : " 取消了準備。"), now ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+            if (leader.getOpenInventory().getTopInventory().getHolder() instanceof Holder h && h.fort == f) render(h);
+        }
+    }
+
     private void start(Fort f, Player leader) {
+        // 有隊員還沒按「準備」就不能出發（單人直接出發）
+        List<String> waiting = new ArrayList<>();
+        for (UUID u : f.party) {
+            if (u.equals(f.leader) || f.ready.contains(u)) continue;
+            Player m = Bukkit.getPlayer(u);
+            waiting.add(m == null ? "（離線）" : m.getName());
+        }
+        if (!waiting.isEmpty()) {
+            leader.sendMessage(Component.text("還有人沒準備：" + String.join("、", waiting), NamedTextColor.RED));
+            f.confirmUntil = 0;
+            return;
+        }
         long now = System.currentTimeMillis();
         if (now > f.confirmUntil) {
             f.confirmUntil = now + 6000;
