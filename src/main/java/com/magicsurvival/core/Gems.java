@@ -1,0 +1,87 @@
+package com.magicsurvival.core;
+
+import com.magicsurvival.MagicSurvivalPlugin;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 技能寶石：真實道具，全部資料存在道具本身（技能、等級、已買輔助、累計花費的魔法石）。
+ * 資料格式（單一字串）：編號|技能|等級|輔助以逗號分隔|低階花費|中階花費|高階花費
+ */
+public final class Gems {
+    private static NamespacedKey key;
+    public static final int MAX_SUPPORTS = 5;
+
+    public record Gem(String uid, String skill, int level, List<String> supports, int low, int mid, int high) {
+        public Gem withLevel(int lv) { return new Gem(uid, skill, lv, supports, low, mid, high); }
+        public int spent() { return low + mid + high; }
+    }
+
+    private Gems() {}
+
+    public static void init(MagicSurvivalPlugin plugin) {
+        key = new NamespacedKey(plugin, "skill_gem");
+    }
+
+    public static ItemStack create(String skill) {
+        ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
+        write(item, new Gem(UUID.randomUUID().toString().substring(0, 8), skill, 1, new ArrayList<>(), 0, 0, 0));
+        return item;
+    }
+
+    public static boolean is(ItemStack item) {
+        if (item == null || item.getType() != Material.AMETHYST_SHARD || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.STRING);
+    }
+
+    public static Gem read(ItemStack item) {
+        if (!is(item)) return null;
+        String raw = item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
+        if (raw == null) return null;
+        try {
+            String[] f = raw.split("\\|", -1);
+            List<String> sup = new ArrayList<>();
+            if (!f[3].isEmpty()) sup.addAll(List.of(f[3].split(",")));
+            return new Gem(f[0], f[1], Integer.parseInt(f[2]), sup,
+                    Integer.parseInt(f[4]), Integer.parseInt(f[5]), Integer.parseInt(f[6]));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** 寫回道具並重建名稱與說明。 */
+    public static void write(ItemStack item, Gem g) {
+        Skills.Def def = Skills.get(g.skill());
+        ItemMeta meta = item.getItemMeta();
+        String raw = g.uid() + "|" + g.skill() + "|" + g.level() + "|" + String.join(",", g.supports())
+                + "|" + g.low() + "|" + g.mid() + "|" + g.high();
+        meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, raw);
+        String nm = def == null ? g.skill() : def.name();
+        meta.displayName(line(nm + "寶石　Lv " + g.level(), NamedTextColor.LIGHT_PURPLE));
+        List<Component> lore = new ArrayList<>();
+        if (def != null) {
+            lore.add(line(def.desc(), NamedTextColor.GRAY));
+            lore.add(line((def.cd() > 0 ? "冷卻 " + (int) def.cd() + " 秒" : "前搖 " + def.windup() + " 秒")
+                    + "　魔力 " + (int) def.mana(), NamedTextColor.GREEN));
+        }
+        lore.add(line("輔助 " + g.supports().size() + "／" + MAX_SUPPORTS, NamedTextColor.AQUA));
+        lore.add(line("左鍵：施放　右鍵：設定與升級", NamedTextColor.YELLOW));
+        meta.lore(lore);
+        meta.setMaxStackSize(1);
+        item.setItemMeta(meta);
+    }
+
+    private static Component line(String s, NamedTextColor c) {
+        return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
+    }
+}

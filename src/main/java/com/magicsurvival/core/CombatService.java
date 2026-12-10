@@ -73,16 +73,21 @@ public class CombatService {
     }
 
     public void select(Player p, String id) {
+        select(p, id, false);
+    }
+
+    /** quiet＝拿起寶石時自動開啟範圍預覽，不跳「已選」提示。 */
+    public void select(Player p, String id, boolean quiet) {
         deselect(p);
         selected.put(p.getUniqueId(), id);
         Skills.Def def = Skills.get(id);
         if (def == null) return;
-        hint(p, "已選「" + def.name() + "」，按左鍵施放（切換物品即取消）", NamedTextColor.YELLOW);
+        if (!quiet) hint(p, "已選「" + def.name() + "」，按左鍵施放（切換物品即取消）", NamedTextColor.YELLOW);
         BukkitRunnable r = new BukkitRunnable() {
             @Override
             public void run() {
                 if (!p.isOnline() || !selected.containsKey(p.getUniqueId())
-                        || !MagicCircle.is(p.getInventory().getItemInMainHand())) {
+                        || !(MagicCircle.is(p.getInventory().getItemInMainHand()) || Gems.is(p.getInventory().getItemInMainHand()))) {
                     deselect(p);
                     return;
                 }
@@ -270,9 +275,22 @@ public class CombatService {
     // ---------------------------------------------------------------- 技能
 
     public boolean cast(Player p, Skills.Def def) {
+        return cast(p, def, 0);
+    }
+
+    /** 手持技能寶石左鍵：用寶石本身的等級施放。 */
+    public boolean castGem(Player p, org.bukkit.inventory.ItemStack item) {
+        Gems.Gem g = Gems.read(item);
+        Skills.Def def = g == null ? null : Skills.get(g.skill());
+        if (def == null) return false;
+        return cast(p, def, g.level());
+    }
+
+    /** lvOverride > 0 時用它當技能等級（寶石），否則讀玩家資料（舊輪盤）。 */
+    public boolean cast(Player p, Skills.Def def, int lvOverride) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return false;
-        int lv = d.skillLevel(def.id());
+        final int lv = lvOverride > 0 ? lvOverride : d.skillLevel(def.id());
         if (lv <= 0) {
             hint(p, "尚未解鎖「" + def.name() + "」", NamedTextColor.RED);
             return false;
@@ -321,7 +339,7 @@ public class CombatService {
                         hint(p, "魔力不足（需要 " + String.format("%.1f", c) + "）", NamedTextColor.RED);
                         return;
                     }
-                    fire(p, dd, def, dd.skillLevel(def.id()));
+                    fire(p, dd, def, lv);
                     return;
                 }
                 int bars = 10, on = bars * t / total;

@@ -264,6 +264,14 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 if (t == null) return true;
                 plugin.city().teleportToCity(t);
             }
+            case "gem" -> {
+                if (!(s instanceof Player gp) || a.length < 2 || com.magicsurvival.core.Skills.get(a[1]) == null) {
+                    msg(s, "用法：/ms gem <技能代號>（ember_pillar blast meteor meteor_shower fire_dash detonate）", NamedTextColor.RED);
+                    return true;
+                }
+                gp.getInventory().addItem(com.magicsurvival.core.Gems.create(a[1]));
+                msg(s, "已給你一顆 " + com.magicsurvival.core.Skills.get(a[1]).name() + " 寶石。", NamedTextColor.GREEN);
+            }
             case "circle" -> {
                 Player t = target(s, a, 1);
                 if (t == null) return true;

@@ -47,6 +47,10 @@ public class CircleListener implements Listener {
     /** 右鍵：可互動方塊優先；魔法陣本身不會丟出、不會放進終界傳送門框架。 */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent e) {
+        if (com.magicsurvival.core.Gems.is(e.getItem())) {
+            gemInteract(e);
+            return;
+        }
         if (!MagicCircle.is(e.getItem())) return;
         if (e.getClickedBlock() != null && e.getClickedBlock().getType() == Material.END_PORTAL_FRAME) {
             e.setCancelled(true);
@@ -69,15 +73,39 @@ public class CircleListener implements Listener {
         }
     }
 
+    /** 技能寶石：左鍵施放；右鍵開設定（可互動方塊優先）。 */
+    private void gemInteract(PlayerInteractEvent e) {
+        e.setUseItemInHand(Event.Result.DENY);
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        Action a = e.getAction();
+        if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
+            e.setCancelled(true);
+            plugin.combat().castGem(p, e.getItem());
+        } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
+            if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.getClickedBlock().getType().isInteractable()
+                    && !p.isSneaking()) return;
+            e.setCancelled(true);
+            if (repeat(lastRight, p)) return;
+            plugin.combat().hint(p, "寶石設定介面還在開發中", NamedTextColor.YELLOW);
+        }
+    }
+
     /** 手持魔法陣不能挖方塊、不能用原版近戰打人。 */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (MagicCircle.is(e.getPlayer().getInventory().getItemInMainHand())) e.setCancelled(true);
+        ItemStack h = e.getPlayer().getInventory().getItemInMainHand();
+        if (MagicCircle.is(h) || com.magicsurvival.core.Gems.is(h)) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMelee(EntityDamageByEntityEvent e) {
         if (plugin.damage().hitting) return;
+        if (e.getDamager() instanceof Player gp && com.magicsurvival.core.Gems.is(gp.getInventory().getItemInMainHand())) {
+            e.setCancelled(true);
+            plugin.combat().castGem(gp, gp.getInventory().getItemInMainHand());
+            return;
+        }
         if (e.getDamager() instanceof Player p && MagicCircle.is(p.getInventory().getItemInMainHand())) {
             // 貼身左鍵打到實體時不會觸發「左鍵空氣」事件，所以要在這裡改成施放平 A／已選技能
             e.setCancelled(true);
@@ -89,6 +117,9 @@ public class CircleListener implements Listener {
     public void onHeld(PlayerItemHeldEvent e) {
         plugin.combat().deselect(e.getPlayer());
         plugin.wheel().close(e.getPlayer());
+        ItemStack n = e.getPlayer().getInventory().getItem(e.getNewSlot());
+        com.magicsurvival.core.Gems.Gem g = com.magicsurvival.core.Gems.read(n);
+        if (g != null) plugin.combat().select(e.getPlayer(), g.skill(), true);
     }
 
     @EventHandler

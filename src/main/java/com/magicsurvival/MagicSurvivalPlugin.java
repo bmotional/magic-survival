@@ -31,6 +31,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         MagicCircle.init(this);
+        com.magicsurvival.core.Gems.init(this);
         data = new DataStore(this);
         stats = new StatsService(this);
         damage = new com.magicsurvival.core.DamageService(this);
