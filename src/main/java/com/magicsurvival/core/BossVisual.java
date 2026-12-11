@@ -87,7 +87,7 @@ public final class BossVisual {
         LAST.put(mob.getUniqueId(), disp);
         new BukkitRunnable() {
             Location last = mob.getLocation();
-            double phase = 0, move = 0, dy = 0;
+            double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
             int t = 0;
 
             @Override
@@ -107,13 +107,18 @@ public final class BossVisual {
                 phase += 0.12 + sp * 2.2;
                 if (!disp.isInsideVehicle()) mob.addPassenger(disp);
                 // 朝向：用視線方向（會轉向目標）；模型正面朝 −z、實體正面朝 +z
-                disp.setRotation(l.getYaw() + 180f, 0f);
+                // 乘客的實體角度會被載具鎖住，所以把朝向寫進模型自己的旋轉（展開角度避免 359→0 倒轉一圈）
+                double yy = l.getYaw();
+                if (Double.isNaN(yawAcc)) yawAcc = yy;
+                double diff = ((yy - yawAcc) % 360 + 540) % 360 - 180;
+                yawAcc += diff * 0.35;
                 // 乘客的實際高度由載具決定：每 tick 量出與本體的高度差，扣掉，腳才踩在地上
                 double dyNow = disp.getLocation().getY() - l.getY();
                 if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
                 float bob = (float) (Math.abs(Math.sin(phase)) * 0.09 * move) * s;
                 float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.012 * (1 - move));
                 Quaternionf rot = new Quaternionf()
+                        .rotateY((float) Math.toRadians(-yawAcc))
                         .rotateZ((float) (Math.sin(phase) * 0.06 * move))     // 左右搖擺
                         .rotateX((float) (-0.09 * move));                      // 移動時身體前傾
                 disp.setInterpolationDelay(0);
