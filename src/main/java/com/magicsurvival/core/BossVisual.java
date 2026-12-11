@@ -104,7 +104,8 @@ public final class BossVisual {
                 String bn = o.get("bone").getAsString();
                 var pv = o.getAsJsonArray("pivot");
                 Vector3f pivot = new Vector3f(pv.get(0).getAsFloat(), pv.get(1).getAsFloat(), pv.get(2).getAsFloat());
-                ItemDisplay disp = mob.getWorld().spawn(mob.getLocation(), ItemDisplay.class, e -> {
+                Location sl0 = mob.getLocation().clone(); sl0.setYaw(0); sl0.setPitch(0);   // 原版怪生成時朝向是隨機的，顯示實體會沿用而讓模型永遠歪一個角度
+                ItemDisplay disp = mob.getWorld().spawn(sl0, ItemDisplay.class, e -> {
                     e.setItemStack(stack("boss_" + bossId + "_" + bn.toLowerCase()));
                     e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                     e.setBrightness(new Display.Brightness(14, 14));
@@ -217,13 +218,20 @@ public final class BossVisual {
             last = l.clone();
             move += (Math.min(1.0, sp / 0.12) - move) * 0.25;
             phase += 0.12 + sp * 2.2;
-            for (Bone b : bones) if (!b.disp.isInsideVehicle()) mob.addPassenger(b.disp);
+            for (Bone b : bones) {
+                if (!b.disp.isInsideVehicle()) mob.addPassenger(b.disp);
+                if (b.disp.getLocation().getYaw() != 0 || b.disp.getLocation().getPitch() != 0) b.disp.setRotation(0, 0);
+            }
 
             double yy = l.getYaw();
-            if (wild && mob.getTarget() != null) {
-                Location tl = mob.getTarget().getLocation();
-                double tx = tl.getX() - l.getX(), tz = tl.getZ() - l.getZ();
-                if (tx * tx + tz * tz > 0.04) yy = Math.toDegrees(Math.atan2(-tx, tz));
+            if (wild) {
+                double tx = Double.NaN, tz = 0;
+                if (mob.getTarget() != null) {
+                    Location tl = mob.getTarget().getLocation();
+                    tx = tl.getX() - l.getX(); tz = tl.getZ() - l.getZ();
+                } else if (sp > 0.03) { tx = dx; tz = dz; }
+                if (!Double.isNaN(tx) && tx * tx + tz * tz > 0.04) yy = Math.toDegrees(Math.atan2(-tx, tz));
+                else if (!Double.isNaN(yawAcc)) yy = yawAcc;
             }
             if (Double.isNaN(yawAcc)) yawAcc = yy;
             double diff = ((yy - yawAcc) % 360 + 540) % 360 - 180;
@@ -254,6 +262,7 @@ public final class BossVisual {
                 sway = 0;
                 headX = Math.sin(t * 0.1) * 0.05;
             }
+            if (wild) { lean = 0; sway = 0; }
             // 動作覆蓋
             if (action != null) {
                 int dur = duration();

@@ -63,7 +63,7 @@ public final class WildService implements Listener {
         add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 0.9, 22, 3.0, "飛行俯衝"));
         // 自製骨架模型：body 只是隱形的本體（決定判定框與行走 AI），外觀由 model 的骨架模型負責
         add(new Def("rock_beast", "裂岩甲獸", Tier.BLUE, "earth", EntityType.RAVAGER, 0.62, 30, 2.6, "厚甲四足獸，近戰衝撞", "rockbeast", 1.0));
-        add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.SPIDER, 0.9, 20, 2.6, "撲咬（有基礎傷害）並使人中毒", "bogtoad", 1.0));
+        add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.RAVAGER, 0.5, 20, 2.6, "撲咬（有基礎傷害）並使人中毒", "bogtoad", 1.0));
         add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.0, 110, 4.0, "火焰環、血量一半時召喚炎蜥"));
     }
 
