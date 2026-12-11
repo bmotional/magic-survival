@@ -441,6 +441,7 @@ public class DungeonService implements Listener {
     private String hMode = "hover";           // hover 盤旋、windup 俯衝前蓄力、strike 衝下、landed 落地喘息
     private int hT = 0;
     private double hAngle = 0;
+    private int hStrafe = 1;
     private long hNextVolley, hNextDive, hNextGust;
     private org.bukkit.util.Vector hDir = new org.bukkit.util.Vector(0, 0, 1);
     private Location hSpot;
@@ -456,7 +457,7 @@ public class DungeonService implements Listener {
         hT = 0;
         hNextVolley = now + 4000;
         hNextDive = now + 9000;
-        hNextGust = now + 14000;
+        hNextGust = now + 8000;
         if (flight != null) flight.cancel();
         flight = new BukkitRunnable() {
             @Override
@@ -492,7 +493,17 @@ public class DungeonService implements Listener {
         Location l = troll.getLocation();
         org.bukkit.util.Vector v = new org.bukkit.util.Vector(x - l.getX(), y - l.getY(), z - l.getZ()).multiply(gain);
         if (v.length() > maxSpeed) v.normalize().multiply(maxSpeed);
-        troll.setVelocity(v);
+        moveBy(v);
+    }
+
+    /** 飛行首領用傳送移動（AI 關閉的生物吃不到速度；保留乘客，模型才會跟著走）。 */
+    private void moveBy(org.bukkit.util.Vector v) {
+        Location l = troll.getLocation().add(v);
+        double lim = HALF - 1.5;
+        l.setX(Math.max(center.getX() - lim, Math.min(center.getX() + lim, l.getX())));
+        l.setZ(Math.max(center.getZ() - lim, Math.min(center.getZ() + lim, l.getZ())));
+        l.setY(Math.max(groundY() + 0.2, Math.min(groundY() + 6.6, l.getY())));
+        troll.teleport(l, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
     }
 
     private void flightTick() {
@@ -501,14 +512,41 @@ public class DungeonService implements Listener {
         Player near = nearestIn();
         switch (hMode) {
             case "hover" -> {
-                hAngle += casting ? 0 : 0.028;
                 double hy = groundY() + 3.0 + Math.sin(hT * 0.1) * 0.35;
-                double tx = c.getX() + Math.cos(hAngle) * 8.5, tz = c.getZ() + Math.sin(hAngle) * 8.5;
+                Location l = troll.getLocation();
                 if (casting) {
-                    Location l = troll.getLocation();
-                    steer(l.getX(), hy, l.getZ(), 0.3, 0.3);
-                } else steer(tx, hy, tz, 0.55, 0.2);
-                if (near != null) face(near.getLocation());
+                    steer(l.getX(), hy, l.getZ(), 0.3, 0.3);       // 施法時停住，這是玩家的輸出窗口
+                    if (near != null) face(near.getLocation());
+                } else if (near == null) {
+                    hAngle += 0.028;
+                    steer(c.getX() + Math.cos(hAngle) * 8.5, hy, c.getZ() + Math.sin(hAngle) * 8.5, 0.4, 0.2);
+                } else {
+                    // 遠程拉扯：和最近的玩家保持約 11 格，橫向繞圈走位；被逼近就加速拉開，被逼到牆角就從頭頂飛越到另一側
+                    face(near.getLocation());
+                    double dx = l.getX() - near.getLocation().getX(), dz = l.getZ() - near.getLocation().getZ();
+                    double dist = Math.sqrt(dx * dx + dz * dz);
+                    if (dist < 0.1) { dx = 1; dz = 0; dist = 1; }
+                    double ux = dx / dist, uz = dz / dist;
+                    if (hT % 90 == 0) hStrafe = -hStrafe;
+                    double want = 11;
+                    double px = near.getLocation().getX() + ux * want + (-uz * hStrafe) * 3.5;
+                    double pz = near.getLocation().getZ() + uz * want + (ux * hStrafe) * 3.5;
+                    double lim = HALF - 3;
+                    double cx = Math.max(c.getX() - lim, Math.min(c.getX() + lim, px));
+                    double cz = Math.max(c.getZ() - lim, Math.min(c.getZ() + lim, pz));
+                    boolean cornered = Math.hypot(cx - near.getLocation().getX(), cz - near.getLocation().getZ()) < 7.5;
+                    double speed = dist < 7 ? 0.62 : 0.34;
+                    if (cornered) {
+                        // 飛越到玩家另一側
+                        double ox = c.getX() - near.getLocation().getX(), oz = c.getZ() - near.getLocation().getZ();
+                        double ol = Math.max(0.1, Math.hypot(ox, oz));
+                        cx = Math.max(c.getX() - lim, Math.min(c.getX() + lim, c.getX() + ox / ol * 10));
+                        cz = Math.max(c.getZ() - lim, Math.min(c.getZ() + lim, c.getZ() + oz / ol * 10));
+                        speed = 0.7;
+                        hy = groundY() + 4.6;
+                    }
+                    steer(cx, hy, cz, speed, 0.25);
+                }
             }
             case "windup" -> {
                 // 升到高處，預警線期間鎖定方向（前 12 tick 還會追蹤目標）
@@ -531,7 +569,7 @@ public class DungeonService implements Listener {
                 org.bukkit.util.Vector v = hDir.clone().multiply(1.5);
                 boolean grounded = l.getY() <= groundY() + 0.9;
                 if (grounded) v.setY(0);
-                troll.setVelocity(v);
+                moveBy(v);
                 troll.getWorld().spawnParticle(Particle.CLOUD, l, 4, 0.5, 0.3, 0.5, 0.02);
                 troll.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, l, 6, 0.6, 0.4, 0.6, 0.1);
                 for (Player p : inside()) {
@@ -543,7 +581,6 @@ public class DungeonService implements Listener {
                 double dxs = l.getX() - center.getX(), dzs = l.getZ() - center.getZ();
                 boolean wall = Math.abs(dxs) > HALF - 3 || Math.abs(dzs) > HALF - 3;
                 if ((grounded && hT > 6) || hT > 26 || wall) {
-                    troll.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
                     BossVisual.act(troll, "land");
                     troll.getWorld().playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.3f);
                     hMode = "landed";
@@ -551,7 +588,6 @@ public class DungeonService implements Listener {
                 }
             }
             case "landed" -> {
-                troll.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
                 if (hT >= 44) {
                     hMode = "hover";
                     hT = 0;
@@ -569,14 +605,16 @@ public class DungeonService implements Listener {
         long now = System.currentTimeMillis();
         double hpFrac = troll.getHealth() / troll.getAttribute(Attribute.MAX_HEALTH).getValue();
         Location l = troll.getLocation();
-        boolean closeAny = false;
+        double nearest = 1e9;
         for (Player p : in) {
             double dx = p.getLocation().getX() - l.getX(), dz = p.getLocation().getZ() - l.getZ();
-            if (dx * dx + dz * dz < 8 * 8) closeAny = true;
+            nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
         }
-        if (hpFrac < 0.5 && now >= hNextGust && closeAny) gust();
-        else if (now >= hNextDive) dive();
-        else if (now >= hNextVolley) volley(hpFrac < 0.5 ? 5 : 3);
+        if (nearest > 1e8) return;
+        // 近身就用陣風震開（反近戰）；拉得遠就俯衝逼近；中距離射羽刃
+        if (nearest < 6.5 && now >= hNextGust) gust();
+        else if (nearest > 9 && now >= hNextDive) dive();
+        else if (nearest >= 5 && now >= hNextVolley) volley(hpFrac < 0.5 ? 5 : 3);
     }
 
     private void dive() {
@@ -669,7 +707,7 @@ public class DungeonService implements Listener {
 
     private void gust() {
         casting = true;
-        hNextGust = System.currentTimeMillis() + 14000;
+        hNextGust = System.currentTimeMillis() + 11000;
         BossVisual.act(troll, "gust");
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_PHANTOM_FLAP, 2f, 0.5f);
         Location c0 = troll.getLocation().clone();
