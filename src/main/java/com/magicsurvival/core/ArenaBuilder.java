@@ -507,7 +507,7 @@ public final class ArenaBuilder {
         for (int[] p : new int[][]{{-22, -14}, {20, -14}, {-22, 12}, {20, 12}, {-12, -26}, {10, -26}, {-12, 24}, {10, 24}}) {   // 鎖鏈巨柱：高 14、粗 3
             thick(k, p[0], p[1], 3, 0, 14, Material.POLISHED_BLACKSTONE_BRICKS);
             thick(k, p[0], p[1], 3, 15, 15, Material.CHISELED_POLISHED_BLACKSTONE);
-            for (int y = 3; y < 15; y++) k.set(p[0] + 1, y, p[1] - 1, Material.CHAIN);
+            for (int y = 3; y < 15; y++) k.set(p[0] + 1, y, p[1] - 1, Material.IRON_CHAIN);
             k.set(p[0] + 1, 16, p[1] + 1, Material.SOUL_LANTERN);
         }
         for (int i = 0; i < 20; i++) {                       // 散落的碎岩
@@ -609,7 +609,7 @@ public final class ArenaBuilder {
         }
         for (int i = 0; i < 8; i++) {                        // 從巨岩伸出的斷鏈
             double a = i * Math.PI / 4;
-            for (int d = 7; d < 15; d++) { int cx = (int) Math.round(Math.cos(a) * d), cz = (int) Math.round(Math.sin(a) * d); k.set(cx, 0, cz, Material.CHAIN); if (d % 3 == 0) k.set(cx, 1, cz, Material.CHAIN); }
+            for (int d = 7; d < 15; d++) { int cx = (int) Math.round(Math.cos(a) * d), cz = (int) Math.round(Math.sin(a) * d); k.set(cx, 0, cz, Material.IRON_CHAIN); if (d % 3 == 0) k.set(cx, 1, cz, Material.IRON_CHAIN); }
         }
         for (int i = 0; i < 14; i++) {                       // 冰刺：高 10～18，越往上越細
             int ix = r.nextInt(2 * half - 20) - half + 10, iz = r.nextInt(2 * half - 20) - half + 10;
