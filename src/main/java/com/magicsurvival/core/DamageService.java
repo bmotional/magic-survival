@@ -125,6 +125,11 @@ public class DamageService {
         if (!isTarget(target) || amount <= 0) return false;
         double rel = Elements.attack(element, elementOf(target));
         amount *= rel;
+        if (plugin.wild() != null && plugin.wild().isWild(target)) {
+            PlayerData cd = plugin.data().get(src);
+            if (cd != null) amount *= com.magicsurvival.core.WildService.curseOutput(cd.curseSel());   // 詛咒：對野外怪的輸出降低
+            plugin.wild().noteDamage(src, target, amount);
+        }
         target.setNoDamageTicks(0);
         hitting = true;
         try {
