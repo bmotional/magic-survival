@@ -55,7 +55,6 @@ public class DungeonService implements Listener {
         SPECS.put("valkyrie", new Spec(EntityType.PHANTOM, 3.2, 480, 1.3, 1.4, 0.2, true, false, NamedTextColor.WHITE, BossBar.Color.PURPLE, "天空神殿的鐘聲響起，女武神振翅而來……"));
     }
 
-    private Spec spec() { return SPECS.getOrDefault(bossId, SPECS.get("troll")); }
     private static final long MELEE_CD = 2000, SLAM_CD = 10000, ROCK_CD = 8000;
     public static final String[] DIFF_NAME = {"簡單", "中等", "困難", "夢魘"};
     private static final int MAX_RUNS = 6;
@@ -200,6 +199,7 @@ public class DungeonService implements Listener {
     private Mob troll;
     private String bossId = "troll";
     private String bossName = "巨魔";
+    private Spec spec() { return SPECS.getOrDefault(bossId, SPECS.get("troll")); }
     private BossBar bar;
     private BukkitRunnable ai;
     private long nextMelee, nextSlam, nextRock;
