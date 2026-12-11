@@ -64,6 +64,17 @@ public final class WildService implements Listener {
         // 自製骨架模型：body 只是隱形的本體（決定判定框與行走 AI），外觀由 model 的骨架模型負責
         add(new Def("rock_beast", "裂岩甲獸", Tier.BLUE, "earth", EntityType.RAVAGER, 0.75, 30, 2.6, "厚甲四足獸，近戰衝撞", "rockbeast", 1.2));
         add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.RAVAGER, 0.6, 20, 2.6, "撲咬（有基礎傷害）並使人中毒", "bogtoad", 1.2));
+        // 第二批（暫定）：每屬性第二隻藍怪（比第一隻略強）、其餘屬性的稀有怪、遠程白怪
+        add(new Def("rock_thrower", "碎石投手", Tier.WHITE, "", EntityType.SKELETON, 1.2, 12, 1.4, "遠程拋石", "rockthrower", 0.8));
+        add(new Def("lava_salamander", "熔岩蠑螈", Tier.BLUE, "fire", EntityType.RAVAGER, 0.8, 32, 3.0, "近戰灼傷（命中後持續燃燒傷害）", "lavasalamander", 1.25));
+        add(new Def("ice_wolf", "霜牙狼", Tier.BLUE, "ice", EntityType.WOLF, 1.5, 28, 2.4, "成群撲咬，命中緩速", "icewolf", 1.5));
+        add(new Def("storm_hawk", "雷霆鷹", Tier.BLUE, "lightning", EntityType.PHANTOM, 1.3, 26, 3.4, "高速俯衝", "stormhawk", 1.5));
+        add(new Def("rock_golem", "碎岩傀儡", Tier.BLUE, "earth", EntityType.ZOMBIE, 1.5, 40, 3.0, "笨重但血厚，重擊擊退", "rockgolem", 1.05));
+        add(new Def("marsh_scorpion", "沼澤毒蠍", Tier.BLUE, "poison", EntityType.RAVAGER, 0.65, 28, 2.4, "毒針（命中後持續中毒）", "marshscorpion", 1.2));
+        add(new Def("frost_king", "霜牙狼王", Tier.RARE, "ice", EntityType.RAVAGER, 1.15, 105, 4.0, "冰環（緩速）", "frostking", 2.0));
+        add(new Def("storm_queen", "風暴鷹后", Tier.RARE, "lightning", EntityType.PHANTOM, 1.7, 90, 4.5, "雷環（短暫暈眩）", "stormqueen", 2.0));
+        add(new Def("quake_colossus", "碎地巨像", Tier.RARE, "earth", EntityType.IRON_GOLEM, 1.3, 150, 4.5, "震地環（擊退並暈眩）", "quakecolossus", 1.25));
+        add(new Def("snake_mother", "蛇母", Tier.RARE, "poison", EntityType.ZOMBIE, 1.5, 100, 3.8, "毒環（中毒）", "snakemother", 0.9));
         add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.2, 110, 4.0, "火焰環、血量一半時召喚炎蜥", "ashking", 1.15));
     }
 
@@ -243,7 +254,7 @@ public final class WildService implements Listener {
         if (e instanceof org.bukkit.entity.AbstractSkeleton sk) sk.setShouldBurnInDay(false);
         if (e instanceof org.bukkit.entity.Phantom ph) { ph.setSize(1); ph.setShouldBurnInDay(false); }
         if (e instanceof org.bukkit.entity.Wolf w) w.setAngry(true);
-        if (d.id().equals("boar_man")) {
+        if (d.id().equals("boar_man") || d.id().equals("rock_golem")) {
             var kb = le.getAttribute(Attribute.ATTACK_KNOCKBACK);
             if (kb != null) kb.setBaseValue(1.5);
         }
@@ -287,7 +298,7 @@ public final class WildService implements Listener {
             if (zone.isEmpty() && t != Tier.WHITE && fromSpawn < 300) t = Tier.WHITE;     // 沒有屬性區：新手範圍只出白怪
             Def d = pick(t, zone);
             if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
-            int pack = d.id().equals("stone_wolf") ? 2 : 1;
+            int pack = d.id().equals("stone_wolf") || d.id().equals("ice_wolf") ? 2 : 1;
             for (int i = 0; i < pack; i++) {
                 spawn(d, at.clone().add(rng.nextDouble() * 2 - 1, 0, rng.nextDouble() * 2 - 1), factorAt(at));
             }
@@ -334,14 +345,14 @@ public final class WildService implements Listener {
                 if (m.getTarget() == null && nearest != null) m.setTarget(nearest);
                 else if (m.getTarget() instanceof Player tp && (plugin.death().isDowned(tp) || plugin.death().inSpirit(tp))) m.setTarget(nearest);
             }
-            if (lv.def.id().equals("ash_king")) kingTick(le, lv, nearest, now);
+            if (lv.def.tier() == Tier.RARE) kingTick(le, lv, nearest, now);
         }
     }
 
     private void kingTick(LivingEntity k, Live lv, Player nearest, long now) {
         var mh = k.getAttribute(Attribute.MAX_HEALTH);
         double max = mh == null ? k.getHealth() : mh.getValue();
-        if (!lv.summoned && k.getHealth() < max * 0.5) {
+        if (lv.def.id().equals("ash_king") && !lv.summoned && k.getHealth() < max * 0.5) {
             lv.summoned = true;
             Def lizard = get("ember_lizard");
             for (int i = 0; i < 2; i++) {
@@ -354,14 +365,19 @@ public final class WildService implements Listener {
         lv.nextRing = now + 8000;
         final Location c = k.getLocation().clone();
         final double radius = 4.5;
-        // 前搖 1 秒：地面火圈預警
+        final String el = lv.def.element();
+        final Particle ring = switch (el) {
+            case "ice" -> Particle.SNOWFLAKE; case "lightning" -> Particle.ELECTRIC_SPARK; case "earth" -> Particle.CLOUD;
+            case "poison" -> Particle.ITEM_SLIME; default -> Particle.FLAME;
+        };
+        // 前搖 1 秒：地面圈預警
         new org.bukkit.scheduler.BukkitRunnable() {
             int t = 0;
             @Override public void run() {
                 if (!k.isValid() || t >= 4) { cancel(); return; }
                 for (int i = 0; i < 24; i++) {
                     double a = Math.PI * 2 * i / 24;
-                    c.getWorld().spawnParticle(Particle.FLAME, c.getX() + Math.cos(a) * radius, c.getY() + 0.1, c.getZ() + Math.sin(a) * radius, 1, 0, 0, 0, 0);
+                    c.getWorld().spawnParticle(ring, c.getX() + Math.cos(a) * radius, c.getY() + 0.1, c.getZ() + Math.sin(a) * radius, 1, 0, 0, 0, 0);
                 }
                 t++;
             }
@@ -374,9 +390,18 @@ public final class WildService implements Listener {
                 if (p.getLocation().distanceSquared(c) > radius * radius) continue;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit) continue;
-                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * Elements.incoming("fire", pd.element) * pd.resistMult("fire", 0.05 * pd.curseSel());
+                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * Elements.incoming(el, pd.element) * pd.resistMult(Elements.damageType(el), 0.05 * pd.curseSel());
                 plugin.stats().damage(p, dmg);
-                p.setFireTicks(60);
+                switch (el) {
+                    case "ice" -> p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 70, 1, false, true, true));
+                    case "lightning" -> Status.stun(plugin, p, 14, "雷擊");
+                    case "earth" -> {
+                        p.setVelocity(p.getLocation().toVector().subtract(c.toVector()).setY(0).normalize().multiply(1.1).setY(0.35));
+                        Status.stun(plugin, p, 18, "震地");
+                    }
+                    case "poison" -> poison(p, dmg * 0.25);
+                    default -> p.setFireTicks(60);
+                }
             }
         }, 20L);
     }
@@ -395,7 +420,9 @@ public final class WildService implements Listener {
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
         if ("frost_walker".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true, true));
-        if ("bog_toad".equals(id)) poison(vp, v * 0.4);
+        if ("bog_toad".equals(id) || "marsh_scorpion".equals(id)) poison(vp, v * 0.4);
+        if ("lava_salamander".equals(id)) vp.setFireTicks(40);
+        if ("ice_wolf".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0, false, true, true));
         return v;
     }
 

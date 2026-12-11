@@ -478,6 +478,96 @@ BOSSES["ashking"] = dict(
          ("head_nostril", (6.6, 19, -11.4), (9.4, 20.8, -10.8), "lava")],
     ))
 
+import copy
+
+
+def variant(base, colors=None, newcolors=None, drop=(), extra=(), pivots=None):
+    """從現有模型衍生新模型：換色盤（colors：舊名稱→新 RGB）、刪部件（drop：名稱前綴）、加部件（extra）。"""
+    spec = copy.deepcopy(BOSSES[base])
+    for k, rgb in (colors or {}).items():
+        old = spec["colors"][k]
+        kind = old[1] if len(old) == 2 and isinstance(old[1], str) else "plain"
+        spec["colors"][k] = (rgb, kind)
+    for k, v in (newcolors or {}).items():
+        spec["colors"][k] = v
+    spec["parts"] = [p for p in spec["parts"] if not any(p[0].startswith(d) for d in drop)] + list(extra)
+    if pivots:
+        spec["pivots"] = {**spec["pivots"], **pivots}
+    return spec
+
+
+# ---- 第二批野怪：由第一批模型衍生（換色、換部件），暫定外觀 ----
+BOSSES["icewolf"] = variant("stonewolf",
+    colors={"fur": (206, 224, 240), "fur_dark": (140, 170, 200), "stone": (176, 226, 245), "stone_dark": (104, 158, 196), "eye": (120, 230, 255)},
+    drop=("body_spike",),
+    extra=[("body_icicle1", (6.4, 16, 4.6), (8.4, 21.6, 6.8), "stone"), ("body_icicle2", (7, 16, 9.6), (9, 20.6, 11.8), "stone"),
+           ("body_icicle3", (5.2, 15.6, 13), (7, 19.4, 14.8), "stone"), ("head_fang2_l", (6.2, 6.6, -6.4), (7, 9.2, -5.8), "bone"),
+           ("head_fang2_r", (9, 6.6, -6.4), (9.8, 9.2, -5.8), "bone")])
+BOSSES["frostking"] = variant("stonewolf",
+    colors={"fur": (226, 236, 248), "fur_dark": (120, 150, 190), "stone": (150, 206, 240), "stone_dark": (84, 130, 180), "eye": (255, 255, 255), "bone": (200, 232, 250)},
+    drop=("body_spike",),
+    extra=[("body_icicle1", (6, 16, 4), (8.4, 24, 7), "stone"), ("body_icicle2", (7.6, 16, 9), (10, 23, 12), "stone"),
+           ("body_icicle3", (4.8, 15.6, 12.6), (7, 21, 15), "stone"), ("body_icicle4", (9.6, 15.6, 13), (11.6, 20.6, 15.4), "stone"),
+           ("head_crown1", (5.6, 16.6, -2.4), (7, 22, -0.6), "stone"), ("head_crown2", (7.4, 16.8, -2), (8.8, 23.4, -0.2), "stone"),
+           ("head_crown3", (9, 16.6, -2.4), (10.4, 22, -0.6), "stone"), ("head_fang2_l", (6.2, 6.6, -6.4), (7, 9.2, -5.8), "bone"),
+           ("head_fang2_r", (9, 6.6, -6.4), (9.8, 9.2, -5.8), "bone"), ("body_mane", (4.4, 13.6, 2), (11.6, 16.4, 4), "fur")])
+BOSSES["lavasalamander"] = variant("rockbeast",
+    colors={"rock": (150, 70, 40), "rock_dark": (80, 36, 28), "clay": (200, 110, 50), "crystal": (255, 214, 80), "bone": (240, 220, 190), "eye": (255, 240, 120), "moss": (255, 140, 40)},
+    drop=("head_horn", "body_plate", "body_crystal", "body_tailclub", "body_moss"),
+    extra=[("body_ridge1", (6.8, 21, 3), (9.2, 25, 6.4), "crystal"), ("body_ridge2", (6.6, 21, 8), (9.4, 26, 11.6), "crystal"),
+           ("body_ridge3", (6.8, 21, 13.4), (9.2, 25, 17), "crystal"), ("body_lava", (3, 20.4, 2), (13, 21.4, 18.4), "moss"),
+           ("body_tailflame", (6.4, 12, 24), (9.6, 18, 28), "crystal")])
+BOSSES["stormhawk"] = variant("thunderbird",
+    colors={"feather": (240, 244, 255), "feather_light": (255, 255, 255), "spark": (120, 220, 255), "cloud": (160, 180, 230), "beak": (255, 214, 90)},
+    extra=[("body_tail4", (7, 6.4, 17.6), (9, 9.6, 23), "spark"), ("head_crest3", (6.4, 17.4, 5.6), (9.6, 23, 9), "spark"),
+           ("wingL_extra", (-16, 11.4, 6.2), (-8, 12.6, 10.2), "spark"), ("wingR_extra", (24, 11.4, 6.2), (32, 12.6, 10.2), "spark")])
+BOSSES["stormqueen"] = variant("thunderbird",
+    colors={"feather": (88, 70, 150), "feather_light": (230, 216, 255), "spark": (255, 236, 110), "cloud": (60, 50, 110), "beak": (250, 210, 80), "eye": (255, 255, 160)},
+    extra=[("body_tail4", (7, 6.4, 17.6), (9, 9.6, 23.6), "spark"), ("body_tail5", (4.4, 6.2, 17), (6, 8.6, 22), "spark"),
+           ("body_tail6", (10, 6.2, 17), (11.6, 8.6, 22), "spark"),
+           ("head_crown1", (6.2, 17, 3.4), (7.2, 23.6, 5.2), "spark"), ("head_crown2", (8.8, 17, 3.4), (9.8, 23.6, 5.2), "spark"),
+           ("body_ruff", (4.2, 11.4, 2.6), (11.8, 14.6, 5), "feather_light"),
+           ("wingL_extra", (-16, 11.4, 6.2), (-7, 12.8, 10.4), "spark"), ("wingR_extra", (23, 11.4, 6.2), (32, 12.8, 10.4), "spark")])
+BOSSES["rockgolem"] = variant("boarman",
+    colors={"hide": (112, 108, 100), "hide_dark": (72, 68, 64), "skin": (132, 128, 120), "skin_dark": (90, 86, 82), "tusk": (255, 190, 70),
+            "cloth": (84, 78, 70), "iron": (150, 150, 158), "eye": (255, 170, 50), "bristle": (96, 120, 70), "hoof": (50, 46, 44), "nose": (60, 56, 54)},
+    drop=("head_tusk", "head_snout", "head_nose", "head_ear", "head_crest", "body_mane", "body_spike", "weapon_"),
+    extra=[("head_brow", (4.2, 40.6, 2.6), (11.8, 42, 5.4), "hide_dark"), ("body_crystal1", (6.4, 38, 10), (9.6, 46, 13), "tusk"),
+           ("body_crystal2", (3, 37, 9.6), (5.6, 42, 12), "tusk"), ("body_crystal3", (10.4, 37, 9.6), (13, 42.6, 12), "tusk"),
+           ("body_moss", (3, 36.4, 4), (13, 37.4, 11), "bristle"),
+           ("weapon_hammer_handle", (14.4, 10, 6.8), (16.4, 26, 8.8), "hide_dark"),
+           ("weapon_hammer_head", (12, 24, 4.4), (19, 33, 11.2), "hide"), ("weapon_hammer_gem", (14, 32.6, 6.2), (17, 35, 9.4), "tusk")])
+BOSSES["quakecolossus"] = variant("boarman",
+    colors={"hide": (92, 88, 84), "hide_dark": (52, 48, 48), "skin": (118, 112, 106), "skin_dark": (70, 66, 64), "tusk": (255, 120, 50),
+            "cloth": (60, 54, 50), "iron": (140, 140, 150), "eye": (255, 120, 40), "bristle": (70, 90, 60), "hoof": (30, 28, 28), "nose": (50, 46, 44)},
+    drop=("head_tusk", "head_snout", "head_nose", "head_ear", "head_crest", "body_mane", "body_spike", "weapon_"),
+    extra=[("head_brow", (4.2, 40.6, 2.6), (11.8, 42, 5.4), "hide_dark"),
+           ("body_crystal1", (6, 38, 10), (10, 47.6, 13.4), "tusk"), ("body_crystal2", (2.6, 37, 9.4), (5.8, 44, 12.4), "tusk"),
+           ("body_crystal3", (10.2, 37, 9.4), (13.4, 44, 12.4), "tusk"), ("body_crystal4", (4.4, 36.4, 11), (6.6, 40, 13), "tusk"),
+           ("body_crack", (6.4, 24, 3.6), (9.6, 33, 4.2), "tusk"), ("body_crack2", (3, 29, 3.8), (6, 30.4, 4.4), "tusk"),
+           ("head_horn_l", (3.6, 42, 4), (5.4, 47, 7), "tusk"), ("head_horn_r", (10.6, 42, 4), (12.4, 47, 7), "tusk"),
+           ("weapon_hammer_handle", (14.4, 8, 6.8), (16.4, 26, 8.8), "hide_dark"),
+           ("weapon_hammer_head", (11, 24, 3.4), (20, 34, 12.2), "hide"), ("weapon_hammer_gem", (13.4, 33.6, 6), (17.6, 36.6, 9.6), "tusk")])
+BOSSES["marshscorpion"] = variant("bogtoad",
+    colors={"skin": (70, 62, 96), "skin_dark": (44, 38, 64), "belly": (120, 110, 150), "venom": (170, 255, 80), "wart": (96, 84, 120), "eye": (255, 90, 90), "web": (60, 54, 84)},
+    drop=("head_eyeb", "head_throat", "body_wart", "body_sac_back"),
+    extra=[("body_tail1", (6.4, 8, 16.6), (9.6, 14, 20.4), "skin_dark"), ("body_tail2", (6.8, 13, 18.4), (9.2, 20, 21.4), "skin"),
+           ("body_tail3", (7, 19, 14), (9, 22, 21), "skin_dark"), ("body_stinger", (7.2, 19, 11), (8.8, 22.4, 14.4), "venom"),
+           ("armL_claw", (-1.4, 0.6, -2), (3.4, 4.6, 2.4), "skin_dark"), ("armR_claw", (12.6, 0.6, -2), (17.4, 4.6, 2.4), "skin_dark"),
+           ("head_eyeb_l", (3, 13, -2), (6, 15.2, 0.4), "skin_dark"), ("head_eyeb_r", (10, 13, -2), (13, 15.2, 0.4), "skin_dark")])
+BOSSES["snakemother"] = variant("frostwalker",
+    colors={"ice": (110, 170, 90), "ice_dark": (60, 100, 60), "bone": (222, 214, 190), "cloth": (84, 50, 110), "eye": (255, 230, 90), "fur": (60, 40, 80), "wood": (96, 72, 50)},
+    drop=("head_spike", "head_crown", "body_shard", "weapon_crystal", "weapon_tip"),
+    extra=[("head_snake1", (3.6, 40, 5.6), (5.2, 46, 7.4), "ice"), ("head_snake2", (10.8, 40, 5.6), (12.4, 46, 7.4), "ice"),
+           ("head_snake3", (5.8, 40.4, 9.4), (7.4, 47, 11), "ice_dark"), ("head_snake4", (8.8, 40.4, 9.4), (10.4, 47, 11), "ice_dark"),
+           ("head_snake5", (7.2, 40.6, 6), (8.8, 48, 7.6), "ice"), ("body_scales", (4.4, 24.4, 5.6), (11.6, 34, 6.2), "ice"),
+           ("weapon_orb", (14, 32, 6.2), (17.2, 36.4, 9.8), "eye"), ("weapon_tip", (15, 36, 7), (16.2, 40, 9), "ice_dark")])
+BOSSES["rockthrower"] = variant("frostwalker",
+    colors={"ice": (150, 130, 106), "ice_dark": (104, 90, 76), "bone": (206, 196, 176), "cloth": (96, 72, 54), "eye": (255, 190, 70), "fur": (120, 96, 72), "wood": (112, 82, 52)},
+    drop=("head_spike", "head_crown", "body_shard", "weapon_crystal", "weapon_tip", "body_rib"),
+    extra=[("body_pouch", (4, 22, 4.8), (12, 27, 5.8), "fur"), ("weapon_sling", (13.6, 30, 6), (17.4, 35, 10), "ice_dark"),
+           ("body_sash", (4.2, 25, 5.6), (11.8, 33, 6.2), "cloth")])
+
 MEANDER = ["11111110", "10000010", "10111010", "10101010", "10100010", "10111110", "10000000", "11111111"]
 
 
