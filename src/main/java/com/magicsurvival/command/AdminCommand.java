@@ -300,7 +300,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     Location at = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(7));
                     String bossArg = a.length > 2 ? a[2] : (a.length > 1 && !a[1].equalsIgnoreCase("place") ? a[1] : "troll");
                     String id = plugin.fort().place(at, bossArg);
-                    msg(s, "已在前方放置" + (bossArg.equalsIgnoreCase("minotaur") ? "彌諾陶洛斯" : "巨魔") + "要塞 " + id + "。門朝南（z+），講台在木屋北側內。走進去右鍵講台。", NamedTextColor.GREEN);
+                    msg(s, "已在前方放置" + (com.magicsurvival.core.BossRegistry.find(bossArg) != null && com.magicsurvival.core.DungeonService.SUPPORTED.contains(bossArg.toLowerCase()) ? com.magicsurvival.core.BossRegistry.find(bossArg).name() : "巨魔") + "要塞 " + id + "。門朝南（z+），講台在木屋北側內。走進去右鍵講台。", NamedTextColor.GREEN);
                 }
             }
             case "cd" -> {
@@ -564,8 +564,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms element <fire|ice|lightning|earth|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
         msg(s, "/ms dummy [元素] [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
-        msg(s, "/ms fort [place] [troll|minotaur]、/ms fort list、/ms fort remove 代號（放置要塞小木屋）", NamedTextColor.GRAY);
-        msg(s, "/ms dungeon [all] [troll|minotaur]（進入副本；all＝全體在線玩家）", NamedTextColor.GRAY);
+        msg(s, "/ms fort [place] [troll|minotaur|harpy]、/ms fort list、/ms fort remove 代號（放置要塞小木屋）", NamedTextColor.GRAY);
+        msg(s, "/ms dungeon [all] [troll|minotaur|harpy]（進入副本；all＝全體在線玩家）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
     }
 

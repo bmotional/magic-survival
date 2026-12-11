@@ -31,6 +31,7 @@ import java.util.List;
 /** 測試版首領副本：巨魔競技場（單一實例）。進入、戰鬥、結算、離開。 */
 /** 測試版首領副本：每一組玩家各自一座競技場（最多同時 6 組，在副本世界裡錯開位置）。進入、戰鬥、結算、離開。 */
 public class DungeonService implements Listener {
+    public static final java.util.Set<String> SUPPORTED = java.util.Set.of("troll", "minotaur", "harpy");
     private static final int HALF = 16;            // 競技場半徑（方塊）
     private static final long MELEE_CD = 2000, SLAM_CD = 10000, ROCK_CD = 8000;
     public static final String[] DIFF_NAME = {"簡單", "中等", "困難", "夢魘"};
@@ -303,8 +304,8 @@ public class DungeonService implements Listener {
 
     String start(List<Player> party, String fort, String boss, int diff) {
         difficulty = Math.max(0, Math.min(3, diff));
-        bossId = boss.equals("minotaur") ? "minotaur" : "troll";
-        bossName = bossId.equals("minotaur") ? "彌諾陶洛斯" : "巨魔";
+        bossId = SUPPORTED.contains(boss.toLowerCase()) ? boss.toLowerCase() : "troll";
+        bossName = BossRegistry.find(bossId) == null ? "巨魔" : BossRegistry.find(bossId).name();
         fortId = fort;
         origin.clear();
         center = arenaCenter();
@@ -316,7 +317,7 @@ public class DungeonService implements Listener {
             plugin.city().cancelCast(p, null);
             origin.put(p.getUniqueId(), p.getLocation().clone());
             p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
-            p.sendMessage(Component.text(bossId.equals("minotaur") ? "你踏進了彌諾陶洛斯的競技場……" : "你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
+            p.sendMessage(Component.text(bossId.equals("minotaur") ? "你踏進了彌諾陶洛斯的競技場……" : bossId.equals("harpy") ? "風在競技場裡盤旋，羽毛從天而降……" : "你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
             String be = Elements.ofBoss(bossId);
             PlayerData pdd = plugin.data().get(p);
             double inc = pdd == null ? 1.0 : Elements.incoming(be, pdd.element);
@@ -324,14 +325,19 @@ public class DungeonService implements Listener {
             p.sendMessage(Component.text("首領元素：" + Elements.name(be) + note, Elements.color(be)));
         }
         boolean mino = bossId.equals("minotaur");
-        double hp = (mino ? 600 : 400) * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
-        Mob g = (Mob) w.spawnEntity(center.clone().add(0, 0.2, -HALF + 6), mino ? EntityType.RAVAGER : EntityType.IRON_GOLEM);
+        boolean harpy = bossId.equals("harpy");
+        double hp = (mino ? 600 : harpy ? 320 : 400) * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
+        Location spawnAt = center.clone().add(0, harpy ? 3.2 : 0.2, -HALF + 6);
+        Mob g = (Mob) w.spawnEntity(spawnAt, mino ? EntityType.RAVAGER : harpy ? EntityType.PHANTOM : EntityType.IRON_GOLEM);
         if (g instanceof IronGolem ig) ig.setPlayerCreated(false);
-        g.getAttribute(Attribute.SCALE).setBaseValue(mino ? 2.1 : 1.3);
+        if (g instanceof org.bukkit.entity.Phantom ph) ph.setShouldBurnInDay(false);
+        g.getAttribute(Attribute.SCALE).setBaseValue(mino ? 2.1 : harpy ? 3.2 : 1.3);
         g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(hp);
         g.setHealth(hp);
-        g.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(mino ? 0.28 : 0.22);
-        NamedTextColor nc = mino ? NamedTextColor.DARK_RED : NamedTextColor.DARK_GREEN;
+        var msAttr = g.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (msAttr != null) msAttr.setBaseValue(mino ? 0.28 : 0.22);
+        if (harpy) { g.setGravity(false); g.setAI(false); }
+        NamedTextColor nc = mino ? NamedTextColor.DARK_RED : harpy ? NamedTextColor.YELLOW : NamedTextColor.DARK_GREEN;
         final String bossEl = Elements.ofBoss(bossId);
         final String shownName = bossName + "【" + Elements.name(bossEl) + "】";
         g.customName(Component.text(shownName, nc));
@@ -341,8 +347,9 @@ public class DungeonService implements Listener {
         plugin.damage().markTarget(g);
         plugin.damage().setElement(g, bossEl);
         troll = g;
-        BossVisual.attach(plugin, g, bossId, mino ? 1.85 : 1.2);
-        bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
+        BossVisual.attach(plugin, g, bossId, mino ? 1.85 : harpy ? 1.3 : 1.2, harpy ? 1.4 : 0);
+        if (harpy) startFlight();
+        bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : harpy ? BossBar.Color.WHITE : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
         maxChances = START_CHANCES - difficulty;
         chancesOf.clear();
         eliminated.clear();
@@ -403,6 +410,10 @@ public class DungeonService implements Listener {
             }
         }
         if (near == null) return;
+        if (bossId.equals("harpy")) {
+            harpyDecide(in);
+            return;
+        }
         troll.setTarget(near);
         if (casting) return;
         long now = System.currentTimeMillis();
@@ -423,6 +434,279 @@ public class DungeonService implements Listener {
                 }
             }
         }
+    }
+
+    // ───────────── 哈耳庇厄（風暴）：空中盤旋；羽刃連射、俯衝、陣風 ─────────────
+    private BukkitRunnable flight;
+    private String hMode = "hover";           // hover 盤旋、windup 俯衝前蓄力、strike 衝下、landed 落地喘息
+    private int hT = 0;
+    private double hAngle = 0;
+    private long hNextVolley, hNextDive, hNextGust;
+    private org.bukkit.util.Vector hDir = new org.bukkit.util.Vector(0, 0, 1);
+    private Location hSpot;
+    private final java.util.Set<java.util.UUID> hHit = new java.util.HashSet<>();
+
+    private double groundY() {
+        return center.getY();
+    }
+
+    private void startFlight() {
+        long now = System.currentTimeMillis();
+        hMode = "hover";
+        hT = 0;
+        hNextVolley = now + 4000;
+        hNextDive = now + 9000;
+        hNextGust = now + 14000;
+        if (flight != null) flight.cancel();
+        flight = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    cancel();
+                    return;
+                }
+                flightTick();
+            }
+        };
+        flight.runTaskTimer(plugin, 5L, 1L);
+    }
+
+    private Player nearestIn() {
+        Player near = null;
+        double best = 1e9;
+        for (Player p : inside()) {
+            double d = p.getLocation().distanceSquared(troll.getLocation());
+            if (d < best) { best = d; near = p; }
+        }
+        return near;
+    }
+
+    private void face(Location toward) {
+        Location l = troll.getLocation();
+        double dx = toward.getX() - l.getX(), dz = toward.getZ() - l.getZ();
+        if (dx * dx + dz * dz < 1e-4) return;
+        troll.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), 0f);
+    }
+
+    private void steer(double x, double y, double z, double maxSpeed, double gain) {
+        Location l = troll.getLocation();
+        org.bukkit.util.Vector v = new org.bukkit.util.Vector(x - l.getX(), y - l.getY(), z - l.getZ()).multiply(gain);
+        if (v.length() > maxSpeed) v.normalize().multiply(maxSpeed);
+        troll.setVelocity(v);
+    }
+
+    private void flightTick() {
+        hT++;
+        Location c = center;
+        Player near = nearestIn();
+        switch (hMode) {
+            case "hover" -> {
+                hAngle += casting ? 0 : 0.028;
+                double hy = groundY() + 3.0 + Math.sin(hT * 0.1) * 0.35;
+                double tx = c.getX() + Math.cos(hAngle) * 8.5, tz = c.getZ() + Math.sin(hAngle) * 8.5;
+                if (casting) {
+                    Location l = troll.getLocation();
+                    steer(l.getX(), hy, l.getZ(), 0.3, 0.3);
+                } else steer(tx, hy, tz, 0.55, 0.2);
+                if (near != null) face(near.getLocation());
+            }
+            case "windup" -> {
+                // 升到高處，預警線期間鎖定方向（前 12 tick 還會追蹤目標）
+                if (hT < 12 && near != null) hSpot = near.getLocation().clone();
+                Location l = troll.getLocation();
+                steer(l.getX(), groundY() + 5.6, l.getZ(), 0.4, 0.25);
+                if (hSpot != null) face(hSpot);
+                if (hT >= 22) {
+                    Location l2 = troll.getLocation();
+                    org.bukkit.util.Vector d = new org.bukkit.util.Vector(hSpot.getX() - l2.getX(), (groundY() + 0.6) - l2.getY(), hSpot.getZ() - l2.getZ());
+                    hDir = d.lengthSquared() < 1e-4 ? new org.bukkit.util.Vector(0, -1, 0) : d.normalize();
+                    hHit.clear();
+                    hMode = "strike";
+                    hT = 0;
+                    troll.getWorld().playSound(l2, Sound.ENTITY_PHANTOM_SWOOP, 1.4f, 0.8f);
+                }
+            }
+            case "strike" -> {
+                Location l = troll.getLocation();
+                org.bukkit.util.Vector v = hDir.clone().multiply(1.5);
+                boolean grounded = l.getY() <= groundY() + 0.9;
+                if (grounded) v.setY(0);
+                troll.setVelocity(v);
+                troll.getWorld().spawnParticle(Particle.CLOUD, l, 4, 0.5, 0.3, 0.5, 0.02);
+                troll.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, l, 6, 0.6, 0.4, 0.6, 0.1);
+                for (Player p : inside()) {
+                    if (p.getLocation().distance(l.clone().add(0, 0.8, 0)) < 2.8 && hHit.add(p.getUniqueId())) {
+                        hurt(p, 5);
+                        knock(p, l, 1.2);
+                    }
+                }
+                double dxs = l.getX() - center.getX(), dzs = l.getZ() - center.getZ();
+                boolean wall = Math.abs(dxs) > HALF - 3 || Math.abs(dzs) > HALF - 3;
+                if ((grounded && hT > 6) || hT > 26 || wall) {
+                    troll.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                    BossVisual.act(troll, "land");
+                    troll.getWorld().playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.3f);
+                    hMode = "landed";
+                    hT = 0;
+                }
+            }
+            case "landed" -> {
+                troll.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                if (hT >= 44) {
+                    hMode = "hover";
+                    hT = 0;
+                    casting = false;
+                    hNextDive = System.currentTimeMillis() + 11000;
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /** 每 4 tick 由主 AI 呼叫：決定下一招。 */
+    private void harpyDecide(List<Player> in) {
+        if (casting || !hMode.equals("hover")) return;
+        long now = System.currentTimeMillis();
+        double hpFrac = troll.getHealth() / troll.getAttribute(Attribute.MAX_HEALTH).getValue();
+        Location l = troll.getLocation();
+        boolean closeAny = false;
+        for (Player p : in) {
+            double dx = p.getLocation().getX() - l.getX(), dz = p.getLocation().getZ() - l.getZ();
+            if (dx * dx + dz * dz < 8 * 8) closeAny = true;
+        }
+        if (hpFrac < 0.5 && now >= hNextGust && closeAny) gust();
+        else if (now >= hNextDive) dive();
+        else if (now >= hNextVolley) volley(hpFrac < 0.5 ? 5 : 3);
+    }
+
+    private void dive() {
+        casting = true;
+        hNextDive = System.currentTimeMillis() + 13000;
+        hMode = "windup";
+        hT = 0;
+        Player t = nearestIn();
+        hSpot = t == null ? center.clone() : t.getLocation().clone();
+        BossVisual.act(troll, "dive");
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_PHANTOM_AMBIENT, 1.6f, 0.6f);
+        // 預警線：從哈耳庇厄正下方到目標點再延伸一小段
+        new BukkitRunnable() {
+            int k = 0;
+            org.bukkit.entity.ItemDisplay mark;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead() || !hMode.equals("windup")) {
+                    if (mark != null) mark.remove();
+                    cancel();
+                    return;
+                }
+                Location a = troll.getLocation();
+                double dx = hSpot.getX() - a.getX(), dz = hSpot.getZ() - a.getZ();
+                double len = Math.sqrt(dx * dx + dz * dz) + 5;
+                Location mid = a.clone().add(dx / 2, 0, dz / 2);
+                mid.setY(center.getY());
+                float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                if (mark != null) mark.remove();
+                mark = Markers.box(plugin, mid, 3.0, Math.max(4, len), yaw, null);
+                if (++k > 22) { if (mark != null) mark.remove(); cancel(); }
+            }
+        }.runTaskTimer(plugin, 0L, 2L);
+    }
+
+    private void volley(int lanes) {
+        casting = true;
+        hNextVolley = System.currentTimeMillis() + 7000;
+        BossVisual.act(troll, "volley");
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_PHANTOM_BITE, 1.4f, 1.4f);
+        Player t = nearestIn();
+        if (t == null) { casting = false; return; }
+        Location from = troll.getLocation().clone();
+        double base = Math.atan2(t.getLocation().getZ() - from.getZ(), t.getLocation().getX() - from.getX());
+        final double spread = Math.toRadians(lanes == 5 ? 16 : 24);
+        final double[] ang = new double[lanes];
+        final org.bukkit.entity.ItemDisplay[] marks = new org.bukkit.entity.ItemDisplay[lanes];
+        for (int i = 0; i < lanes; i++) {
+            ang[i] = base + (i - (lanes - 1) / 2.0) * spread;
+            Location mid = from.clone().add(Math.cos(ang[i]) * 9, 0, Math.sin(ang[i]) * 9);
+            mid.setY(center.getY());
+            float yaw = (float) Math.toDegrees(Math.atan2(-Math.cos(ang[i]), Math.sin(ang[i])));
+            marks[i] = Markers.box(plugin, mid, 1.6, 18.0, yaw, null);
+        }
+        new BukkitRunnable() {
+            int k = 0;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    for (var m : marks) if (m != null) m.remove();
+                    cancel();
+                    return;
+                }
+                k++;
+                if (k < 24) return;
+                for (var m : marks) if (m != null) m.remove();
+                World w = from.getWorld();
+                for (int i = 0; i < lanes; i++) {
+                    double cx = Math.cos(ang[i]), cz = Math.sin(ang[i]);
+                    for (double d = 1.5; d <= 18; d += 0.9) {
+                        w.spawnParticle(Particle.CLOUD, from.getX() + cx * d, center.getY() + 1.0, from.getZ() + cz * d, 1, 0.05, 0.3, 0.05, 0.01);
+                        w.spawnParticle(Particle.ELECTRIC_SPARK, from.getX() + cx * d, center.getY() + 1.0, from.getZ() + cz * d, 1, 0.1, 0.3, 0.1, 0.05);
+                    }
+                    for (Player p : inside()) {
+                        double rx = p.getLocation().getX() - from.getX(), rz = p.getLocation().getZ() - from.getZ();
+                        double along = rx * cx + rz * cz, perp = Math.abs(rx * cz - rz * cx);
+                        if (along > 0 && along < 18 && perp < 0.95) {
+                            hurt(p, 3.5);
+                        }
+                    }
+                }
+                w.playSound(from, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.6f, 1.8f);
+                casting = false;
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void gust() {
+        casting = true;
+        hNextGust = System.currentTimeMillis() + 14000;
+        BossVisual.act(troll, "gust");
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_PHANTOM_FLAP, 2f, 0.5f);
+        Location c0 = troll.getLocation().clone();
+        c0.setY(center.getY());
+        org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, c0, 16.0, null);
+        new BukkitRunnable() {
+            int k = 0;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    if (mark != null) mark.remove();
+                    cancel();
+                    return;
+                }
+                k++;
+                if (k < 26) return;
+                if (mark != null) mark.remove();
+                World w = c0.getWorld();
+                for (int i = 0; i < 48; i++) {
+                    double a = 2 * Math.PI * i / 48;
+                    for (double r = 2; r <= 8; r += 2) {
+                        w.spawnParticle(Particle.CLOUD, c0.getX() + Math.cos(a) * r, c0.getY() + 0.5, c0.getZ() + Math.sin(a) * r, 1, 0.1, 0.1, 0.1, 0.05);
+                    }
+                }
+                w.playSound(c0, Sound.ENTITY_PHANTOM_SWOOP, 2f, 0.6f);
+                for (Player p : inside()) {
+                    double dx = p.getLocation().getX() - c0.getX(), dz = p.getLocation().getZ() - c0.getZ();
+                    if (dx * dx + dz * dz <= 8 * 8) {
+                        hurt(p, 2);
+                        knock(p, c0, 1.6);
+                    }
+                }
+                casting = false;
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
     }
 
     /** 擊退：從 from 往外推，並稍微挑起。 */
@@ -697,6 +981,7 @@ public class DungeonService implements Listener {
 
     private void end(boolean abandoned) {
         if (ai != null) ai.cancel();
+        if (flight != null) flight.cancel();
         if (bar != null) {
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         }
@@ -713,6 +998,7 @@ public class DungeonService implements Listener {
             e.setDroppedExp(0);
             List<Player> in = inside();
             if (ai != null) ai.cancel();
+            if (flight != null) flight.cancel();
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
             if (troll != null) BossVisual.detach(troll);
             troll = null;

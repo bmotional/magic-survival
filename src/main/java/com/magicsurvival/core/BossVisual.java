@@ -81,6 +81,11 @@ public final class BossVisual {
 
     /** scale：模型比例（1.0＝模型 48 像素高＝3 格高）。 */
     public static void attach(MagicSurvivalPlugin plugin, Mob mob, String bossId, double scale) {
+        attach(plugin, mob, bossId, scale, 0);
+    }
+
+    /** drop：模型相對本體往下移的格數（飛行首領的判定框比身體小，要讓判定框落在身體中央）。 */
+    public static void attach(MagicSurvivalPlugin plugin, Mob mob, String bossId, double scale, double drop) {
         cleanup(plugin);
         mob.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
         if (mob.getEquipment() != null) mob.getEquipment().clear();
@@ -118,6 +123,8 @@ public final class BossVisual {
         }
         Entry e = new Entry(plugin, mob, bones, s, lift);
         e.base = bossId.equals("minotaur") ? -0.8 : -0.9;
+        e.drop = drop;
+        e.flier = byNameHas(bones, "wingL");
         ENTRIES.add(e);
         BY_MOB.put(mob.getUniqueId(), e);
         if (timer == null || timer.isCancelled()) timer = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickAll(plugin), 1L, 1L);
@@ -151,6 +158,11 @@ public final class BossVisual {
         }
     }
 
+    private static boolean byNameHas(List<Bone> bones, String n) {
+        for (Bone b : bones) if (b.name.equals(n)) return true;
+        return false;
+    }
+
     private static double ease(double u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
     private static double lerp(double a, double b, double u) { return a + (b - a) * u; }
 
@@ -164,6 +176,8 @@ public final class BossVisual {
         int actionT = 0;
         /** 武器平常的傾斜（刃頭朝前），避免直立的武器穿進前臂。 */
         double base = -0.9;
+        double drop = 0;
+        boolean flier = false;
         final Map<String, Bone> byName = new HashMap<>();
 
         Entry(MagicSurvivalPlugin plugin, Mob mob, List<Bone> bones, float s, float lift) {
@@ -173,7 +187,7 @@ public final class BossVisual {
 
         /** 動作長度（tick）。 */
         private int duration() {
-            return switch (action) { case "melee" -> 12; case "slam" -> 30; case "rock" -> 22; case "charge" -> 56; default -> 1; };
+            return switch (action) { case "melee" -> 12; case "slam" -> 30; case "rock" -> 22; case "charge" -> 56; case "dive" -> 30; case "volley" -> 36; case "gust" -> 36; case "land" -> 46; default -> 1; };
         }
 
         void tick() {
@@ -199,7 +213,7 @@ public final class BossVisual {
             yawAcc += diff * 0.35;
             double dyNow = bones.get(0).disp.getLocation().getY() - l.getY();
             if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
-            double dyEff = dy + OFFSET;
+            double dyEff = dy + OFFSET + drop;
 
             // 基礎步態
             double w = Math.sin(phase) * move;
@@ -213,6 +227,16 @@ public final class BossVisual {
             double sway = Math.sin(phase) * 0.05 * move;
             Double wpnT = null;   // 武器的整體朝向（模型座標，正值＝刃頭往後、負值＝往前下）；null＝跟著手走並略微反向補償
 
+            double wingF = 0;      // 翅膀拍動角（正值＝向上）
+            if (flier) {
+                wingF = 0.75 + Math.sin(t * 0.33) * 0.6;
+                legL = 0.35 + Math.sin(t * 0.12) * 0.08; legR = 0.35 - Math.sin(t * 0.12) * 0.08;
+                armL = armR = 0;
+                lean = -0.28 * Math.min(1, move * 1.5);
+                bob = Math.sin(t * 0.14) * 0.12 * s;
+                sway = 0;
+                headX = Math.sin(t * 0.1) * 0.05;
+            }
             // 動作覆蓋
             if (action != null) {
                 int dur = duration();
@@ -247,12 +271,31 @@ public final class BossVisual {
                             headX = lerp(headX, -0.4, k);
                             legL = Math.sin(t * 0.9) * 0.8 * k + legL * (1 - k); legR = -Math.sin(t * 0.9) * 0.8 * k + legR * (1 - k);
                         }
+                        case "dive" -> {
+                            double k = ease(u * 4);
+                            wingF = lerp(wingF, 1.35, ease(u * 3));
+                            legL = legR = lerp(legL, 0.2, k);
+                            lean = lerp(lean, 0.25, k);       // 蓄力時微微後仰
+                        }
+                        case "volley" -> {
+                            wingF = 1.25 + Math.sin(t * 0.8) * 0.25;
+                            lean = 0.18; headX = 0.1;
+                        }
+                        case "gust" -> {
+                            wingF = u < 0.7 ? lerp(0.75, 1.7, ease(u / 0.7)) : lerp(1.7, -0.9, ease((u - 0.7) / 0.1));
+                            lean = u < 0.7 ? 0.2 : -0.1;
+                        }
+                        case "land" -> {
+                            wingF = lerp(-0.2, 0.8, ease((u - 0.5) * 2)) + Math.sin(t * 0.25) * 0.08;
+                            legL = legR = -0.1; lean = lerp(-0.2, 0, ease(u * 3));
+                        }
                         default -> { }
                     }
                     actionT++;
                 }
             }
 
+            if (flier && action == null && sp > 0.9) { wingF = -0.7; lean = -0.9; legL = legR = 0.7; }   // 俯衝中：收翅、身體前傾
             float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.02 * (1 - move));
             double wpnRel = wpnT != null ? wpnT - armR : base - armR * 0.3;
             for (Bone b : bones) {
@@ -271,6 +314,8 @@ public final class BossVisual {
                     case "armL" -> joint(m, b, armL);
                     case "armR" -> joint(m, b, armR);
                     case "head" -> joint(m, b, headX);
+                    case "wingL" -> jointZ(m, b, -wingF);
+                    case "wingR" -> jointZ(m, b, wingF);
                     case "weapon" -> {
                         Bone arm = byName.get("armR");
                         if (arm != null) joint(m, arm, armR);
@@ -282,6 +327,11 @@ public final class BossVisual {
                 b.disp.setInterpolationDuration(2);
                 b.disp.setTransformationMatrix(m);
             }
+        }
+
+        private static void jointZ(Matrix4f m, Bone b, double ang) {
+            float px = -b.pivot.x, py = b.pivot.y, pz = -b.pivot.z;
+            m.translate(px, py, pz).rotateZ((float) -ang).translate(-px, -py, -pz);
         }
 
         private static void joint(Matrix4f m, Bone b, double ang) {

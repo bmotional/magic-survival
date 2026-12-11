@@ -32,6 +32,7 @@ public final class Elements {
         return switch (bossId == null ? "" : bossId) {
             case "troll" -> "ice";
             case "minotaur" -> "earth";
+            case "harpy" -> "lightning";
             default -> "";
         };
     }

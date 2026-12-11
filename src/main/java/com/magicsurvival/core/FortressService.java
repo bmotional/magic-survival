@@ -172,7 +172,7 @@ public class FortressService implements Listener {
         String id = "f" + (System.currentTimeMillis() % 100000000L);
         Fort f = new Fort();
         f.id = id;
-        f.boss = boss.equals("minotaur") ? "minotaur" : "troll";
+        f.boss = DungeonService.SUPPORTED.contains(boss.toLowerCase()) ? boss.toLowerCase() : "troll";
         f.base = new Location(w, cx + 0.5, cy + 1, cz + 0.5);
         forts.put(id, f);
         save();
@@ -191,7 +191,8 @@ public class FortressService implements Listener {
     }
 
     private static String name(Fort f) {
-        return f.boss.equals("minotaur") ? "彌諾陶洛斯" : "巨魔";
+        var b = BossRegistry.find(f.boss);
+        return b == null ? "巨魔" : b.name();
     }
 
     private void removeLabel(Fort f) {
@@ -343,7 +344,8 @@ public class FortressService implements Listener {
     }
 
     private static String bossTier(Fort f) {
-        return f.boss.equals("minotaur") ? "紅" : "白";
+        var b = BossRegistry.find(f.boss);
+        return b == null ? "白" : b.tier();
     }
 
     private List<Component> infoLines(Fort f) {
