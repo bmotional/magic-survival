@@ -33,6 +33,16 @@ public final class BossVisual {
     private BossVisual() {}
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
+    private static final java.util.Map<UUID, ItemDisplay> LAST = new java.util.HashMap<>();
+
+    /** 除錯：回報目前某隻首領本體與模型的位置差。 */
+    public static String debug(Mob mob) {
+        ItemDisplay d = LAST.get(mob.getUniqueId());
+        if (d == null || !d.isValid()) return "沒有模型";
+        Location a = mob.getLocation(), b = d.getLocation();
+        return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f) 角度 %.0f　乘客數 %d　是否騎乘 %s",
+                a.getX(), a.getY(), a.getZ(), a.getYaw(), b.getX(), b.getY(), b.getZ(), b.getYaw(), mob.getPassengers().size(), d.isInsideVehicle());
+    }
     private static NamespacedKey tag;
 
     private static ItemStack stack(String model) {
@@ -73,9 +83,11 @@ public final class BossVisual {
             e.getPersistentDataContainer().set(tag, PersistentDataType.BYTE, (byte) 1);
         });
         ACTIVE.add(disp.getUniqueId());
+        mob.addPassenger(disp);          // 乘客由遊戲自動跟著本體移動（每 tick 傳送模型在這邊實測不會動）
+        LAST.put(mob.getUniqueId(), disp);
         new BukkitRunnable() {
             Location last = mob.getLocation();
-            double phase = 0, move = 0;
+            double phase = 0, move = 0, dy = 0;
             int t = 0;
 
             @Override
@@ -93,12 +105,12 @@ public final class BossVisual {
                 last = l.clone();
                 move += (Math.min(1.0, sp / 0.12) - move) * 0.25;   // 平滑的「正在移動」程度 0~1
                 phase += 0.12 + sp * 2.2;
-                // 位置與朝向：用視線方向（會轉向目標），模型正面朝 −z、實體正面朝 +z
-                Location at = l.clone();
-                at.setYaw(l.getYaw() + 180f);
-                at.setPitch(0);
-                disp.teleport(at);
-                // 程式動畫
+                if (!disp.isInsideVehicle()) mob.addPassenger(disp);
+                // 朝向：用視線方向（會轉向目標）；模型正面朝 −z、實體正面朝 +z
+                disp.setRotation(l.getYaw() + 180f, 0f);
+                // 乘客的實際高度由載具決定：每 tick 量出與本體的高度差，扣掉，腳才踩在地上
+                double dyNow = disp.getLocation().getY() - l.getY();
+                if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
                 float bob = (float) (Math.abs(Math.sin(phase)) * 0.09 * move) * s;
                 float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.012 * (1 - move));
                 Quaternionf rot = new Quaternionf()
@@ -106,7 +118,7 @@ public final class BossVisual {
                         .rotateX((float) (-0.09 * move));                      // 移動時身體前傾
                 disp.setInterpolationDelay(0);
                 disp.setInterpolationDuration(2);
-                disp.setTransformation(new Transformation(new Vector3f(0, lift + bob, 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
+                disp.setTransformation(new Transformation(new Vector3f(0, (float) (lift + bob - dy), 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
             }
         }.runTaskTimer(plugin, 1L, 1L);
     }

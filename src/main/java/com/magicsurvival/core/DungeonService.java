@@ -123,6 +123,14 @@ public class DungeonService implements Listener {
     }
 
     /** 管理用：強制結束所有副本。 */
+    /** 除錯：回報競技場裡首領與模型的位置。 */
+    public String debugBoss() {
+        for (Run r : runs) {
+            if (r.troll != null && !r.troll.isDead()) return BossVisual.debug(r.troll);
+        }
+        return "目前沒有進行中的首領戰";
+    }
+
     public String abort() {
         if (runs.isEmpty()) return "目前沒有進行中的副本。";
         for (Run r : new ArrayList<>(runs)) r.abortRun();

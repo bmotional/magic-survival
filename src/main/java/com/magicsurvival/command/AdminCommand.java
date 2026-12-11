@@ -20,7 +20,7 @@ import java.util.List;
 
 /** /ms（管理）、/element（選元素）、/circle（重領魔法陣）。 */
 public class AdminCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> SUBS = List.of("armor", "craftstone", "curse", "bossxp", 
+    private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
@@ -359,6 +359,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 try { d.bossXp = Math.max(0, Math.min(60, Integer.parseInt(a[1]))); } catch (NumberFormatException ex) { return true; }
                 d.bossClears.clear();
                 msg(s, t.getName() + " 的首殺累計修為：" + d.bossXp + "（詛咒上限 " + d.curseCap() + "）", NamedTextColor.GREEN);
+            }
+            case "bossdebug" -> {
+                var dg = plugin.dungeon();
+                msg(s, dg.debugBoss(), NamedTextColor.YELLOW);
             }
             case "armor" -> {
                 if (!(s instanceof Player ap) || a.length < 2) { msg(s, "用法：/ms armor <1-3>（給一整套該系列防具）", NamedTextColor.RED); return true; }
