@@ -152,7 +152,7 @@ public final class ArenaBuilder {
         for (int i = 0; i < 70; i++) {
             int x = r.nextInt(2 * half - 3) - half + 2, z = r.nextInt(2 * half - 3) - half + 2;
             int len = 1 + r.nextInt(3);
-            for (int y = 0; y < len; y++) k.set(x, h - 1 - y, z, y == len - 1 ? Material.ICE : Material.PACKED_ICE);
+            for (int y = 0; y < len; y++) k.set(x, h - 1 - y, z, Material.PACKED_ICE);
         }
         for (int i = 0; i < 10; i++) {
             int x = r.nextInt(2 * half - 5) - half + 3, z = r.nextInt(2 * half - 5) - half + 3;
