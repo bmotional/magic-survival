@@ -71,6 +71,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         death.start();
         Bukkit.getPluginManager().registerEvents(wild, this);
         wild.start();
+        com.magicsurvival.core.BossVisual.cleanup(this);
 
         AdminCommand cmd = new AdminCommand(this);
         for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild", "items"}) {

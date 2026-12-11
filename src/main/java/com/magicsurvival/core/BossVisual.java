@@ -2,13 +2,16 @@ package com.magicsurvival.core;
 
 import com.magicsurvival.MagicSurvivalPlugin;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mob;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -16,13 +19,21 @@ import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 /**
  * 首領外觀：把材質包裡的方塊模型（boss_<id>）貼在首領身上。
- * 首領本體（碰撞、血量、AI）仍是原版怪物，只是變成隱形；模型用物品展示實體跟著本體移動、轉向。
+ * 首領本體（碰撞、血量、AI）仍是原版怪物，只是變成隱形；模型用物品展示實體每 tick 傳送到本體位置、跟著視線轉向。
+ * 移動時有簡單的程式動畫：上下起伏、左右搖擺、身體前傾；靜止時輕微呼吸。
  * 沒載入材質包的玩家會看到隱形怪（只有名字和血條），所以測試要接受伺服器材質包。
  */
 public final class BossVisual {
     private BossVisual() {}
+
+    private static final Set<UUID> ACTIVE = new HashSet<>();
+    private static NamespacedKey tag;
 
     private static ItemStack stack(String model) {
         ItemStack it = new ItemStack(Material.PAPER);
@@ -32,38 +43,70 @@ public final class BossVisual {
         return it;
     }
 
+    /** 清掉沒有人管的模型（插件重載、伺服器異常關閉後可能殘留在原地）。 */
+    public static void cleanup(MagicSurvivalPlugin plugin) {
+        if (tag == null) tag = new NamespacedKey(plugin, "boss_visual");
+        for (var w : Bukkit.getWorlds()) {
+            for (Entity e : w.getEntitiesByClass(ItemDisplay.class)) {
+                if (e.getPersistentDataContainer().has(tag, PersistentDataType.BYTE) && !ACTIVE.contains(e.getUniqueId())) e.remove();
+            }
+        }
+    }
+
     /** scale：模型比例（1.0＝模型 48 像素高＝3 格高）。 */
     public static void attach(MagicSurvivalPlugin plugin, Mob mob, String bossId, double scale) {
+        cleanup(plugin);
         mob.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
         if (mob.getEquipment() != null) mob.getEquipment().clear();
         final float s = (float) scale;
+        final float lift = 1.5f * s;          // 模型中心在 (8,8,8)、腳底在 −16 像素：整體上移 1.5 格×比例，腳才踩在地上
         ItemDisplay disp = mob.getWorld().spawn(mob.getLocation(), ItemDisplay.class, e -> {
             e.setItemStack(stack("boss_" + bossId));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             e.setBrightness(new Display.Brightness(14, 14));
-            // 模型中心在 (8,8,8)、腳底在 −16 像素：整體上移 1.5 格×比例，腳才會踩在實體位置
-            e.setTransformation(new Transformation(new Vector3f(0, 1.5f * s, 0), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+            e.setTransformation(new Transformation(new Vector3f(0, lift, 0), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
             e.setTeleportDuration(2);
+            e.setInterpolationDelay(0);
             e.setInterpolationDuration(2);
             e.setViewRange(2.5f);
             e.setPersistent(false);
+            e.getPersistentDataContainer().set(tag, PersistentDataType.BYTE, (byte) 1);
         });
-        mob.addPassenger(disp);          // 乘客會自動跟著本體移動，比每 tick 傳送穩
-        // 乘客的位置由載具決定：下一刻量出實際高度差，把它扣掉，腳才會踩在地上
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!disp.isValid() || !mob.isValid()) return;
-            double dy = disp.getLocation().getY() - mob.getLocation().getY();
-            disp.setTransformation(new Transformation(new Vector3f(0, (float) (1.5f * s - dy), 0), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
-        }, 3L);
+        ACTIVE.add(disp.getUniqueId());
         new BukkitRunnable() {
+            Location last = mob.getLocation();
+            double phase = 0, move = 0;
+            int t = 0;
+
             @Override
             public void run() {
                 if (!mob.isValid() || mob.isDead() || !disp.isValid()) {
                     if (disp.isValid()) disp.remove();
+                    ACTIVE.remove(disp.getUniqueId());
                     cancel();
                     return;
                 }
-                disp.setRotation(mob.getBodyYaw() + 180f, 0f);       // 模型正面朝 −z，實體正面朝 +z
+                t++;
+                Location l = mob.getLocation();
+                double dx = l.getX() - last.getX(), dz = l.getZ() - last.getZ();
+                double sp = Math.sqrt(dx * dx + dz * dz);        // 每 tick 水平移動格數
+                last = l.clone();
+                move += (Math.min(1.0, sp / 0.12) - move) * 0.25;   // 平滑的「正在移動」程度 0~1
+                phase += 0.12 + sp * 2.2;
+                // 位置與朝向：用視線方向（會轉向目標），模型正面朝 −z、實體正面朝 +z
+                Location at = l.clone();
+                at.setYaw(l.getYaw() + 180f);
+                at.setPitch(0);
+                disp.teleport(at);
+                // 程式動畫
+                float bob = (float) (Math.abs(Math.sin(phase)) * 0.09 * move) * s;
+                float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.012 * (1 - move));
+                Quaternionf rot = new Quaternionf()
+                        .rotateZ((float) (Math.sin(phase) * 0.06 * move))     // 左右搖擺
+                        .rotateX((float) (-0.09 * move));                      // 移動時身體前傾
+                disp.setInterpolationDelay(0);
+                disp.setInterpolationDuration(2);
+                disp.setTransformation(new Transformation(new Vector3f(0, lift + bob, 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
             }
         }.runTaskTimer(plugin, 1L, 1L);
     }
