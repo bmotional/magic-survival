@@ -29,12 +29,15 @@ public class PlayerData {
     public final java.util.Map<String, Integer> auras = new java.util.LinkedHashMap<>();
     public boolean auraSuspended = false;
     /** 詛咒：玩家在主城選的生效等級（0＝關閉）與關閉前的等級（方便一鍵重開）。 */
+    /** 首領首殺：每隻首領每個難度只有第一次給 1 點修為。key＝首領代號:難度。bossXp＝累計從首殺得到的修為（詛咒上限用，不受花費、重置影響）。 */
+    public final Set<String> bossClears = new LinkedHashSet<>();
+    public int bossXp = 0;
     public int curseLevel = 0;
     public int curseLast = 1;
     public static final int CURSE_MAX = 8;
     public static final String[] CURSE_NAMES = {"（無）", "冥影", "蝕心", "噬魂", "厄夜", "冥河", "塔爾塔羅斯", "諸神黃昏", "終焉"};
-    /** 詛咒等級上限：累計修為 ÷ 7（目前修為來源還在規劃，先用累計修為代替首領首殺修為）。 */
-    public int curseCap() { return Math.min(CURSE_MAX, xpTotal / 7); }
+    /** 詛咒等級上限：首領首殺累計修為 ÷ 7（不含 NPC 任務）。 */
+    public int curseCap() { return Math.min(CURSE_MAX, bossXp / 7); }
     /** 實際生效的詛咒等級。 */
     public int curseSel() { return Math.max(0, Math.min(curseLevel, curseCap())); }
     /** 防具護甲換成的減傷（0~0.25），由 ArmorService 定時更新，不存檔。 */
@@ -197,6 +200,9 @@ public class PlayerData {
         spirit = c.getBoolean("spirit.on", false);
         spiritLeft = c.getInt("spirit.left", 0);
         spiritTotal = c.getInt("spirit.total", 0);
+        bossClears.clear();
+        bossClears.addAll(c.getStringList("progress.boss-clears"));
+        bossXp = c.getInt("progress.boss-xp", 0);
         curseLevel = c.getInt("curse.level", 0);
         curseLast = Math.max(1, c.getInt("curse.last", 1));
         auras.clear();
@@ -241,6 +247,8 @@ public class PlayerData {
         c.set("spirit.on", spirit);
         c.set("spirit.left", spiritLeft);
         c.set("spirit.total", spiritTotal);
+        c.set("progress.boss-clears", new ArrayList<>(bossClears));
+        c.set("progress.boss-xp", bossXp);
         c.set("curse.level", curseLevel);
         c.set("curse.last", curseLast);
         java.util.List<String> al = new java.util.ArrayList<>();
