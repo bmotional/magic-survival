@@ -48,7 +48,7 @@ public final class BossVisual {
     /** 除錯：回報首領本體與模型的位置差。 */
     public static String debug(Mob mob) {
         Entry e = BY_MOB.get(mob.getUniqueId());
-        if (e == null) return "沒有模型（" + END + "）";
+        if (e == null) return "沒有模型（" + END + "）錯誤：" + ERR;
         ItemDisplay d = e.bones.get(0).disp;
         Location a = mob.getLocation(), b = d.getLocation();
         return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f)　骨頭 %d　動作 %s　tick %d　錯誤 %s　%s",
@@ -110,9 +110,10 @@ public final class BossVisual {
                 mob.addPassenger(disp);          // 乘客由遊戲自動跟著本體移動
                 bones.add(new Bone(bn, disp, pivot));
             }
-        } catch (Exception ex) {
-            ERR = "載入骨架失敗：" + ex;
+        } catch (Throwable ex) {
+            ERR = "載入骨架失敗：" + ex + " @ " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "");
             plugin.getLogger().warning(ERR);
+            for (var pl : Bukkit.getOnlinePlayers()) if (pl.isOp()) pl.sendMessage("§c[首領模型] " + ERR);
             return;
         }
         Entry e = new Entry(plugin, mob, bones, s, lift);
