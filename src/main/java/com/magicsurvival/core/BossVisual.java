@@ -33,6 +33,8 @@ public final class BossVisual {
     private BossVisual() {}
 
     private static final Set<UUID> ACTIVE = new HashSet<>();
+    /** 可由 /ms bossoffset 即時調整的高度微調（正值＝模型往下）。 */
+    public static volatile double OFFSET = 0;
     private static final java.util.Map<UUID, ItemDisplay> LAST = new java.util.HashMap<>();
 
     /** 除錯：回報目前某隻首領本體與模型的位置差。 */
@@ -115,15 +117,18 @@ public final class BossVisual {
                 // 乘客的實際高度由載具決定：每 tick 量出與本體的高度差，扣掉，腳才踩在地上
                 double dyNow = disp.getLocation().getY() - l.getY();
                 if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
-                float bob = (float) (Math.abs(Math.sin(phase)) * 0.09 * move) * s;
-                float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.012 * (1 - move));
+                var sa = mob.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+                double mobScale = sa == null ? 1.0 : sa.getValue();   // 客戶端的騎乘高度會隨載具縮放，伺服端量到的是未縮放值
+                double dyEff = dy * mobScale + OFFSET;
+                float bob = (float) (Math.abs(Math.sin(phase)) * 0.30 * move) * s;   // 步伐起伏
+                float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.03 * (1 - move));
                 Quaternionf rot = new Quaternionf()
                         .rotateY((float) Math.toRadians(-yawAcc))
-                        .rotateZ((float) (Math.sin(phase) * 0.06 * move))     // 左右搖擺
-                        .rotateX((float) (-0.09 * move));                      // 移動時身體前傾
+                        .rotateZ((float) (Math.sin(phase) * 0.16 * move))     // 左右搖擺
+                        .rotateX((float) (-0.22 * move));                      // 移動時身體前傾
                 disp.setInterpolationDelay(0);
                 disp.setInterpolationDuration(2);
-                disp.setTransformation(new Transformation(new Vector3f(0, (float) (lift + bob - dy), 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
+                disp.setTransformation(new Transformation(new Vector3f(0, (float) (lift + bob - dyEff), 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
             }
         }.runTaskTimer(plugin, 1L, 1L);
     }

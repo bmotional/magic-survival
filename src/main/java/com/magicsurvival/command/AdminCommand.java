@@ -20,7 +20,7 @@ import java.util.List;
 
 /** /ms（管理）、/element（選元素）、/circle（重領魔法陣）。 */
 public class AdminCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "curse", "bossxp", 
+    private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "bossoffset", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
@@ -359,6 +359,11 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 try { d.bossXp = Math.max(0, Math.min(60, Integer.parseInt(a[1]))); } catch (NumberFormatException ex) { return true; }
                 d.bossClears.clear();
                 msg(s, t.getName() + " 的首殺累計修為：" + d.bossXp + "（詛咒上限 " + d.curseCap() + "）", NamedTextColor.GREEN);
+            }
+            case "bossoffset" -> {
+                if (a.length < 2) { msg(s, "目前偏移 " + com.magicsurvival.core.BossVisual.OFFSET + "（正值＝模型往下，用法 /ms bossoffset <數字>）", NamedTextColor.YELLOW); return true; }
+                try { com.magicsurvival.core.BossVisual.OFFSET = Double.parseDouble(a[1]); } catch (NumberFormatException e) { msg(s, "請輸入數字", NamedTextColor.RED); return true; }
+                msg(s, "已設定偏移 " + com.magicsurvival.core.BossVisual.OFFSET, NamedTextColor.GREEN);
             }
             case "bossdebug" -> {
                 var dg = plugin.dungeon();
