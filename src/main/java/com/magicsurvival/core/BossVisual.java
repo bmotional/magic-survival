@@ -42,9 +42,11 @@ public final class BossVisual {
         ItemDisplay d = LAST.get(mob.getUniqueId());
         if (d == null || !d.isValid()) return "沒有模型";
         Location a = mob.getLocation(), b = d.getLocation();
-        return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f) 角度 %.0f　乘客數 %d　是否騎乘 %s",
-                a.getX(), a.getY(), a.getZ(), a.getYaw(), b.getX(), b.getY(), b.getZ(), b.getYaw(), mob.getPassengers().size(), d.isInsideVehicle());
+        return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f) 角度 %.0f　乘客數 %d　是否騎乘 %s　動畫tick %d　最近錯誤 %s",
+                a.getX(), a.getY(), a.getZ(), a.getYaw(), b.getX(), b.getY(), b.getZ(), b.getYaw(), mob.getPassengers().size(), d.isInsideVehicle(), TICKS.getOrDefault(mob.getUniqueId(), 0), ERR);
     }
+    public static volatile String ERR = "無";
+    private static final java.util.Map<UUID, Integer> TICKS = new java.util.HashMap<>();
     private static NamespacedKey tag;
 
     private static ItemStack stack(String model) {
@@ -92,8 +94,21 @@ public final class BossVisual {
             double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
             int t = 0;
 
+            boolean warned = false;
             @Override
             public void run() {
+                try { tick(); } catch (Throwable ex) {
+                    ERR = ex.toString() + " @ " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "");
+                    if (!warned) {
+                        warned = true;
+                        plugin.getLogger().warning("BossVisual 動畫例外: " + ERR);
+                        for (var pl : Bukkit.getOnlinePlayers()) if (pl.isOp()) pl.sendMessage("§c[首領模型] 動畫出錯：" + ERR);
+                    }
+                }
+            }
+
+            void tick() {
+                TICKS.merge(mob.getUniqueId(), 1, Integer::sum);
                 if (!mob.isValid() || mob.isDead() || !disp.isValid()) {
                     if (disp.isValid()) disp.remove();
                     ACTIVE.remove(disp.getUniqueId());
