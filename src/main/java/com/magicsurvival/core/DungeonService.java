@@ -358,6 +358,48 @@ public class DungeonService implements Listener {
     }
 
     private int dirTick = 0;
+
+    // ---- 卡住保險：首領追人時超過 4 秒幾乎沒移動（卡在水坑、樹根、牆角），就往玩家方向挪開一小段到有空間的地面 ----
+    private Location stuckAt;
+    private int stuckTicks = 0;
+
+    private boolean roomFor(Location l, int rad) {
+        World w = l.getWorld();
+        for (int dx = -rad; dx <= rad; dx++) for (int dz = -rad; dz <= rad; dz++) for (int dy = 0; dy <= 2; dy++) {
+            Material m = w.getBlockAt(l.getBlockX() + dx, l.getBlockY() + dy, l.getBlockZ() + dz).getType();
+            if (m.isSolid() && m != Material.BARRIER) return false;
+        }
+        return true;
+    }
+
+    private void unstick(List<Player> in) {
+        if (troll == null || troll.isDead() || casting || in.isEmpty() || spec().flier()) { stuckTicks = 0; stuckAt = null; return; }
+        Player near = null;
+        double nd = 1e9;
+        for (Player q : in) { double d = q.getLocation().distanceSquared(troll.getLocation()); if (d < nd) { nd = d; near = q; } }
+        Location bl = troll.getLocation();
+        double reach = Math.max(10, spec().scale() * 3.0);
+        if (near == null || nd < reach * reach) { stuckTicks = 0; stuckAt = bl.clone(); return; }
+        if (stuckAt == null || stuckAt.distanceSquared(bl) > 0.6 * 0.6) { stuckAt = bl.clone(); stuckTicks = 0; return; }
+        stuckTicks += 4;
+        if (stuckTicks < 80) return;
+        stuckTicks = 0;
+        double dx = near.getLocation().getX() - bl.getX(), dz = near.getLocation().getZ() - bl.getZ();
+        double len = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
+        int rad = (int) Math.ceil(spec().scale() * 0.9);
+        for (double ang : new double[]{0, 0.8, -0.8, 1.6, -1.6}) {
+            double ca = Math.cos(ang), sa = Math.sin(ang);
+            double ux = (dx * ca - dz * sa) / len, uz = (dx * sa + dz * ca) / len;
+            for (double step : new double[]{6, 9}) {
+                Location c = new Location(bl.getWorld(), bl.getX() + ux * step, center.getY(), bl.getZ() + uz * step);
+                if (Math.abs(c.getX() - center.getX()) > half - rad - 2 || Math.abs(c.getZ() - center.getZ()) > half - rad - 2) continue;
+                int gy = (int) center.getY() + 3;
+                while (gy > center.getY() - 3 && !bl.getWorld().getBlockAt(c.getBlockX(), gy - 1, c.getBlockZ()).getType().isSolid()) gy--;
+                c.setY(gy);
+                if (roomFor(c, rad)) { troll.teleport(c); stuckAt = c.clone(); return; }
+            }
+        }
+    }
     private final java.util.Set<java.util.UUID> settled = new java.util.HashSet<>();
 
     private void sendBack(Player p) {
@@ -487,6 +529,7 @@ public class DungeonService implements Listener {
             consumeFort();
             return;
         }
+        unstick(in);
         if (bossId.equals("fenrir")) {     // 芬布爾之冬：輕雪（粒子，只有自己看得到，不受生態域影響）
             for (Player pp : in) {
                 pp.spawnParticle(org.bukkit.Particle.SNOWFLAKE, pp.getLocation().add(0, 6, 0), 90, 12, 5, 12, 0.03);

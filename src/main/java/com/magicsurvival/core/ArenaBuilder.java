@@ -510,7 +510,7 @@ public final class ArenaBuilder {
             if (wx * wx + wz * wz < 24 * 24) continue;
             int rad = 4 + r.nextInt(4);
             for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++)
-                if (x * x + z * z <= rad * rad) { k.set(wx + x, -2, wz + z, Material.MUD); k.set(wx + x, -1, wz + z, Material.WATER); }
+                if (x * x + z * z <= rad * rad) { k.set(wx + x, -2, wz + z, Material.MUD); k.set(wx + x, -1, wz + z, Material.MUD); k.set(wx + x, 0, wz + z, Material.WATER); }      // 淺水與地面等高（一格深的水），首領和玩家都能直接走進走出
         }
         // 沼澤巨樹（紅樹林型）：三區配置。中央空地（半徑 18）不種；中環（18～30）疏樹、間距 ≥ 20，需要繞樹；外環（≥ 30）較密。
         // 每加一棵樹，都用「九頭蛇體積」做可達性檢查：首領能從出生點走遍主要通道，而且每個玩家站得到的位置都在首領攻擊範圍內，
@@ -545,7 +545,7 @@ public final class ArenaBuilder {
         scatter(k, half, Material.PODZOL, new Material[]{Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM, Material.FERN}, 34);
         scatter(k, half, Material.MUD, new Material[]{Material.BROWN_MUSHROOM, Material.FERN}, 12);
         for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++)
-            if (k.get(x, -1, z) == Material.WATER && k.get(x, 0, z) == Material.AIR && r.nextInt(100) < 30) k.set(x, 0, z, Material.LILY_PAD);
+            if (k.get(x, 0, z) == Material.WATER && k.get(x, 1, z) == Material.AIR && r.nextInt(100) < 30) k.set(x, 1, z, Material.LILY_PAD);
     }
 
     /** 攀著四周石牆爬上來的藤蔓、樹根與樹葉（牆內側，高度到牆頂）。 */
