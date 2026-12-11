@@ -161,9 +161,11 @@ public final class BossVisual {
         int t = 0;
         String action = null;
         int actionT = 0;
+        final Map<String, Bone> byName = new HashMap<>();
 
         Entry(MagicSurvivalPlugin plugin, Mob mob, List<Bone> bones, float s, float lift) {
             this.plugin = plugin; this.mob = mob; this.bones = bones; this.s = s; this.lift = lift; this.last = mob.getLocation();
+            for (Bone b : bones) byName.put(b.name, b);
         }
 
         /** 動作長度（tick）。 */
@@ -206,6 +208,7 @@ public final class BossVisual {
             double bob = Math.abs(Math.sin(phase)) * 0.16 * move * s;
             double legL = legSwing, legR = -legSwing;
             double sway = Math.sin(phase) * 0.05 * move;
+            Double wpnT = null;   // 武器的整體朝向（模型座標，正值＝刃頭往後、負值＝往前下）；null＝跟著手走並略微反向補償
 
             // 動作覆蓋
             if (action != null) {
@@ -217,11 +220,13 @@ public final class BossVisual {
                         case "melee" -> {
                             double a = u < 0.35 ? lerp(0, 2.3, ease(u / 0.35)) : u < 0.55 ? lerp(2.3, 0.15, ease((u - 0.35) / 0.2)) : lerp(0.15, 0, ease((u - 0.55) / 0.45));
                             armR = a; armL = armL * 0.4 + a * 0.15;
+                            wpnT = u < 0.35 ? lerp(0, 0.35, ease(u / 0.35)) : u < 0.55 ? lerp(0.35, -1.9, ease((u - 0.35) / 0.2)) : lerp(-1.9, 0, ease((u - 0.55) / 0.45));
                             lean = u >= 0.35 && u < 0.6 ? -0.25 : lean;
                         }
                         case "slam" -> {
                             double a = u < 0.66 ? lerp(0, 2.9, ease(u / 0.66)) : u < 0.8 ? lerp(2.9, 0.1, ease((u - 0.66) / 0.14)) : lerp(0.1, 0, ease((u - 0.8) / 0.2));
                             armR = a; armL = a * 0.95;
+                            wpnT = u < 0.66 ? lerp(0, 0.45, ease(u / 0.66)) : u < 0.8 ? lerp(0.45, -2.1, ease((u - 0.66) / 0.14)) : lerp(-2.1, 0, ease((u - 0.8) / 0.2));
                             lean = u < 0.66 ? lerp(0, 0.15, ease(u / 0.66)) : u < 0.85 ? lerp(0.15, -0.42, ease((u - 0.66) / 0.14)) : lerp(-0.42, 0, ease((u - 0.85) / 0.15));
                             headX = lean * 0.5;
                         }
@@ -235,6 +240,7 @@ public final class BossVisual {
                             double k = Math.min(in, out);
                             lean = lerp(lean, -0.5, k);
                             armR = lerp(armR, -0.9, k); armL = lerp(armL, -0.9, k);
+                            wpnT = lerp(-armR * 0.6 + armR, -1.3, k);
                             headX = lerp(headX, -0.4, k);
                             legL = Math.sin(t * 0.9) * 0.8 * k + legL * (1 - k); legR = -Math.sin(t * 0.9) * 0.8 * k + legR * (1 - k);
                         }
@@ -245,22 +251,39 @@ public final class BossVisual {
             }
 
             float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.02 * (1 - move));
+            double wpnRel = wpnT != null ? wpnT - armR : -armR * 0.6;
             for (Bone b : bones) {
-                double limb = switch (b.name) {
-                    case "legL" -> legL; case "legR" -> legR; case "armL" -> armL; case "armR" -> armR; case "head" -> headX;
-                    default -> 0;
-                };
+                // ItemDisplay 會先把模型繞 Y 轉 180°，所以矩陣座標裡「前」是 +z；
+                // 關節位置要取 (−x, y, −z)、轉角取反，才等於在模型座標裡「正值＝往前」。
                 Matrix4f m = new Matrix4f()
-                        .translate(0, (float) (lift + bob - dyEff), 0)
+                        .translate(0, (float) (bob - dyEff), 0)
                         .rotateY((float) Math.toRadians(-yawAcc))
-                        .rotateX((float) lean)
+                        .rotateX((float) -lean)
                         .rotateZ((float) sway)
-                        .scale(s * breathe);   // 必須等比縮放，不等比縮放後再旋轉會產生剪切，無法拆成顯示實體的變換而整個消失
-                if (limb != 0) m.translate(b.pivot).rotateX((float) limb).translate(-b.pivot.x, -b.pivot.y, -b.pivot.z);
+                        .translate(0, lift, 0)
+                        .scale(s * breathe);
+                switch (b.name) {
+                    case "legL" -> joint(m, b, legL);
+                    case "legR" -> joint(m, b, legR);
+                    case "armL" -> joint(m, b, armL);
+                    case "armR" -> joint(m, b, armR);
+                    case "head" -> joint(m, b, headX);
+                    case "weapon" -> {
+                        Bone arm = byName.get("armR");
+                        if (arm != null) joint(m, arm, armR);
+                        joint(m, b, wpnRel);
+                    }
+                    default -> { }
+                }
                 b.disp.setInterpolationDelay(0);
                 b.disp.setInterpolationDuration(2);
                 b.disp.setTransformationMatrix(m);
             }
+        }
+
+        private static void joint(Matrix4f m, Bone b, double ang) {
+            float px = -b.pivot.x, py = b.pivot.y, pz = -b.pivot.z;
+            m.translate(px, py, pz).rotateX((float) -ang).translate(-px, -py, -pz);
         }
     }
 }

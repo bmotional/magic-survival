@@ -4632,7 +4632,7 @@
    }
   },
   {
-   "name": "armR_haft",
+   "name": "weapon_haft",
    "from": [
     19.5,
     -15,
@@ -4701,7 +4701,7 @@
    }
   },
   {
-   "name": "armR_wrap",
+   "name": "weapon_wrap",
    "from": [
     19.2,
     3,
@@ -4770,7 +4770,7 @@
    }
   },
   {
-   "name": "armR_blade_f",
+   "name": "weapon_blade_f",
    "from": [
     20,
     18,
@@ -4839,7 +4839,7 @@
    }
   },
   {
-   "name": "armR_blade_b",
+   "name": "weapon_blade_b",
    "from": [
     20,
     18,
@@ -4908,7 +4908,7 @@
    }
   },
   {
-   "name": "armR_edge_f",
+   "name": "weapon_edge_f",
    "from": [
     20.2,
     19,
@@ -4977,7 +4977,7 @@
    }
   },
   {
-   "name": "armR_edge_b",
+   "name": "weapon_edge_b",
    "from": [
     20.2,
     19,
@@ -5046,7 +5046,7 @@
    }
   },
   {
-   "name": "armR_cap",
+   "name": "weapon_cap",
    "from": [
     19.5,
     29.5,
@@ -5115,7 +5115,7 @@
    }
   },
   {
-   "name": "armR_butt",
+   "name": "weapon_butt",
    "from": [
     19.5,
     -16,

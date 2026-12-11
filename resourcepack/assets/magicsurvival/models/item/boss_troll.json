@@ -2493,7 +2493,7 @@
    }
   },
   {
-   "name": "armR_club_handle",
+   "name": "weapon_club_handle",
    "from": [
     22.5,
     -4,
@@ -2562,7 +2562,7 @@
    }
   },
   {
-   "name": "armR_club_head",
+   "name": "weapon_club_head",
    "from": [
     20,
     18,
@@ -2631,7 +2631,7 @@
    }
   },
   {
-   "name": "armR_club_ice",
+   "name": "weapon_club_ice",
    "from": [
     21,
     28,
@@ -2700,7 +2700,7 @@
    }
   },
   {
-   "name": "armR_club_spike1",
+   "name": "weapon_club_spike1",
    "from": [
     28.5,
     20,
@@ -2769,7 +2769,7 @@
    }
   },
   {
-   "name": "armR_club_spike2",
+   "name": "weapon_club_spike2",
    "from": [
     18,
     20,

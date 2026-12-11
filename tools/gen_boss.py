@@ -60,7 +60,7 @@ BOSSES["troll"] = dict(
         "ice": (176, 226, 245), "tusk": (230, 226, 210), "eye": (160, 240, 255),
         "wood": (112, 82, 52), "club_ice": (200, 238, 250),
     },
-    pivots={"legL": (4.75, 13, 8), "legR": (11.25, 13, 8), "armL": (-6, 41, 7), "armR": (22, 41, 7), "head": (8, 35, -1)},
+    pivots={"legL": (4.75, 13, 8), "legR": (11.25, 13, 8), "armL": (-6, 41, 7), "armR": (22, 41, 7), "head": (8, 35, -1), "weapon": (24.5, 14, 5)},
     parts=flat(
         L("leg", "leg", (2, 0, 5), (7.5, 13, 11), "skin_dark"),
         L("leg", "foot", (1, 0, 3), (8, 3, 12), "skin"),
@@ -81,9 +81,9 @@ BOSSES["troll"] = dict(
         L("arm", "cuff", (-11.5, 26, 0.5), (-3.5, 28, 10.5), "cloth"),
         L("arm", "fist", (-12, 10, 0), (-3, 17, 11), "skin"),
         L("arm", "spike", (-8, 42, 5), (-4, 48, 9), "ice"),
-        [("armR_club_handle", (22.5, 12, 3), (26.5, 34, 7), "wood"), ("armR_club_head", (20, 34, 0), (29, 46, 10), "wood"),
-         ("armR_club_ice", (21, 44, 2), (28, 48, 8), "club_ice"),
-         ("armR_club_spike1", (28.5, 36, 3), (31, 39, 7), "club_ice"), ("armR_club_spike2", (18, 36, 3), (20.5, 39, 7), "club_ice")],
+        [("weapon_club_handle", (22.5, 12, 3), (26.5, 34, 7), "wood"), ("weapon_club_head", (20, 34, 0), (29, 46, 10), "wood"),
+         ("weapon_club_ice", (21, 44, 2), (28, 48, 8), "club_ice"),
+         ("weapon_club_spike1", (28.5, 36, 3), (31, 39, 7), "club_ice"), ("weapon_club_spike2", (18, 36, 3), (20.5, 39, 7), "club_ice")],
     ))
 
 BOSSES["minotaur"] = dict(
@@ -93,7 +93,7 @@ BOSSES["minotaur"] = dict(
         "wood": (104, 76, 48), "stone": (126, 126, 132), "bronze": (170, 118, 56), "leather": (70, 48, 36),
         "steel": (205, 210, 222), "skin_dark": (128, 86, 60),
     },
-    pivots={"legL": (5, 19, 8), "legR": (11, 19, 8), "armL": (-3.5, 39, 7), "armR": (19.5, 39, 7), "head": (8, 39, 2)},
+    pivots={"legL": (5, 19, 8), "legR": (11, 19, 8), "armL": (-3.5, 39, 7), "armR": (19.5, 39, 7), "head": (8, 39, 2), "weapon": (21, 17, 7)},
     parts=flat(
         L("leg", "thigh", (2.5, 10, 4.5), (7.5, 19, 11.5), "fur_dark"),
         L("leg", "shin", (3, 4, 5.5), (7, 10, 10.5), "fur"),
@@ -131,10 +131,10 @@ BOSSES["minotaur"] = dict(
         L("arm", "bracer", (-8, 21, 2.5), (-1, 26.5, 11.5), "bronze"),
         L("arm", "stud1", (-8.4, 22, 4.5), (-7.9, 23.6, 6), "gold"), L("arm", "stud2", (-8.4, 22, 8), (-7.9, 23.6, 9.5), "gold"),
         L("arm", "fist", (-8, 14, 2.5), (-1, 19.5, 11.5), "skin"),
-        [("armR_haft", (19.5, 1, 5.5), (22.5, 46, 8.5), "wood"), ("armR_wrap", (19.2, 19, 5.2), (22.8, 24, 8.8), "leather"),
-         ("armR_blade_f", (20, 34, -6), (22, 46, 5.5), "stone"), ("armR_blade_b", (20, 34, 8.5), (22, 46, 20), "stone"),
-         ("armR_edge_f", (20.2, 35, -7.4), (21.8, 45, -6), "steel"), ("armR_edge_b", (20.2, 35, 20), (21.8, 45, 21.4), "steel"),
-         ("armR_cap", (19.5, 45.5, 5.5), (22.5, 48, 8.5), "bronze"), ("armR_butt", (19.5, 0, 5.5), (22.5, 2, 8.5), "bronze")],
+        [("weapon_haft", (19.5, 1, 5.5), (22.5, 46, 8.5), "wood"), ("weapon_wrap", (19.2, 19, 5.2), (22.8, 24, 8.8), "leather"),
+         ("weapon_blade_f", (20, 34, -6), (22, 46, 5.5), "stone"), ("weapon_blade_b", (20, 34, 8.5), (22, 46, 20), "stone"),
+         ("weapon_edge_f", (20.2, 35, -7.4), (21.8, 45, -6), "steel"), ("weapon_edge_b", (20.2, 35, 20), (21.8, 45, 21.4), "steel"),
+         ("weapon_cap", (19.5, 45.5, 5.5), (22.5, 48, 8.5), "bronze"), ("weapon_butt", (19.5, 0, 5.5), (22.5, 2, 8.5), "bronze")],
     ))
 
 
