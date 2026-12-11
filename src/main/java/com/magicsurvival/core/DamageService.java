@@ -30,6 +30,7 @@ public class DamageService {
     private final MagicSurvivalPlugin plugin;
     private final Random rng = new Random();
     private final NamespacedKey targetKey;
+    private final NamespacedKey hpScaleKey;
     private final NamespacedKey elementKey;
     private final Map<UUID, Burn> burns = new HashMap<>();
     /** 我們自己造成傷害的瞬間為 true，讓監聽器不要把它當成玩家的左鍵攻擊。 */
@@ -50,6 +51,7 @@ public class DamageService {
     public DamageService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
         this.targetKey = new NamespacedKey(plugin, "ms_target");
+        this.hpScaleKey = new NamespacedKey(plugin, "ms_hp_scale");
         this.elementKey = new NamespacedKey(plugin, "ms_el");
         Bukkit.getScheduler().runTaskTimer(plugin, this::tickBurns, 20L, 20L);
     }
@@ -96,6 +98,11 @@ public class DamageService {
         return true;
     }
 
+    /** 原版生命值上限是 1024；超過的首領用「實際生命 ÷ 上限」的倍數縮小每一下傷害，效果等同更多生命。 */
+    public void setHpScale(Entity e, double scale) {
+        e.getPersistentDataContainer().set(hpScaleKey, PersistentDataType.DOUBLE, scale);
+    }
+
     public void markTarget(Entity e) {
         e.getPersistentDataContainer().set(targetKey, PersistentDataType.BYTE, (byte) 1);
     }
@@ -131,9 +138,11 @@ public class DamageService {
             plugin.wild().noteDamage(src, target, amount);
         }
         target.setNoDamageTicks(0);
+        Double hs = target.getPersistentDataContainer().get(hpScaleKey, PersistentDataType.DOUBLE);
+        double real = hs != null && hs > 1 ? amount / hs : amount;
         hitting = true;
         try {
-            target.damage(amount, src);
+            target.damage(real, src);
         } finally {
             hitting = false;
         }

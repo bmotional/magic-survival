@@ -74,7 +74,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         com.magicsurvival.core.BossVisual.cleanup(this);
 
         AdminCommand cmd = new AdminCommand(this);
-        for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild", "items"}) {
+        for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild", "items", "leave"}) {
             if (getCommand(name) != null) {
                 getCommand(name).setExecutor(cmd);
                 getCommand(name).setTabCompleter(cmd);

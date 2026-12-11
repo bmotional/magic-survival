@@ -42,6 +42,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             else msg(s, "只有創造模式（或管理員）能用這個指令。", NamedTextColor.RED);
             return true;
         }
+        if (name.equals("leave")) {
+            if (s instanceof Player p && !plugin.dungeon().leave(p)) msg(s, "你現在不在結算小屋裡。", NamedTextColor.YELLOW);
+            return true;
+        }
         if (name.equals("wild")) {
             if (s instanceof Player p) plugin.city().goWild(p);
             return true;

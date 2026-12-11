@@ -22,6 +22,9 @@ commands:
   progress:
     description: 查看首領首殺與任務進度
     usage: /progress
+  leave:
+    description: 首領結算後，立刻離開結算小屋回到原本的位置
+    usage: /leave
   hud:
     description: 調整魔力顯示（圓球位置、切換文字條）
     usage: /hud x <數字> | /hud orb | /hud text

@@ -49,9 +49,9 @@ public class DungeonService implements Listener {
         SPECS.put("harpy", new Spec(EntityType.PHANTOM, 3.2, 320, 1.3, 1.4, 0.2, true, false, NamedTextColor.YELLOW, BossBar.Color.WHITE, "風在競技場裡盤旋，羽毛從天而降……"));
         // 以下為暫定規格（第二批）
         SPECS.put("satyr", new Spec(EntityType.ZOMBIE, 1.3, 360, 0.95, 0, 0.22, false, false, NamedTextColor.GREEN, BossBar.Color.GREEN, "林間空地傳來笛聲與醉意的笑……"));
-        SPECS.put("draugr", new Spec(EntityType.ZOMBIE, 1.4, 420, 1.0, 0, 0.2, false, true, NamedTextColor.DARK_GRAY, BossBar.Color.WHITE, "古塚的石門在你身後關上，亡者緩緩睜眼……"));
+        SPECS.put("draugr", new Spec(EntityType.ZOMBIE, 1.4, 420, 1.0, 0, 0.2, false, false, NamedTextColor.DARK_GRAY, BossBar.Color.WHITE, "古塚的石門在你身後關上，亡者緩緩睜眼……"));
         SPECS.put("centaur", new Spec(EntityType.RAVAGER, 1.3, 520, 1.25, 0, 0.26, false, true, NamedTextColor.GOLD, BossBar.Color.YELLOW, "草原上蹄聲雷動，半人馬拉開了長弓……"));
-        SPECS.put("sphinx", new Spec(EntityType.RAVAGER, 1.3, 560, 1.45, 0, 0.2, false, false, NamedTextColor.GOLD, BossBar.Color.YELLOW, "黃沙之中，斯芬克斯抬起了頭：答不出，就留下來吧。"));
+        SPECS.put("sphinx", new Spec(EntityType.RAVAGER, 1.3, 560, 1.0, 0, 0.2, false, false, NamedTextColor.GOLD, BossBar.Color.YELLOW, "黃沙之中，斯芬克斯抬起了頭：答不出，就留下來吧。"));
         SPECS.put("frost_giant", new Spec(EntityType.IRON_GOLEM, 2.0, 700, 1.75, 0, 0.18, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "冰廳深處，霜巨人踏碎了冰面……"));
         // 紅階以上（暫定）：模型以 1 格＝1 公尺的真實比例製作，倍率一律 1.0；判定框倍率依體型換算
         SPECS.put("medusa", new Spec(EntityType.IRON_GOLEM, 1.25, 800, 1.0, 0, 0.16, false, false, NamedTextColor.GREEN, BossBar.Color.GREEN, "石像群中，蛇髮的低語在你耳邊響起：別看她的眼睛……"));
@@ -84,6 +84,12 @@ public class DungeonService implements Listener {
     /** 競技場名額已滿。 */
     public boolean full() {
         return runs.size() >= MAX_RUNS;
+    }
+
+    /** /leave：在結算小屋裡的人可以不用等 10 秒，立刻回到原本的位置。 */
+    public boolean leave(Player p) {
+        for (Run r : runs) if (r.settled.contains(p.getUniqueId()) && r.origin.containsKey(p.getUniqueId())) { r.settled.remove(p.getUniqueId()); r.sendBack(p); return true; }
+        return false;
     }
 
     private Run runOf(Player p) {
@@ -302,6 +308,9 @@ public class DungeonService implements Listener {
         consumeFort();
     }
 
+    private int dirTick = 0;
+    private final java.util.Set<java.util.UUID> settled = new java.util.HashSet<>();
+
     private void sendBack(Player p) {
         Location o = origin.remove(p.getUniqueId());
         p.setFallDistance(0);
@@ -323,6 +332,7 @@ public class DungeonService implements Listener {
         ceilH = ArenaBuilder.heightOf(bossId);
         fortId = fort;
         origin.clear();
+        settled.clear();
         center = arenaCenter();
         build(center);
         World w = center.getWorld();
@@ -342,14 +352,24 @@ public class DungeonService implements Listener {
         final Spec sp = spec();
         final boolean harpy = sp.flier();
         double hp = sp.hp() * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
-        Location spawnAt = center.clone().add(0, harpy ? 3.2 : 0.2, -half + 6);
+        final double cap = Math.min(hp, 1000.0), hpScale = hp / cap;       // 原版生命值上限 1024：超過的用傷害縮放補足
+        final int sOff = Math.max(6, (int) Math.round(sp.scale() * 3));       // 大型首領離牆遠一點出生
+        Location spawnAt = center.clone().add(0, harpy ? 3.2 : 0.2, -half + sOff);
+        {   // 出生點周圍清空：避免首領生在柱子、樹或石頭裡被卡住
+            int rr = (int) Math.ceil(sp.scale() * 1.3) + 1, hh = (int) Math.ceil(sp.scale() * 3.2) + 2;
+            for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) for (int dy = 0; dy <= hh; dy++) {
+                var b = w.getBlockAt(spawnAt.getBlockX() + dx, spawnAt.getBlockY() + dy, spawnAt.getBlockZ() + dz);
+                if (b.getType() != Material.AIR && b.getType() != Material.BARRIER) b.setType(Material.AIR, false);
+            }
+        }
         Mob g = (Mob) w.spawnEntity(spawnAt, sp.body());
         if (g instanceof org.bukkit.entity.Zombie zb) { zb.setBaby(false); zb.setShouldBurnInDay(false); }
         if (g instanceof IronGolem ig) ig.setPlayerCreated(false);
         if (g instanceof org.bukkit.entity.Phantom ph) ph.setShouldBurnInDay(false);
         g.getAttribute(Attribute.SCALE).setBaseValue(sp.scale());
-        g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(hp);
-        g.setHealth(hp);
+        g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(cap);
+        g.setHealth(cap);
+        if (hpScale > 1.0) plugin.damage().setHpScale(g, hpScale);
         var msAttr = g.getAttribute(Attribute.MOVEMENT_SPEED);
         if (msAttr != null) msAttr.setBaseValue(sp.chase() * 1.12);
         if (harpy) { g.setGravity(false); g.setAI(false); }
@@ -366,6 +386,7 @@ public class DungeonService implements Listener {
         BossVisual.attach(plugin, g, bossId.replace("_", ""), sp.vis(), sp.drop());
         if (harpy) startFlight(); else { troll.setAI(false); startChase(); }
         bar = BossBar.bossBar(Component.text(shownName, nc), 1f, sp.bar(), BossBar.Overlay.PROGRESS);
+        for (Player pp : party) pp.showBossBar(bar);        // 一進場就看得到血條，不用等第一次檢查
         maxChances = START_CHANCES - difficulty;
         chancesOf.clear();
         eliminated.clear();
@@ -413,6 +434,16 @@ public class DungeonService implements Listener {
             end(true);
             consumeFort();
             return;
+        }
+        if (++dirTick % 3 == 0) {      // 約每 0.6 秒更新一次「首領方向」提示（場地大、天色暗時用來找人）
+            for (Player pp : in) {
+                double dx = troll.getLocation().getX() - pp.getLocation().getX(), dz = troll.getLocation().getZ() - pp.getLocation().getZ();
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                double ang = Math.toDegrees(Math.atan2(-dx, dz)) - pp.getLocation().getYaw();
+                int k = (int) Math.round((((ang % 360) + 360) % 360) / 45.0) % 8;
+                String arrow = new String[]{"⬆", "⬉", "⬅", "⬋", "⬇", "⬊", "➡", "⬈"}[k];
+                pp.sendActionBar(Component.text("首領 " + arrow + " " + (int) dist + " 格", NamedTextColor.RED));
+            }
         }
         double max = troll.getAttribute(Attribute.MAX_HEALTH).getValue();
         bar.progress((float) Math.max(0, Math.min(1, troll.getHealth() / max)));
@@ -1322,10 +1353,13 @@ public class DungeonService implements Listener {
         }
         Location c = settleCenter();
         p.teleport(c.clone().add(0, 0.2, 2));
+        settled.add(p.getUniqueId());
         p.sendMessage(Component.text("結算：獲得 初階魔法石 ×" + low + "、中階魔法石 ×" + mid
-                + (mult < 1.0 ? "（死亡機會用完，獎勵減半）" : "") + "。10 秒後回到原本的位置。", NamedTextColor.GOLD));
+                + (mult < 1.0 ? "（死亡機會用完，獎勵減半）" : "") + "。10 秒後自動回到原本的位置。", NamedTextColor.GOLD));
+        p.sendMessage(Component.text("[點這裡立刻離開]", NamedTextColor.GREEN, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/leave")).hoverEvent(Component.text("也可以輸入 /leave")));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (p.isOnline()) sendBack(p);
+            if (p.isOnline() && origin.containsKey(p.getUniqueId())) { settled.remove(p.getUniqueId()); sendBack(p); }
         }, 200L);
     }
 

@@ -1,0 +1,90 @@
+{
+ "texture_size": [
+  64,
+  64
+ ],
+ "textures": {
+  "0": "magicsurvival:item/boss_sphinx",
+  "particle": "magicsurvival:item/boss_sphinx"
+ },
+ "elements": [
+  {
+   "name": "plumeL_f00",
+   "from": [
+    -9.4,
+    -7.0,
+    2.0
+   ],
+   "to": [
+    -6.6,
+    23.0,
+    3.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.0,
+      12.0,
+      4.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0.0,
+      12.0,
+      4.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0.0,
+      12.0,
+      4.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0.0,
+      12.0,
+      4.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0.0,
+      12.0,
+      4.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0.0,
+      12.0,
+      4.0,
+      16.0
+     ],
+     "texture": "#0"
+    }
+   },
+   "rotation": {
+    "angle": 8,
+    "axis": "z",
+    "origin": [
+     -8.0,
+     -7.0,
+     3
+    ]
+   }
+  }
+ ]
+}

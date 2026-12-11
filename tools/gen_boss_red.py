@@ -737,8 +737,106 @@ def make_hel():
 
 B["hel"] = make_hel()
 
+
+# ============================================================ 亡靈戰士：改成骷髏頭、靈魂火（取代原本的人臉）
+def remake_draugr():
+    sp = G.copy.deepcopy(B["draugr"])
+    sp["colors"].update({"bone": ((218, 216, 198), "plain"), "bone_d": ((150, 148, 130), "rot"), "socket": ((8, 12, 16), "plain"), "soul": ((110, 230, 255), "plain")})
+    sp["parts"] = [p for p in sp["parts"] if not p[0].startswith(("head_face", "head_nasal"))]
+    ex = [
+        ("head_skull", (4.6, 34.6, 0.6), (11.4, 41.8, 5.8), "bone"), ("head_cranium", (4.2, 38.6, 1.4), (11.8, 42.6, 10.8), "bone"),
+        ("head_cheekL", (4.2, 35.2, 0.4), (5.6, 38.2, 3), "bone_d"), ("head_cheekR", (10.4, 35.2, 0.4), (11.8, 38.2, 3), "bone_d"),
+        ("head_sockL", (5.2, 38.4, 0.2), (7.4, 40.8, 1.0), "socket"), ("head_sockR", (8.6, 38.4, 0.2), (10.8, 40.8, 1.0), "socket"),
+        ("head_soulL", (5.8, 38.9, 0), (6.8, 40, 0.4), "soul"), ("head_soulR", (9.2, 38.9, 0), (10.2, 40, 0.4), "soul"),
+        ("head_nose", (7.3, 36.6, 0.2), (8.7, 38.4, 1), "socket"),
+        ("head_jaw", (5.4, 33.2, 0.6), (10.6, 35.2, 4.4), "bone_d"),
+        ("head_tooth1", (5.8, 34.8, 0.2), (6.6, 36.2, 0.8), "bone"), ("head_tooth2", (7.1, 34.8, 0.2), (7.9, 36.2, 0.8), "bone"),
+        ("head_tooth3", (8.4, 34.8, 0.2), (9.2, 36.2, 0.8), "bone"), ("head_tooth4", (9.7, 34.8, 0.2), (10.5, 36.2, 0.8), "bone"),
+        ("head_crack", (7.8, 40.8, 0.2), (8.2, 43, 0.6), "bone_d"),
+        ("head_flame1", (5.6, 44.2, 4), (7.2, 47.4, 6), "soul"), ("head_flame2", (8, 44.2, 5), (9.6, 48, 7), "soul"), ("head_flame3", (10, 44.2, 4), (11.2, 46.6, 6), "soul"),
+        # 外露肋骨與骨手
+        ("body_rib1", (3.8, 28, 2.4), (12.2, 29.2, 3.2), "bone"), ("body_rib2", (3.8, 30.6, 2.4), (12.2, 31.8, 3.2), "bone"), ("body_rib3", (3.8, 33.2, 2.4), (12.2, 34.4, 3.2), "bone"),
+        ("body_spine", (7.4, 24, 2.6), (8.6, 36, 3.4), "bone_d"),
+        ("body_soul", (7, 29.6, 2.4), (9, 32.4, 3.2), "soul"),
+    ]
+    sp["parts"] = sp["parts"] + ex
+    sp["colors"]["eye"] = ((110, 230, 255), "plain")
+    return sp
+
+
+B["draugr"] = remake_draugr()
+
+
+# ============================================================ 斯芬克斯：獅身、人面、鷹翼（約 4 公尺高，約 6 公尺長）
+def make_sphinx():
+    col = {
+        "fur": ((214, 176, 106), "fur"), "fur_d": ((166, 126, 70), "fur"), "fur_l": ((238, 208, 146), "fur"), "skin": ((206, 150, 104), "vein"),
+        "skin_d": ((160, 108, 72), "vein"), "gold": ((238, 196, 70), "metal"), "blue": ((40, 92, 190), "metal"), "blue_d": ((24, 56, 130), "metal"),
+        "kohl": ((16, 14, 20), "plain"), "eye": ((255, 232, 110), "plain"), "claw": ((240, 232, 206), "plain"), "red": ((200, 40, 40), "plain"),
+        "fe_g": ((236, 206, 96), "metal"), "fe_b": ((46, 110, 206), "metal"), "fe_w": ((244, 240, 226), "plain"), "stone": ((176, 150, 104), "stone"),
+    }
+    parts = []
+
+    def leg(pre, xc, zc, hind):
+        if hind:
+            out = [P(f"{pre}_thigh", (xc - 6, 14, zc - 7), (xc + 6, 34, zc + 9), "fur"), P(f"{pre}_shin", (xc - 3.6, 4, zc + 2), (xc + 3.6, 16, zc + 9), "fur_d")]
+            pz = zc + 5
+        else:
+            out = [P(f"{pre}_upper", (xc - 5.6, 14, zc - 6), (xc + 5.6, 36, zc + 6), "fur"), P(f"{pre}_lower", (xc - 4, 4, zc - 4), (xc + 4, 16, zc + 4), "fur_d")]
+            pz = zc
+        out += [P(f"{pre}_paw", (xc - 6, 0, pz - 9), (xc + 6, 5, pz + 4), "fur_d")]
+        out += [P(f"{pre}_claw{i}", (xc - 5 + i * 3.6, 0.2, pz - 11), (xc - 3.6 + i * 3.6, 2.6, pz - 8.6), "claw") for i in range(3)]
+        return out
+    for n, xc, zc, hind in (("legFL", 0, -8, False), ("legFR", 16, -8, False), ("legBL", -1, 34, True), ("legBR", 17, 34, True)):
+        parts += leg(n, xc, zc, hind)
+    parts += [
+        P("body_main", (-4, 28, -14), (20, 46, 40), "fur"), P("body_chest", (-4, 24, -18), (20, 44, -4), "fur_l"), P("body_belly", (-1, 25, -8), (17, 29, 36), "fur_d"),
+        P("body_rump", (-3, 26, 34), (19, 44, 46), "fur"), P("body_collar", (-5, 40, -16), (21, 54, -4), "blue"),
+        P("body_c1", (-5.4, 44, -17), (21.4, 46, -14), "gold"), P("body_c2", (-5.4, 48, -17), (21.4, 50, -14), "gold"), P("body_c3", (-5.4, 52, -17), (21.4, 54, -14), "gold"),
+        P("body_band", (-4.4, 36, -10), (20.4, 38, 38), "blue_d"), P("body_bandg", (-4.6, 36.6, -10), (20.6, 37.4, 38), "gold"),
+        P("body_ankh", (6.8, 40, -17.4), (9.2, 50, -16.2), "gold"), P("body_ankh2", (5, 46, -17.4), (11, 48, -16.2), "gold"),
+    ]
+    for i in range(6):   # 背脊與毛流
+        parts.append(P(f"body_fur{i}", (6, 46, -8 + i * 8), (10, 49 + (i % 2), -4 + i * 8), "fur_l"))
+    # 頸與人面（戴條紋頭巾 nemes、蛇形額飾、假鬍）
+    parts += [
+        P("head_neck", (4.4, 42, -16), (11.6, 56, -6), "skin"),
+        P("head_face", (4.4, 54, -20), (11.6, 66, -9), "skin"), P("head_jaw", (5.4, 51.4, -19), (10.6, 54.4, -11), "skin_d"),
+        P("head_nose", (7.2, 57, -21.4), (8.8, 61.4, -19.4), "skin_d"), P("head_lips", (6.2, 54, -20.4), (9.8, 55.4, -19.4), "red"),
+        P("head_eyeL", (5, 61, -20.6), (7, 62.6, -19.8), "eye"), P("head_eyeR", (9, 61, -20.6), (11, 62.6, -19.8), "eye"),
+        P("head_kohlL", (4.6, 60.6, -20.8), (7.4, 61.4, -19.4), "kohl"), P("head_kohlR", (8.6, 60.6, -20.8), (11.4, 61.4, -19.4), "kohl"),
+        P("head_browL", (4.6, 63, -20.6), (7.4, 64, -19.4), "kohl"), P("head_browR", (8.6, 63, -20.6), (11.4, 64, -19.4), "kohl"),
+        P("head_nemes", (2.6, 62, -22), (13.4, 70, -3), "blue"), P("head_nemes2", (3.4, 68, -22.6), (12.6, 72.4, -6), "gold"),
+        P("head_stripe1", (2.4, 64, -21), (13.6, 65.4, -5), "gold"), P("head_stripe2", (2.4, 67, -21), (13.6, 68.4, -5), "gold"),
+        P("head_lapL", (1.4, 44, -20), (4.2, 64, -10), "blue"), P("head_lapR", (11.8, 44, -20), (14.6, 64, -10), "blue"),
+        P("head_lapgL", (1.2, 46, -20.4), (2.2, 62, -9.6), "gold"), P("head_lapgR", (13.8, 46, -20.4), (14.8, 62, -9.6), "gold"),
+        P("head_uraeus", (7, 69.8, -23.6), (9, 76, -21.4), "gold"), P("head_uraeus2", (7.2, 74.6, -24.6), (8.8, 77.4, -22), "red"),
+        P("head_beard", (7.1, 44, -22), (8.9, 54, -19.6), "blue"), P("head_beardg", (6.9, 52.6, -22.4), (9.1, 54, -19.6), "gold"),
+        P("head_back", (3, 46, -6), (13, 70, 1), "blue_d"),
+    ]
+    # 鷹翼：兩側高高揚起，羽毛由金、藍、白排成層次
+    for side, xs in (("L", -1), ("R", 1)):
+        x0 = -4 if side == "L" else 20
+        parts.append(P(f"plume{side}_arm", (x0 - 2 if side == "L" else x0, 44, 0), (x0 + 2 if side == "L" else x0 + 4, 64, 8), "gold"))
+        for r_, (g, ln) in enumerate((("fe_g", 30), ("fe_b", 26), ("fe_w", 22))):
+            for i in range(7):
+                ang = (-8 - i * 11) * xs
+                ox = x0 + xs * (4 + i * 3.2)
+                oy = 60 - i * 2.4 - r_ * 3
+                parts.append(P(f"plume{side}_f{r_}{i}", (ox - 1.4, oy, 2 + r_ * 2.2), (ox + 1.4, oy + ln - i * 1.6, 3.8 + r_ * 2.2), g, ("z", max(-45, min(45, ang)), (ox, oy, 3))))
+    # 尾巴與尾簇
+    parts += [P("tail_a", (7, 34, 44), (9, 36, 54), "fur_d"), P("tail_b", (7, 34, 53), (9, 44, 60), "fur_d"), P("tail_c", (7, 43, 58), (9, 48, 62), "fur_d"),
+              P("tail_tuft", (5.6, 46, 58), (10.4, 56, 64), "gold"), P("tail_tuft2", (6.4, 50, 60), (9.6, 58, 62), "blue")]
+    for i in range(4):   # 腳邊散落的石塊與沙堆
+        parts.append(P(f"body_rock{i}", (-12 + i * 12, 0, -24 + (i % 2) * 6), (-8 + i * 12, 2 + i % 3, -20 + (i % 2) * 6), "stone"))
+    return dict(colors=col, parts=parts, big=True, psize=(1000, 760),
+                pivots={"legFL": (0, 36, -8), "legFR": (16, 36, -8), "legBL": (-1, 34, 34), "legBR": (17, 34, 34), "head": (8, 46, -12), "tail": (8, 34, 44)})
+
+
+B["sphinx"] = make_sphinx()
+
 if __name__ == "__main__":
-    ids = sys.argv[1:] or ["minotaur", "medusa", "cerberus", "fenrir", "hydra", "ares", "hel"]
+    ids = sys.argv[1:] or ["minotaur", "medusa", "cerberus", "fenrir", "hydra", "ares", "hel", "draugr", "sphinx"]
     for bid in ids:
         G.build(bid, B[bid])
         print("ok", bid, len(B[bid]["parts"]), "cubes")

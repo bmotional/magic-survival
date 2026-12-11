@@ -256,7 +256,7 @@ public final class ArenaBuilder {
         for (int x = -half; x <= half; x++) for (int z = -half; z <= half; z++) {
             if (Math.abs(x) == half || Math.abs(z) == half) k.set(x, 0, z, Material.OAK_LOG);       // 外圈一圈樹幹
         }
-        for (int[] p : new int[][]{{-8, -6}, {7, -6}, {-8, 6}, {7, 6}, {-1, -11}, {-1, 10}}) {
+        for (int[] p : new int[][]{{-8, -6}, {7, -6}, {-8, 6}, {7, 6}, {-8, -11}, {7, 10}}) {
             k.pillar(p[0], p[1], 7, Material.OAK_LOG, Material.OAK_LOG, Material.MOSS_BLOCK);
             k.set(p[0], 8, p[1], Material.LANTERN);
         }
@@ -569,7 +569,7 @@ public final class ArenaBuilder {
         }
         disc(k, 0, 0, 10, -1, Material.POLISHED_BLACKSTONE); disc(k, 0, 0, 6, -1, Material.SOUL_SOIL); k.set(0, -1, 0, Material.BEACON);
         // 北側王座：三層台階＋高背椅
-        for (int st = 0; st < 3; st++) for (int x = -8 + st * 2; x <= 8 - st * 2; x++) for (int z = -half + 2; z <= -half + 8 - st * 2; z++) k.set(x, st, z, Material.POLISHED_DEEPSLATE);
+        for (int st = 0; st < 3; st++) for (int x = -8 + st * 2; x <= 8 - st * 2; x++) for (int z = -half + 2; z <= -half + 5 - st; z++) k.set(x, st, z, Material.POLISHED_DEEPSLATE);
         for (int y = 3; y <= 14; y++) { k.set(-3, y, -half + 3, Material.BONE_BLOCK); k.set(3, y, -half + 3, Material.BONE_BLOCK); }
         for (int x = -3; x <= 3; x++) for (int y = 12; y <= 14; y++) k.set(x, y, -half + 3, Material.BONE_BLOCK);
         for (int x = -2; x <= 2; x++) { k.set(x, 15, -half + 3, Material.SOUL_LANTERN); k.set(x, 3, -half + 4, Material.POLISHED_DEEPSLATE_SLAB); }
@@ -597,7 +597,7 @@ public final class ArenaBuilder {
                 Material.PACKED_ICE, Material.BLUE_ICE, 18);
         for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {
             if (x * x + z * z <= 34 * 34 && r.nextInt(100) < 70) k.set(x, -1, z, Material.BLUE_ICE);                     // 中央結冰湖面
-            if (Math.abs(x) >= half - 6 || Math.abs(z) >= half - 6) {                                                     // 外圈冰崖
+            if (Math.abs(x) >= half - 4 || Math.abs(z) >= half - 4) {                                                     // 外圈冰崖
                 int ch = r.nextInt(100) < 35 ? 2 + r.nextInt(7) : 0;
                 for (int y = 0; y < ch; y++) k.set(x, y, z, r.nextInt(3) == 0 ? Material.BLUE_ICE : Material.PACKED_ICE);
             }

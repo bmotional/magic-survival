@@ -130,6 +130,7 @@ public final class BossVisual {
                 bones.add(new Bone(bn, disp, pivot, off));
             }
         } catch (Throwable ex) {
+            mob.removePotionEffect(PotionEffectType.INVISIBILITY);      // 模型載不出來時，寧可顯示原版外觀，也不要讓首領隱形
             ERR = "載入骨架失敗：" + ex + " @ " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "");
             plugin.getLogger().warning(ERR);
             for (var pl : Bukkit.getOnlinePlayers()) if (pl.isOp()) pl.sendMessage("§c[首領模型] " + ERR);
@@ -351,7 +352,7 @@ public final class BossVisual {
                     case "legFR", "legBL" -> joint(m, b, legR * 0.8);
                     case "armL" -> joint(m, b, armL);
                     case "armR" -> joint(m, b, armR);
-                    case "head" -> joint(m, b, headX - strike * (byName.containsKey("jaw") ? 0.3 : 0));
+                    case "head" -> joint(m, b, headX - strike * (byName.containsKey("jaw") ? 0.3 : byName.containsKey("armR") ? 0 : 0.3));
                     case "head1", "head2", "head3" -> {
                         joint(m, b, headX + Math.sin(t * 0.06 + b.idx * 1.9) * 0.05 - strike * 0.35 * (b.idx == 1 ? 1 : 0.7));
                         jointY(m, b, Math.sin(t * 0.045 + b.idx * 2.1) * 0.08 + (b.idx == 2 ? 0.12 : b.idx == 3 ? -0.12 : 0) * strike);
