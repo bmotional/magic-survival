@@ -254,7 +254,7 @@ public final class BossVisual {
                         .rotateY((float) Math.toRadians(-yawAcc))
                         .rotateX((float) lean)
                         .rotateZ((float) sway)
-                        .scale(s, s * breathe, s);
+                        .scale(s * breathe);   // 必須等比縮放，不等比縮放後再旋轉會產生剪切，無法拆成顯示實體的變換而整個消失
                 if (limb != 0) m.translate(b.pivot).rotateX((float) limb).translate(-b.pivot.x, -b.pivot.y, -b.pivot.z);
                 b.disp.setInterpolationDelay(0);
                 b.disp.setInterpolationDuration(2);
