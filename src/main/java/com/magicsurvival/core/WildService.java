@@ -56,15 +56,15 @@ public final class WildService implements Listener {
     private static void add(Def d) { DEFS.put(d.id(), d); }
 
     static {
-        add(new Def("stone_wolf", "石皮狼", Tier.WHITE, "", EntityType.WOLF, 1.0, 10, 1.0, "近戰衝撞，成群出現", "stonewolf", 0.9));
-        add(new Def("boar_man", "荒野野豬人", Tier.WHITE, "", EntityType.ZOMBIE, 1.15, 18, 2.0, "慢但血厚，攻擊擊退", "boarman", 0.8));
-        add(new Def("ember_lizard", "炎蜥", Tier.BLUE, "fire", EntityType.BLAZE, 0.8, 24, 2.5, "遠程吐火，點燃", "emberlizard", 0.7));
-        add(new Def("frost_walker", "霜行者", Tier.BLUE, "ice", EntityType.STRAY, 1.0, 26, 2.0, "冰箭，命中緩速", "frostwalker", 0.68));
-        add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 0.9, 22, 3.0, "飛行俯衝", "thunderbird", 1.0));
+        add(new Def("stone_wolf", "石皮狼", Tier.WHITE, "", EntityType.WOLF, 1.5, 10, 1.0, "近戰衝撞，成群出現", "stonewolf", 1.4));
+        add(new Def("boar_man", "荒野野豬人", Tier.WHITE, "", EntityType.ZOMBIE, 1.35, 18, 2.0, "慢但血厚，攻擊擊退", "boarman", 0.95));
+        add(new Def("ember_lizard", "炎蜥", Tier.BLUE, "fire", EntityType.BLAZE, 0.95, 24, 2.5, "遠程吐火，點燃", "emberlizard", 0.85));
+        add(new Def("frost_walker", "霜行者", Tier.BLUE, "ice", EntityType.STRAY, 1.2, 26, 2.0, "冰箭，命中緩速", "frostwalker", 0.82));
+        add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 1.1, 22, 3.0, "飛行俯衝", "thunderbird", 1.2));
         // 自製骨架模型：body 只是隱形的本體（決定判定框與行走 AI），外觀由 model 的骨架模型負責
-        add(new Def("rock_beast", "裂岩甲獸", Tier.BLUE, "earth", EntityType.RAVAGER, 0.62, 30, 2.6, "厚甲四足獸，近戰衝撞", "rockbeast", 1.0));
-        add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.RAVAGER, 0.5, 20, 2.6, "撲咬（有基礎傷害）並使人中毒", "bogtoad", 1.0));
-        add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.0, 110, 4.0, "火焰環、血量一半時召喚炎蜥", "ashking", 0.95));
+        add(new Def("rock_beast", "裂岩甲獸", Tier.BLUE, "earth", EntityType.RAVAGER, 0.75, 30, 2.6, "厚甲四足獸，近戰衝撞", "rockbeast", 1.2));
+        add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.RAVAGER, 0.6, 20, 2.6, "撲咬（有基礎傷害）並使人中毒", "bogtoad", 1.2));
+        add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.2, 110, 4.0, "火焰環、血量一半時召喚炎蜥", "ashking", 1.15));
     }
 
     public static Def get(String id) { return DEFS.get(id); }
@@ -114,6 +114,13 @@ public final class WildService implements Listener {
                  TRAP, LIGHTNING, NETHER_PORTAL, SILVERFISH_BLOCK, DROWNED -> e.setCancelled(true);
             default -> { }
         }
+    }
+
+    /** 野外魔物不怕太陽：取消「曬太陽起火」（原版殭屍、骷髏、夜魘的白天自焚）。被火技能、岩漿點燃不受影響（那是別的事件類型）。 */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSunBurn(org.bukkit.event.entity.EntityCombustEvent e) {
+        if (e instanceof org.bukkit.event.entity.EntityCombustByEntityEvent || e instanceof org.bukkit.event.entity.EntityCombustByBlockEvent) return;
+        if (isWild(e.getEntity())) e.setCancelled(true);
     }
 
     /** 野外魔物只攻擊玩家：不互相鎖定、不互相傷害（例如狼本來會咬骷髏）。 */
