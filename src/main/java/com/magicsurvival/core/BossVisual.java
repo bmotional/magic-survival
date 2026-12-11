@@ -42,8 +42,8 @@ public final class BossVisual {
         ItemDisplay d = LAST.get(mob.getUniqueId());
         if (d == null || !d.isValid()) return "沒有模型";
         Location a = mob.getLocation(), b = d.getLocation();
-        return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f) 角度 %.0f　乘客數 %d　是否騎乘 %s　動畫tick %d　最近錯誤 %s",
-                a.getX(), a.getY(), a.getZ(), a.getYaw(), b.getX(), b.getY(), b.getZ(), b.getYaw(), mob.getPassengers().size(), d.isInsideVehicle(), TICKS.getOrDefault(mob.getUniqueId(), 0), ERR);
+        return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f) 角度 %.0f　乘客數 %d　是否騎乘 %s　動畫tick %d　最近錯誤 %s　%s",
+                a.getX(), a.getY(), a.getZ(), a.getYaw(), b.getX(), b.getY(), b.getZ(), b.getYaw(), mob.getPassengers().size(), d.isInsideVehicle(), TICKS.getOrDefault(mob.getUniqueId(), 0), ERR, END);
     }
     public static volatile String ERR = "無";
     private static final java.util.Map<UUID, Integer> TICKS = new java.util.HashMap<>();
@@ -89,30 +89,31 @@ public final class BossVisual {
         ACTIVE.add(disp.getUniqueId());
         mob.addPassenger(disp);          // 乘客由遊戲自動跟著本體移動（每 tick 傳送模型在這邊實測不會動）
         LAST.put(mob.getUniqueId(), disp);
-        new BukkitRunnable() {
-            Location last = mob.getLocation();
-            double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
-            int t = 0;
+        ENTRIES.add(new Entry(plugin, mob, disp, s, lift));
+        if (timer == null || timer.isCancelled()) timer = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickAll(plugin), 1L, 1L);
 
-            boolean warned = false;
-            @Override
-            public void run() {
-                try { tick(); } catch (Throwable ex) {
-                    ERR = ex.toString() + " @ " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "");
-                    if (!warned) {
-                        warned = true;
-                        plugin.getLogger().warning("BossVisual 動畫例外: " + ERR);
-                        for (var pl : Bukkit.getOnlinePlayers()) if (pl.isOp()) pl.sendMessage("§c[首領模型] 動畫出錯：" + ERR);
-                    }
-                }
-            }
+    }
 
-            void tick() {
+    public static volatile String END = "未結束";
+    private static final java.util.List<Entry> ENTRIES = new java.util.ArrayList<>();
+    private static org.bukkit.scheduler.BukkitTask timer;
+
+    private static final class Entry {
+        final MagicSurvivalPlugin plugin; final Mob mob; final ItemDisplay disp; final float s, lift;
+        boolean done = false;
+        Location last;
+        double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
+        int t = 0;
+        Entry(MagicSurvivalPlugin plugin, Mob mob, ItemDisplay disp, float s, float lift) {
+            this.plugin = plugin; this.mob = mob; this.disp = disp; this.s = s; this.lift = lift; this.last = mob.getLocation();
+        }
+        void tick() {
                 TICKS.merge(mob.getUniqueId(), 1, Integer::sum);
                 if (!mob.isValid() || mob.isDead() || !disp.isValid()) {
+                    END = "結束原因: mob.isValid=" + mob.isValid() + " dead=" + mob.isDead() + " disp.isValid=" + disp.isValid();
                     if (disp.isValid()) disp.remove();
                     ACTIVE.remove(disp.getUniqueId());
-                    cancel();
+                    done = true;
                     return;
                 }
                 t++;
@@ -144,7 +145,17 @@ public final class BossVisual {
                 disp.setInterpolationDelay(0);
                 disp.setInterpolationDuration(2);
                 disp.setTransformation(new Transformation(new Vector3f(0, (float) (lift + bob - dyEff), 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
-            }
-        }.runTaskTimer(plugin, 1L, 1L);
     }
+
+    private static void tickAll(MagicSurvivalPlugin plugin) {
+        for (int k = ENTRIES.size() - 1; k >= 0; k--) {
+            Entry e = ENTRIES.get(k);
+            try { e.tick(); } catch (Throwable ex) {
+                ERR = ex.toString() + " @ " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "");
+                plugin.getLogger().warning("BossVisual 動畫例外: " + ERR);
+            }
+            if (e.done) ENTRIES.remove(k);
+        }
+    }
+
 }
