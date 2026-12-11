@@ -226,7 +226,11 @@ public final class BossVisual {
             double sp = Math.sqrt(dx * dx + dz * dz);
             last = l.clone();
             move += (Math.min(1.0, sp / 0.12) - move) * 0.25;
-            phase += 0.12 + sp * 2.2;
+            double size = 1.0;
+            var sa = mob.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+            if (sa != null) size = Math.max(1.0, sa.getValue());
+            double gait = size <= 1.2 ? 1.0 : 1.0 / (0.55 + 0.45 * size);       // 身軀越大，步頻越慢、步幅越大
+            phase += (0.12 + sp * 2.2) * gait;
             for (Bone b : bones) {
                 if (!b.disp.isInsideVehicle()) mob.addPassenger(b.disp);
                 if (b.disp.getLocation().getYaw() != 0 || b.disp.getLocation().getPitch() != 0) b.disp.setRotation(0, 0);
@@ -251,7 +255,7 @@ public final class BossVisual {
 
             // 基礎步態
             double w = Math.sin(phase) * move;
-            double legSwing = 0.62 * w;
+            double legSwing = 0.62 * w * (size <= 1.2 ? 1.0 : Math.min(1.45, 1.0 + (size - 1.2) * 0.14));
             double armWalk = 0.42 * w;
             double idle = Math.sin(t * 0.07) * 0.035 * (1 - move);
             double armL = -armWalk + idle, armR = armWalk - idle;

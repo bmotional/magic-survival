@@ -493,42 +493,115 @@ public final class ArenaBuilder {
             for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++)
                 if (x * x + z * z <= rad * rad) { k.set(wx + x, -2, wz + z, Material.MUD); k.set(wx + x, -1, wz + z, Material.WATER); }
         }
-        // 整棵的沼澤巨樹：粗樹幹 + 高處的濃密樹冠（樹冠底部離地 22 格，高過九頭蛇的頭）。
-        // 只種在外圈，樹與樹之間至少 14 格，主戰區與首領出生點周圍完全不種，避免卡住首領。
-        org.bukkit.block.data.type.Leaves leaf = (org.bukkit.block.data.type.Leaves) Material.DARK_OAK_LEAVES.createBlockData();
-        leaf.setPersistent(true);
+        // 沼澤巨樹（紅樹林型）：彎曲傾斜的樹幹、拱出地面的支柱根、橫生的粗枝、不規則的寬廣樹冠與垂下的氣根。
+        // 只種在外圈，樹與樹至少 16 格，主戰區與兩邊出生點周圍完全不種；樹冠底部離地 ≥ 21 格，高過九頭蛇。
         java.util.List<int[]> trees = new java.util.ArrayList<>();
-        for (int tries = 0; tries < 400 && trees.size() < 16; tries++) {
-            int tx = r.nextInt(2 * half - 16) - half + 8, tz = r.nextInt(2 * half - 16) - half + 8;
+        for (int tries = 0; tries < 600 && trees.size() < 15; tries++) {
+            int tx = r.nextInt(2 * half - 20) - half + 10, tz = r.nextInt(2 * half - 20) - half + 10;
             if (tx * tx + tz * tz < 28 * 28) continue;
-            if (tx * tx + (tz + half - 12) * (tz + half - 12) < 16 * 16) continue;       // 首領出生點
-            if (tx * tx + (tz - half + 3) * (tz - half + 3) < 12 * 12) continue;          // 玩家出生點
+            if (tx * tx + (tz + half - 12) * (tz + half - 12) < 18 * 18) continue;       // 首領出生點
+            if (tx * tx + (tz - half + 3) * (tz - half + 3) < 14 * 14) continue;          // 玩家出生點
             boolean far = true;
-            for (int[] o : trees) if ((o[0] - tx) * (o[0] - tx) + (o[1] - tz) * (o[1] - tz) < 14 * 14) far = false;
+            for (int[] o : trees) if ((o[0] - tx) * (o[0] - tx) + (o[1] - tz) * (o[1] - tz) < 16 * 16) far = false;
             if (!far) continue;
             trees.add(new int[]{tx, tz});
         }
-        int[] prof = {7, 8, 8, 7, 6, 4, 2};
-        for (int[] t : trees) {
-            int tx = t[0], tz = t[1];
-            thick(k, tx, tz, 3, 0, 27, Material.DARK_OAK_LOG);
-            for (int[] rt : new int[][]{{-2, 0}, {3, 1}, {0, -2}, {1, 3}}) { k.set(tx + rt[0], 0, tz + rt[1], Material.DARK_OAK_LOG); k.set(tx + rt[0], 1, tz + rt[1], Material.DARK_OAK_LOG); }   // 板根
-            for (int dy = 0; dy < prof.length; dy++) {
-                int rr = prof[dy];
-                for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) {
-                    if (dx * dx + dz * dz > rr * rr || r.nextInt(100) < 14) continue;      // 留一些縫隙，漏下斑駁的微光
-                    if (k.get(tx + dx, 22 + dy, tz + dz) == Material.AIR) k.data(tx + dx, 22 + dy, tz + dz, leaf);
-                }
+        for (int[] t : trees) swampTree(k, r, t[0], t[1]);
+        for (int i = 0; i < 16; i++) {                       // 泥沼的小土丘（高 1 格，走得上去）
+            int mx = r.nextInt(2 * half - 12) - half + 6, mz = r.nextInt(2 * half - 12) - half + 6;
+            if (mx * mx + mz * mz < 18 * 18) continue;
+            int rad = 3 + r.nextInt(4);
+            for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++)
+                if (x * x + z * z <= rad * rad && k.get(mx + x, 0, mz + z) == Material.AIR && k.get(mx + x, -1, mz + z) != Material.WATER)
+                    k.set(mx + x, 0, mz + z, r.nextInt(3) == 0 ? Material.MOSS_BLOCK : Material.MUD);
+        }
+        for (int i = 0; i < 9; i++) {                        // 倒下的樹幹
+            int lx = r.nextInt(2 * half - 24) - half + 12, lz = r.nextInt(2 * half - 24) - half + 12;
+            if (lx * lx + lz * lz < 26 * 26) continue;
+            org.bukkit.block.data.Orientable lg = (org.bukkit.block.data.Orientable) Material.MANGROVE_LOG.createBlockData();
+            lg.setAxis(r.nextBoolean() ? org.bukkit.Axis.X : org.bukkit.Axis.Z);
+            int len = 6 + r.nextInt(5);
+            for (int j = 0; j < len; j++) {
+                int px = lg.getAxis() == org.bukkit.Axis.X ? lx + j : lx, pz = lg.getAxis() == org.bukkit.Axis.Z ? lz + j : lz;
+                if (k.get(px, 0, pz) == Material.AIR) k.data(px, 0, pz, lg);
             }
-            k.set(tx + 3, 22, tz + 3, Material.SHROOMLIGHT); k.set(tx - 3, 23, tz - 2, Material.SHROOMLIGHT);       // 樹冠上的發光果
         }
         for (int i = 0; i < 12; i++) {                       // 巨大的蛇骨與骨堆（過往挑戰者）
             int bx = r.nextInt(2 * half - 10) - half + 5, bz = r.nextInt(2 * half - 10) - half + 5;
             if (bx * bx + bz * bz < 20 * 20) continue;
             for (int j = 0; j < 10; j++) { k.set(bx + j, 0, bz, Material.BONE_BLOCK); if (j % 2 == 0) for (int y = 1; y <= 4; y++) k.set(bx + j, y, bz, Material.BONE_BLOCK); }
         }
-        scatter(k, half, Material.MOSS_BLOCK, new Material[]{Material.MOSS_CARPET, Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM}, 10);
+        scatter(k, half, Material.MOSS_BLOCK, new Material[]{Material.MOSS_CARPET, Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM, Material.FERN}, 32);
+        scatter(k, half, Material.PODZOL, new Material[]{Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM}, 22);
+        scatter(k, half, Material.MUD, new Material[]{Material.BROWN_MUSHROOM, Material.FERN}, 8);
+        for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++)
+            if (k.get(x, -1, z) == Material.WATER && k.get(x, 0, z) == Material.AIR && r.nextInt(100) < 30) k.set(x, 0, z, Material.LILY_PAD);
         lamps(k, half, h, Material.SHROOMLIGHT, 14);
+    }
+
+    /** 一棵紅樹林型的沼澤巨樹。 */
+    private static void swampTree(Ctx k, Random r, int tx, int tz) {
+        org.bukkit.block.data.type.Leaves la = (org.bukkit.block.data.type.Leaves) Material.MANGROVE_LEAVES.createBlockData();
+        org.bukkit.block.data.type.Leaves lb = (org.bukkit.block.data.type.Leaves) Material.DARK_OAK_LEAVES.createBlockData();
+        la.setPersistent(true); lb.setPersistent(true);
+        int H = 22 + r.nextInt(4);
+        double lean = r.nextDouble() * Math.PI * 2, drift = 3 + r.nextInt(4);
+        int topx = tx, topz = tz;
+        for (int y = 0; y <= H; y++) {                       // 彎曲上升的樹幹：下粗上細
+            double u = Math.pow(y / (double) H, 1.5);
+            int bx = tx + (int) Math.round(Math.cos(lean) * drift * u + Math.sin(y * 0.5) * 0.8), bz = tz + (int) Math.round(Math.sin(lean) * drift * u + Math.cos(y * 0.45) * 0.8);
+            int w = y < 9 ? 3 : 2;
+            for (int dx = 0; dx < w; dx++) for (int dz = 0; dz < w; dz++) k.set(bx + dx, y, bz + dz, y < 3 ? Material.MUDDY_MANGROVE_ROOTS : Material.MANGROVE_LOG);
+            topx = bx; topz = bz;
+        }
+        for (int i = 0; i < 7; i++) {                        // 拱出地面的支柱根
+            double a = i * Math.PI * 2 / 7 + r.nextDouble() * 0.5;
+            int reach = 5 + r.nextInt(3), hgt = 6 + r.nextInt(4);
+            for (double u = 0; u <= 1.001; u += 0.035) {
+                int x = tx + 1 + (int) Math.round(Math.cos(a) * (1 + reach * u)), z = tz + 1 + (int) Math.round(Math.sin(a) * (1 + reach * u));
+                int y = (int) Math.round(hgt * Math.pow(1 - u, 1.6));
+                if (k.get(x, y, z) == Material.AIR) k.set(x, y, z, y == 0 ? Material.MUDDY_MANGROVE_ROOTS : Material.MANGROVE_ROOTS);
+            }
+        }
+        java.util.List<int[]> clumps = new java.util.ArrayList<>();
+        clumps.add(new int[]{topx, 22, topz, 10});
+        for (int i = 0; i < 4; i++) {                        // 橫生的粗枝（高度 ≥ 20），末端長出樹葉團
+            double a = r.nextDouble() * Math.PI * 2;
+            int len = 6 + r.nextInt(5), by = 20 + r.nextInt(2);
+            for (int j = 1; j <= len; j++) {
+                int x = topx + (int) Math.round(Math.cos(a) * j), z = topz + (int) Math.round(Math.sin(a) * j), y = by + j / 4;
+                k.set(x, y, z, Material.MANGROVE_LOG); k.set(x + 1, y, z, Material.MANGROVE_LOG);
+            }
+            clumps.add(new int[]{topx + (int) Math.round(Math.cos(a) * len), by + len / 4 + 2, topz + (int) Math.round(Math.sin(a) * len), 6 + r.nextInt(3)});
+        }
+        for (int[] c : clumps) {                             // 不規則的寬冠，最低一層不低於 21 格
+            int rad = c[3];
+            for (int dy = -1; dy <= 4; dy++) {
+                int rr = dy < 0 ? rad - 3 : dy < 2 ? rad : dy == 2 ? rad - 2 : dy == 3 ? rad - 4 : Math.max(2, rad - 6);
+                if (rr < 1) continue;
+                for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) {
+                    if (dx * dx + dz * dz > rr * rr + r.nextInt(rr + 1) || r.nextInt(100) < 18) continue;
+                    int y = c[1] + dy;
+                    if (y < 21) continue;
+                    if (k.get(c[0] + dx, y, c[2] + dz) == Material.AIR) k.data(c[0] + dx, y, c[2] + dz, r.nextInt(3) == 0 ? lb : la);
+                }
+            }
+        }
+        for (int[] c : clumps) {                             // 垂下的氣根與發光果
+            for (int i = 0; i < c[3] * 2; i++) {
+                int x = c[0] + r.nextInt(2 * c[3] + 1) - c[3], z = c[2] + r.nextInt(2 * c[3] + 1) - c[3], y = c[1] - 1;
+                while (y > 14 && k.get(x, y, z) == Material.AIR && k.get(x, y + 1, z) != Material.AIR && y == c[1] - 1) break;
+                if (k.get(x, y + 1, z) != Material.LAVA && k.get(x, y + 1, z) != Material.AIR && k.get(x, y, z) == Material.AIR) {
+                    int len = 1 + r.nextInt(4);
+                    for (int j = 0; j < len && k.get(x, y - j, z) == Material.AIR; j++) k.set(x, y - j, z, Material.HANGING_ROOTS);
+                }
+            }
+            if (k.get(c[0] + 2, c[1] - 1, c[2] + 1) == Material.AIR) k.set(c[0] + 2, c[1] - 1, c[2] + 1, Material.SHROOMLIGHT);
+        }
+        for (int i = 0; i < 6; i++) {                        // 樹根旁的蕈菇
+            int x = tx + r.nextInt(13) - 6, z = tz + r.nextInt(13) - 6;
+            if (k.get(x, 0, z) == Material.AIR && k.get(x, -1, z) != Material.WATER) k.set(x, 0, z, r.nextBoolean() ? Material.RED_MUSHROOM : Material.BROWN_MUSHROOM);
+        }
     }
 
     // ───────────── 地獄三頭犬：冥府之門（黑石地板、巨大拱門、鎖鏈柱；三顆頭需要大量空地） ─────────────
@@ -544,7 +617,7 @@ public final class ArenaBuilder {
         int gz = -half + 1;
         for (int x = -13; x <= 13; x++) for (int y = 0; y <= 25; y++) {
             boolean frame = Math.abs(x) >= 11 || y >= 23;
-            k.set(x, y, gz, frame ? Material.OBSIDIAN : Material.AIR);
+            k.set(x, y, gz, frame ? Material.OBSIDIAN : Material.BARRIER);      // 門內是看得見、碰不到的靈魂火
             k.set(x, y, gz - 1, frame ? Material.CRYING_OBSIDIAN : (y == 0 ? Material.SOUL_SOIL : Material.SOUL_FIRE));
         }
         for (int[] p : new int[][]{{-30, -18}, {27, -18}, {-30, 16}, {27, 16}, {-16, -33}, {13, -33}, {-16, 31}, {13, 31}}) {   // 鎖鏈巨柱：高 20、粗 4
@@ -570,8 +643,8 @@ public final class ArenaBuilder {
             double ang = i * Math.PI * 2 / 10 + 0.3;
             int bx = (int) Math.round(Math.cos(ang) * 22), bz = (int) Math.round(Math.sin(ang) * 22);
             if (bz < -half + 12 && Math.abs(bx) < 10) continue;
-            for (int y = 0; y <= 2; y++) k.set(bx, y, bz, Material.POLISHED_BLACKSTONE_BRICKS);
-            k.set(bx, 3, bz, Material.NETHERRACK); k.set(bx, 4, bz, Material.FIRE);
+            for (int y = 0; y <= 4; y++) k.set(bx, y, bz, Material.POLISHED_BLACKSTONE_BRICKS);
+            k.set(bx, 5, bz, Material.NETHERRACK); k.set(bx, 6, bz, Material.FIRE);
         }
         for (int i = 0; i < 18; i++) {
             int cx2 = r.nextInt(2 * half - 10) - half + 5, cz2 = r.nextInt(2 * half - 10) - half + 5;

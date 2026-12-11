@@ -473,7 +473,16 @@ public class DungeonService implements Listener {
             return;
         }
         if (bossId.equals("fenrir")) {     // 芬布爾之冬：輕雪（粒子，只有自己看得到，不受生態域影響）
-            for (Player pp : in) pp.spawnParticle(org.bukkit.Particle.SNOWFLAKE, pp.getLocation().add(0, 7, 0), 14, 9, 4, 9, 0.02);
+            for (Player pp : in) {
+                pp.spawnParticle(org.bukkit.Particle.SNOWFLAKE, pp.getLocation().add(0, 6, 0), 90, 12, 5, 12, 0.03);
+                pp.spawnParticle(org.bukkit.Particle.WHITE_ASH, pp.getLocation().add(0, 5, 0), 60, 12, 5, 12, 0.0);
+            }
+        }
+        if (bossId.equals("hydra") || bossId.equals("harpy")) {     // 雨（粒子；虛空世界的生態域下雨天氣可能看不到）
+            for (Player pp : in) {
+                pp.spawnParticle(org.bukkit.Particle.FALLING_WATER, pp.getLocation().add(0, 9, 0), 140, 13, 4, 13, 0.0);
+                pp.spawnParticle(org.bukkit.Particle.RAIN, pp.getLocation().add(0, 0.2, 0), 25, 9, 0.1, 9, 0.0);
+            }
         }
         if (++dirTick % 3 == 0) {      // 約每 0.6 秒更新一次「首領方向」提示（場地大、天色暗時用來找人）
             for (Player pp : in) {
