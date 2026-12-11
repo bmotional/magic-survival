@@ -31,7 +31,31 @@ import java.util.List;
 /** 測試版首領副本：巨魔競技場（單一實例）。進入、戰鬥、結算、離開。 */
 /** 測試版首領副本：每一組玩家各自一座競技場（最多同時 6 組，在副本世界裡錯開位置）。進入、戰鬥、結算、離開。 */
 public class DungeonService implements Listener {
-    public static final java.util.Set<String> SUPPORTED = java.util.Set.of("troll", "minotaur", "harpy");
+    public static final java.util.Set<String> SUPPORTED = java.util.Set.of("troll", "minotaur", "harpy", "satyr", "draugr", "centaur", "sphinx", "frost_giant", "valkyrie");
+
+    /**
+     * 首領規格表（新增首領只要在這裡加一行、在 ArenaBuilder 加場地、在 gen_boss.py 加模型）。
+     * body＝隱形本體（判定框）；scale＝本體倍率；vis＝模型倍率；drop＝模型下移（飛行首領）；chase＝地面追擊每 tick 步長；
+     * flier＝飛行 AI（羽刃連射／俯衝／陣風）；charge＝遠距離招式用衝撞（否則擲石）。
+     */
+    record Spec(EntityType body, double scale, double hp, double vis, double drop, double chase, boolean flier, boolean charge,
+                NamedTextColor col, BossBar.Color bar, String intro) {}
+
+    private static final java.util.Map<String, Spec> SPECS = new java.util.HashMap<>();
+    static {
+        SPECS.put("troll", new Spec(EntityType.IRON_GOLEM, 1.3, 400, 1.2, 0, 0.2, false, false, NamedTextColor.DARK_GREEN, BossBar.Color.GREEN, "你踏進了巨魔的巢穴……"));
+        SPECS.put("minotaur", new Spec(EntityType.RAVAGER, 2.1, 600, 1.85, 0, 0.25, false, true, NamedTextColor.DARK_RED, BossBar.Color.RED, "你踏進了彌諾陶洛斯的競技場……"));
+        SPECS.put("harpy", new Spec(EntityType.PHANTOM, 3.2, 320, 1.3, 1.4, 0.2, true, false, NamedTextColor.YELLOW, BossBar.Color.WHITE, "風在競技場裡盤旋，羽毛從天而降……"));
+        // 以下為暫定規格（第二批）
+        SPECS.put("satyr", new Spec(EntityType.ZOMBIE, 1.3, 360, 0.95, 0, 0.22, false, false, NamedTextColor.GREEN, BossBar.Color.GREEN, "林間空地傳來笛聲與醉意的笑……"));
+        SPECS.put("draugr", new Spec(EntityType.ZOMBIE, 1.4, 420, 1.0, 0, 0.2, false, true, NamedTextColor.DARK_GRAY, BossBar.Color.WHITE, "古塚的石門在你身後關上，亡者緩緩睜眼……"));
+        SPECS.put("centaur", new Spec(EntityType.RAVAGER, 1.3, 520, 1.25, 0, 0.26, false, true, NamedTextColor.GOLD, BossBar.Color.YELLOW, "草原上蹄聲雷動，半人馬拉開了長弓……"));
+        SPECS.put("sphinx", new Spec(EntityType.RAVAGER, 1.3, 560, 1.45, 0, 0.2, false, false, NamedTextColor.GOLD, BossBar.Color.YELLOW, "黃沙之中，斯芬克斯抬起了頭：答不出，就留下來吧。"));
+        SPECS.put("frost_giant", new Spec(EntityType.IRON_GOLEM, 2.0, 700, 1.75, 0, 0.18, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "冰廳深處，霜巨人踏碎了冰面……"));
+        SPECS.put("valkyrie", new Spec(EntityType.PHANTOM, 3.2, 480, 1.3, 1.4, 0.2, true, false, NamedTextColor.WHITE, BossBar.Color.PURPLE, "天空神殿的鐘聲響起，女武神振翅而來……"));
+    }
+
+    private Spec spec() { return SPECS.getOrDefault(bossId, SPECS.get("troll")); }
     private static final long MELEE_CD = 2000, SLAM_CD = 10000, ROCK_CD = 8000;
     public static final String[] DIFF_NAME = {"簡單", "中等", "困難", "夢魘"};
     private static final int MAX_RUNS = 6;
@@ -300,27 +324,28 @@ public class DungeonService implements Listener {
             plugin.city().cancelCast(p, null);
             origin.put(p.getUniqueId(), p.getLocation().clone());
             p.teleport(center.clone().add(0, 0.2, half - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
-            p.sendMessage(Component.text(bossId.equals("minotaur") ? "你踏進了彌諾陶洛斯的競技場……" : bossId.equals("harpy") ? "風在競技場裡盤旋，羽毛從天而降……" : "你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
+            p.sendMessage(Component.text(spec().intro(), NamedTextColor.DARK_RED));
             String be = Elements.ofBoss(bossId);
             PlayerData pdd = plugin.data().get(p);
             double inc = pdd == null ? 1.0 : Elements.incoming(be, pdd.element);
             String note = inc > 1.0 ? "　你的主修和它互相克制，你受到的傷害 +25%（你打它也 +25%）" : "";
             p.sendMessage(Component.text("首領元素：" + Elements.name(be) + note, Elements.color(be)));
         }
-        boolean mino = bossId.equals("minotaur");
-        boolean harpy = bossId.equals("harpy");
-        double hp = (mino ? 600 : harpy ? 320 : 400) * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
+        final Spec sp = spec();
+        final boolean harpy = sp.flier();
+        double hp = sp.hp() * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
         Location spawnAt = center.clone().add(0, harpy ? 3.2 : 0.2, -half + 6);
-        Mob g = (Mob) w.spawnEntity(spawnAt, mino ? EntityType.RAVAGER : harpy ? EntityType.PHANTOM : EntityType.IRON_GOLEM);
+        Mob g = (Mob) w.spawnEntity(spawnAt, sp.body());
+        if (g instanceof org.bukkit.entity.Zombie zb) { zb.setBaby(false); zb.setShouldBurnInDay(false); }
         if (g instanceof IronGolem ig) ig.setPlayerCreated(false);
         if (g instanceof org.bukkit.entity.Phantom ph) ph.setShouldBurnInDay(false);
-        g.getAttribute(Attribute.SCALE).setBaseValue(mino ? 2.1 : harpy ? 3.2 : 1.3);
+        g.getAttribute(Attribute.SCALE).setBaseValue(sp.scale());
         g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(hp);
         g.setHealth(hp);
         var msAttr = g.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (msAttr != null) msAttr.setBaseValue(mino ? 0.28 : 0.22);
+        if (msAttr != null) msAttr.setBaseValue(sp.chase() * 1.12);
         if (harpy) { g.setGravity(false); g.setAI(false); }
-        NamedTextColor nc = mino ? NamedTextColor.DARK_RED : harpy ? NamedTextColor.YELLOW : NamedTextColor.DARK_GREEN;
+        NamedTextColor nc = sp.col();
         final String bossEl = Elements.ofBoss(bossId);
         final String shownName = bossName + "【" + Elements.name(bossEl) + "】";
         g.customName(Component.text(shownName, nc));
@@ -330,9 +355,9 @@ public class DungeonService implements Listener {
         plugin.damage().markTarget(g);
         plugin.damage().setElement(g, bossEl);
         troll = g;
-        BossVisual.attach(plugin, g, bossId, mino ? 1.85 : harpy ? 1.3 : 1.2, harpy ? 1.4 : 0);
+        BossVisual.attach(plugin, g, bossId.replace("_", ""), sp.vis(), sp.drop());
         if (harpy) startFlight(); else { troll.setAI(false); startChase(); }
-        bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : harpy ? BossBar.Color.WHITE : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
+        bar = BossBar.bossBar(Component.text(shownName, nc), 1f, sp.bar(), BossBar.Overlay.PROGRESS);
         maxChances = START_CHANCES - difficulty;
         chancesOf.clear();
         eliminated.clear();
@@ -393,7 +418,7 @@ public class DungeonService implements Listener {
             }
         }
         if (near == null) return;
-        if (bossId.equals("harpy")) {
+        if (spec().flier()) {
             harpyDecide(in);
             return;
         }
@@ -404,7 +429,7 @@ public class DungeonService implements Listener {
         if (now >= nextSlam && dist < 6) {
             slam();
         } else if (now >= nextRock && dist > 5) {
-            if (bossId.equals("minotaur")) charge(near);
+            if (spec().charge()) charge(near);
             else rock(near);
         } else if (now >= nextMelee && dist < 3.6) {
             nextMelee = now + MELEE_CD;
@@ -430,7 +455,7 @@ public class DungeonService implements Listener {
         if (flight != null) flight.cancel();
         chaseOff = 0;
         chaseT = 0;
-        final double speed = bossId.equals("minotaur") ? 0.25 : 0.2;
+        final double speed = spec().chase();
         flight = new BukkitRunnable() {
             @Override
             public void run() {
@@ -1269,8 +1294,11 @@ public class DungeonService implements Listener {
 
     private void settle(Player p, String bId, String bName, double mult) {
         PlayerData d = plugin.data().get(p);
-        boolean mino = bId.equals("minotaur");
-        int low = (int) Math.max(1, Math.round((mino ? 12 : 8) * mult)), mid = (int) Math.max(1, Math.round((mino ? 4 : 2) * mult));
+        var bt = BossRegistry.find(bId);
+        String tr = bt == null ? "白" : bt.tier();
+        int baseLow = tr.equals("紅") || tr.equals("金") ? 12 : tr.equals("藍") ? 10 : 8;
+        int baseMid = tr.equals("紅") || tr.equals("金") ? 4 : tr.equals("藍") ? 3 : 2;
+        int low = (int) Math.max(1, Math.round(baseLow * mult)), mid = (int) Math.max(1, Math.round(baseMid * mult));
         if (d != null) {
             d.bossKills.add(bId);
             if (d.bossClears.add(bId + ":" + difficulty)) {      // 首殺：每隻首領每個難度各 1 點修為（含被淘汰、只領減半獎勵的人）

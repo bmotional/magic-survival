@@ -32,7 +32,11 @@ public final class Elements {
         return switch (bossId == null ? "" : bossId) {
             case "troll" -> "ice";
             case "minotaur" -> "earth";
-            case "harpy" -> "lightning";
+            case "harpy", "valkyrie" -> "lightning";
+            case "satyr" -> "poison";
+            case "draugr", "sphinx" -> "earth";
+            case "centaur" -> "fire";
+            case "frost_giant" -> "ice";
             default -> "";
         };
     }
