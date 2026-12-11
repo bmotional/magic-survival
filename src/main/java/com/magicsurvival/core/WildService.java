@@ -43,7 +43,13 @@ public final class WildService implements Listener {
 
     /** 魔物資料：外觀（原版身體）、血量、傷害（直接取代原版傷害）、元素。 */
     public record Def(String id, String name, Tier tier, String element, EntityType body, double scale,
-                      double hp, double dmg, String note) {}
+                      double hp, double dmg, String note, String model, double vis) {
+        /** 沒有自製模型的魔物（借用原版外觀）。 */
+        public Def(String id, String name, Tier tier, String element, EntityType body, double scale,
+                   double hp, double dmg, String note) {
+            this(id, name, tier, element, body, scale, hp, dmg, note, null, 0);
+        }
+    }
 
     private static final Map<String, Def> DEFS = new java.util.LinkedHashMap<>();
 
@@ -55,6 +61,9 @@ public final class WildService implements Listener {
         add(new Def("ember_lizard", "炎蜥", Tier.BLUE, "fire", EntityType.BLAZE, 0.8, 24, 2.5, "遠程吐火，點燃"));
         add(new Def("frost_walker", "霜行者", Tier.BLUE, "ice", EntityType.STRAY, 1.0, 26, 2.0, "冰箭，命中緩速"));
         add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 0.9, 22, 3.0, "飛行俯衝"));
+        // 自製骨架模型：body 只是隱形的本體（決定判定框與行走 AI），外觀由 model 的骨架模型負責
+        add(new Def("rock_beast", "裂岩甲獸", Tier.BLUE, "earth", EntityType.RAVAGER, 0.62, 30, 2.6, "厚甲四足獸，近戰衝撞", "rockbeast", 1.0));
+        add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.SPIDER, 0.9, 20, 2.0, "撲咬並使人中毒（持續傷害）", "bogtoad", 1.0));
         add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.0, 110, 4.0, "火焰環、血量一半時召喚炎蜥"));
     }
 
@@ -156,10 +165,42 @@ public final class WildService implements Listener {
         return Tier.RARE;
     }
 
-    private Def pick(Tier t) {
+    private Def pick(Tier t) { return pick(t, java.util.Map.of()); }
+
+    /**
+     * 依生態區挑魔物。zone＝屬性→權重（空＝沒有屬性區，任何屬性都可能）。
+     * 白怪不分區；該區沒有這個階級的魔物時往下降一階（稀有→藍→白）。
+     */
+    private Def pick(Tier t, java.util.Map<String, Double> zone) {
         java.util.List<Def> l = new java.util.ArrayList<>();
-        for (Def d : DEFS.values()) if (d.tier() == t) l.add(d);
-        return l.get(rng.nextInt(l.size()));
+        java.util.List<Double> w = new java.util.ArrayList<>();
+        double sum = 0;
+        for (Def d : DEFS.values()) {
+            if (d.tier() != t) continue;
+            double wt = t == Tier.WHITE || zone.isEmpty() ? 1.0 : zone.getOrDefault(d.element(), 0.0);
+            if (wt <= 0) continue;
+            l.add(d); w.add(wt); sum += wt;
+        }
+        if (l.isEmpty()) return t == Tier.RARE ? pick(Tier.BLUE, zone) : pick(Tier.WHITE, zone);
+        double r = rng.nextDouble() * sum;
+        for (int i = 0; i < l.size(); i++) { r -= w.get(i); if (r <= 0) return l.get(i); }
+        return l.get(l.size() - 1);
+    }
+
+    /** 這個位置的屬性區：依原版生態。空＝沒有屬性（平原、一般森林等，近出生點只出白怪）。 */
+    public static java.util.Map<String, Double> zoneOf(Location at) {
+        String b;
+        try { b = at.getBlock().getBiome().getKey().getKey(); } catch (Throwable ex) { return java.util.Map.of(); }
+        if (b.contains("wooded_badlands")) return java.util.Map.of("fire", 0.5, "earth", 0.5);
+        if (b.contains("desert") || b.contains("badlands") || b.contains("eroded")) return java.util.Map.of("fire", 1.0);
+        if (b.contains("savanna")) return java.util.Map.of("fire", 0.5, "earth", 0.5);
+        if (b.contains("jagged") || b.contains("frozen_peaks") || b.contains("snowy_slopes")) return java.util.Map.of("lightning", 0.6, "ice", 0.4);
+        if (b.contains("ice_spikes") || b.contains("snowy") || b.contains("frozen") || b.contains("grove")) return java.util.Map.of("ice", 1.0);
+        if (b.contains("gravelly")) return java.util.Map.of("earth", 0.5, "lightning", 0.5);
+        if (b.contains("windswept")) return java.util.Map.of("lightning", 1.0);
+        if (b.contains("stony") || b.contains("dripstone") || b.contains("lush_caves") || b.contains("deep_dark")) return java.util.Map.of("earth", 1.0);
+        if (b.contains("swamp") || b.contains("mangrove") || b.contains("dark_forest") || b.contains("pale_garden")) return java.util.Map.of("poison", 1.0);
+        return java.util.Map.of();
     }
 
     /** 在指定位置生成一隻魔物。factor＝距離加成（血量與傷害倍率）。 */
@@ -199,6 +240,7 @@ public final class WildService implements Listener {
             var kb = le.getAttribute(Attribute.ATTACK_KNOCKBACK);
             if (kb != null) kb.setBaseValue(1.5);
         }
+        if (d.model() != null && le instanceof Mob vm) BossVisual.attach(plugin, vm, d.model(), d.vis());
         NamedTextColor tc = d.tier() == Tier.RARE ? NamedTextColor.GOLD : d.tier() == Tier.BLUE ? NamedTextColor.AQUA : NamedTextColor.WHITE;
         Component name = Component.text((d.element().isEmpty() ? "" : "【" + Elements.name(d.element()) + "】") + d.name(), tc);
         le.customName(name);
@@ -234,7 +276,9 @@ public final class WildService implements Listener {
                 }
                 if (rare >= 1) t = Tier.BLUE;
             }
-            Def d = pick(t);
+            java.util.Map<String, Double> zone = zoneOf(at);
+            if (zone.isEmpty() && t != Tier.WHITE && fromSpawn < 300) t = Tier.WHITE;     // 沒有屬性區：新手範圍只出白怪
+            Def d = pick(t, zone);
             if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
             int pack = d.id().equals("stone_wolf") ? 2 : 1;
             for (int i = 0; i < pack; i++) {
@@ -344,7 +388,24 @@ public final class WildService implements Listener {
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
         if ("frost_walker".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true, true));
+        if ("bog_toad".equals(id)) poison(vp, v * 0.25);
         return v;
+    }
+
+    /** 毒：每秒一次、共 4 次的持續傷害（每次 = 單次命中的 25%）；中毒期間再被咬不會疊加。 */
+    private void poison(Player p, double perTick) {
+        if (p.hasPotionEffect(PotionEffectType.POISON)) return;
+        p.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 90, 0, false, true, true));
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int n = 0;
+            @Override public void run() {
+                if (!p.isOnline() || p.isDead() || ++n > 4) { cancel(); return; }
+                PlayerData pd = plugin.data().get(p);
+                if (pd == null || pd.spirit) { cancel(); return; }
+                plugin.stats().damage(p, perTick);
+                p.getWorld().spawnParticle(Particle.ITEM_SLIME, p.getLocation().add(0, 1, 0), 6, 0.3, 0.4, 0.3, 0);
+            }
+        }.runTaskTimer(plugin, 20L, 20L);
     }
 
     // ------------------------------------------------------------ 掉落

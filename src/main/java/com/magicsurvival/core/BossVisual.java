@@ -65,7 +65,11 @@ public final class BossVisual {
     }
 
     /** 清掉沒有人管的模型（插件重載、伺服器異常關閉後可能殘留在原地）。 */
+    private static long lastCleanup = 0;
     public static void cleanup(MagicSurvivalPlugin plugin) {
+        long now = System.currentTimeMillis();
+        if (now - lastCleanup < 5000) return;        // 野怪會一直生成，不要每次都掃全世界
+        lastCleanup = now;
         if (tag == null) tag = new NamespacedKey(plugin, "boss_visual");
         for (var w : Bukkit.getWorlds()) {
             for (Entity e : w.getEntitiesByClass(ItemDisplay.class)) {
@@ -87,6 +91,7 @@ public final class BossVisual {
     /** drop：模型相對本體往下移的格數（飛行首領的判定框比身體小，要讓判定框落在身體中央）。 */
     public static void attach(MagicSurvivalPlugin plugin, Mob mob, String bossId, double scale, double drop) {
         cleanup(plugin);
+        if (tag == null) tag = new NamespacedKey(plugin, "boss_visual");
         mob.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
         if (mob.getEquipment() != null) mob.getEquipment().clear();
         final float s = (float) scale;
