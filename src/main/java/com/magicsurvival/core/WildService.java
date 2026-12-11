@@ -50,12 +50,12 @@ public final class WildService implements Listener {
     private static void add(Def d) { DEFS.put(d.id(), d); }
 
     static {
-        add(new Def("stone_wolf", "石皮狼", Tier.WHITE, "", EntityType.WOLF, 1.0, 10, 1.5, "近戰衝撞，成群出現"));
-        add(new Def("boar_man", "荒野野豬人", Tier.WHITE, "", EntityType.ZOMBIE, 1.15, 18, 2.5, "慢但血厚，攻擊擊退"));
-        add(new Def("ember_lizard", "炎蜥", Tier.BLUE, "fire", EntityType.BLAZE, 0.8, 24, 3.0, "遠程吐火，點燃"));
-        add(new Def("frost_walker", "霜行者", Tier.BLUE, "ice", EntityType.STRAY, 1.0, 26, 2.5, "冰箭，命中緩速"));
-        add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 0.9, 22, 3.5, "飛行俯衝"));
-        add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.0, 110, 5.0, "火焰環、血量一半時召喚炎蜥"));
+        add(new Def("stone_wolf", "石皮狼", Tier.WHITE, "", EntityType.WOLF, 1.0, 10, 1.0, "近戰衝撞，成群出現"));
+        add(new Def("boar_man", "荒野野豬人", Tier.WHITE, "", EntityType.ZOMBIE, 1.15, 18, 2.0, "慢但血厚，攻擊擊退"));
+        add(new Def("ember_lizard", "炎蜥", Tier.BLUE, "fire", EntityType.BLAZE, 0.8, 24, 2.5, "遠程吐火，點燃"));
+        add(new Def("frost_walker", "霜行者", Tier.BLUE, "ice", EntityType.STRAY, 1.0, 26, 2.0, "冰箭，命中緩速"));
+        add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 0.9, 22, 3.0, "飛行俯衝"));
+        add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.0, 110, 4.0, "火焰環、血量一半時召喚炎蜥"));
     }
 
     public static Def get(String id) { return DEFS.get(id); }
@@ -129,6 +129,9 @@ public final class WildService implements Listener {
         return Bukkit.getWorlds().get(0);
     }
 
+    /** 傷害隨距離只長一半（血量長得比傷害快），避免遠處變成一碰就死。 */
+    private static double dmgFactor(double f) { return 1.0 + (f - 1.0) * 0.5; }
+
     private double factorAt(Location at) {
         Location sp = at.getWorld().getSpawnLocation();
         double dist = Math.hypot(at.getX() - sp.getX(), at.getZ() - sp.getZ());
@@ -158,7 +161,7 @@ public final class WildService implements Listener {
         if (!(e instanceof LivingEntity le)) { e.remove(); return null; }
         var pdc = e.getPersistentDataContainer();
         pdc.set(idKey, PersistentDataType.STRING, d.id());
-        pdc.set(dmgKey, PersistentDataType.DOUBLE, d.dmg() * factor);
+        pdc.set(dmgKey, PersistentDataType.DOUBLE, d.dmg() * dmgFactor(factor));
         plugin.damage().markTarget(e);
         plugin.damage().setElement(e, d.element());
         e.setPersistent(false);
@@ -215,7 +218,7 @@ public final class WildService implements Listener {
             }
             Def d = pick(t);
             if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
-            int pack = d.id().equals("stone_wolf") ? 2 + rng.nextInt(2) : 1;
+            int pack = d.id().equals("stone_wolf") ? 2 : 1;
             for (int i = 0; i < pack; i++) {
                 spawn(d, at.clone().add(rng.nextDouble() * 2 - 1, 0, rng.nextDouble() * 2 - 1), factorAt(at));
             }
@@ -302,7 +305,7 @@ public final class WildService implements Listener {
                 if (p.getLocation().distanceSquared(c) > radius * radius) continue;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit) continue;
-                double dmg = lv.def.dmg() * 1.2 * lv.factor * Elements.incoming("fire", pd.element);
+                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * Elements.incoming("fire", pd.element);
                 plugin.stats().damage(p, dmg);
                 p.setFireTicks(60);
             }
@@ -371,7 +374,7 @@ public final class WildService implements Listener {
     /** 每隻的預算（等值低階石，距離倍率 ×1 時）。調這裡就全局重算。 */
     private double budget(Tier t) {
         String k = "wild.budget." + t.name().toLowerCase();
-        return plugin.getConfig().getDouble(k, switch (t) { case WHITE -> 0.14; case BLUE -> 0.72; case RARE -> 4.4; });
+        return plugin.getConfig().getDouble(k, switch (t) { case WHITE -> 0.22; case BLUE -> 1.15; case RARE -> 7.0; });
     }
 
     /** 預算分配比例 {低, 中, 高}。 */
