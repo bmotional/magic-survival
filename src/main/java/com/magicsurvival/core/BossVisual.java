@@ -136,7 +136,7 @@ public final class BossVisual {
                 if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
                 var sa = mob.getAttribute(org.bukkit.attribute.Attribute.SCALE);
                 double mobScale = sa == null ? 1.0 : sa.getValue();   // 客戶端的騎乘高度會隨載具縮放，伺服端量到的是未縮放值
-                double dyEff = dy * mobScale + OFFSET;
+                double dyEff = dy + OFFSET;   // 迴圈修好後實測：不需要再乘縮放（乘了會下沉）
                 float bob = (float) (Math.abs(Math.sin(phase)) * 0.30 * move) * s;   // 步伐起伏
                 float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.03 * (1 - move));
                 Quaternionf rot = new Quaternionf()
