@@ -843,7 +843,7 @@ public class DungeonService implements Listener {
         int low = (int) Math.max(1, Math.round((mino ? 12 : 8) * mult)), mid = (int) Math.max(1, Math.round((mino ? 4 : 2) * mult));
         if (d != null) {
             d.bossKills.add(bId);
-            if (mult >= 1.0 && d.bossClears.add(bId + ":" + difficulty)) {      // 首殺：每隻首領每個難度各 1 點修為（被淘汰的人不算）
+            if (d.bossClears.add(bId + ":" + difficulty)) {      // 首殺：每隻首領每個難度各 1 點修為（含被淘汰、只領減半獎勵的人）
                 d.xpTotal = Math.min(PlayerData.XP_CAP, d.xpTotal + 1);
                 d.bossXp++;
                 p.sendMessage(Component.text("首領首殺（" + DIFF_NAME[difficulty] + "）：修為 +1", NamedTextColor.GREEN));
