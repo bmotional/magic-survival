@@ -145,6 +145,7 @@ public final class BossVisual {
                 disp.setInterpolationDelay(0);
                 disp.setInterpolationDuration(2);
                 disp.setTransformation(new Transformation(new Vector3f(0, (float) (lift + bob - dyEff), 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
+        }
     }
 
     private static void tickAll(MagicSurvivalPlugin plugin) {
