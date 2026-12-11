@@ -29,6 +29,10 @@ public class CombatListener implements Listener {
             return;
         }
         double amount = e.getFinalDamage();
+        if (e instanceof org.bukkit.event.entity.EntityDamageByEntityEvent be) {
+            double w = plugin.wild().incomingDamage(be.getDamager(), d, p);
+            if (w >= 0) amount = w;     // 野外魔物：固定傷害 ＋ 元素相剋
+        }
         // 原版血量不扣，真正的傷害交給虛擬血量（擊退與受傷動畫仍保留）
         e.setDamage(0);
         plugin.stats().damage(p, amount);

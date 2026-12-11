@@ -31,6 +31,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.DummyService dummies;
     private com.magicsurvival.core.TargetBarService targetBar;
     private com.magicsurvival.core.DeathService death;
+    private com.magicsurvival.core.WildService wild;
 
     @Override
     public void onEnable() {
@@ -54,6 +55,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(altars, this);
         targetBar = new com.magicsurvival.core.TargetBarService(this);
         death = new com.magicsurvival.core.DeathService(this);
+        wild = new com.magicsurvival.core.WildService(this);
         dummies = new com.magicsurvival.core.DummyService(this);
         Bukkit.getPluginManager().registerEvents(dummies, this);
         Bukkit.getPluginManager().registerEvents(cityBuilder, this);
@@ -64,6 +66,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new CircleListener(this), this);
         Bukkit.getPluginManager().registerEvents(death, this);
         death.start();
+        Bukkit.getPluginManager().registerEvents(wild, this);
+        wild.start();
 
         AdminCommand cmd = new AdminCommand(this);
         for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild", "items"}) {
@@ -147,5 +151,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.DummyService dummies() { return dummies; }
     public com.magicsurvival.core.TargetBarService targetBar() { return targetBar; }
     public com.magicsurvival.core.DeathService death() { return death; }
+    public com.magicsurvival.core.WildService wild() { return wild; }
     public SidebarService sidebar() { return sidebar; }
 }

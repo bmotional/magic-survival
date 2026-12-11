@@ -22,7 +22,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect", "dummy", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
+            "progress", "boss", "quest", "hud", "reselect", "dummy", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
 
     private final MagicSurvivalPlugin plugin;
@@ -228,6 +228,20 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 plugin.dummies().spawn(p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(5)), el, hp);
                 msg(s, "已在前方 5 格生成訓練假人（" + com.magicsurvival.core.DummyService.label(el) + "，生命 " + (int) hp + "，不會動）。", NamedTextColor.GREEN);
             }
+            case "mob" -> {
+                if (!(s instanceof Player p)) return true;
+                if (a.length < 2 || com.magicsurvival.core.WildService.get(a[1]) == null) {
+                    msg(s, "用法：/ms mob <" + String.join("|", com.magicsurvival.core.WildService.ids()) + "> [距離倍率 1~3]", NamedTextColor.YELLOW);
+                    return true;
+                }
+                double f = 1.0;
+                if (a.length > 2) { try { f = Math.max(1, Math.min(3, Double.parseDouble(a[2]))); } catch (NumberFormatException ex) { } }
+                Location at = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(6));
+                at.setY(p.getLocation().getY() + 1);
+                plugin.wild().spawn(com.magicsurvival.core.WildService.get(a[1]), at, f);
+                msg(s, "已生成 " + com.magicsurvival.core.WildService.get(a[1]).name() + "。", NamedTextColor.GREEN);
+            }
+            case "mobclear" -> msg(s, "已清除 " + plugin.wild().clearAll() + " 隻野外魔物。", NamedTextColor.GREEN);
             case "die" -> {
                 if (!(s instanceof Player p)) return true;
                 String er = plugin.death().adminDown(p);

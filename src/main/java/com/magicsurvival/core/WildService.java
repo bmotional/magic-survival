@@ -1,0 +1,398 @@
+package com.magicsurvival.core;
+
+import com.magicsurvival.MagicSurvivalPlugin;
+import com.magicsurvival.data.PlayerData;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * 野外魔物：取消原版怪物的自然生成，改由這裡依距離分區生成白怪、藍怪、稀有怪。
+ * 外觀先借原版身體（Def.body），之後有自創模型再換。
+ */
+public final class WildService implements Listener {
+    public enum Tier { WHITE, BLUE, RARE }
+
+    /** 魔物資料：外觀（原版身體）、血量、傷害（直接取代原版傷害）、元素。 */
+    public record Def(String id, String name, Tier tier, String element, EntityType body, double scale,
+                      double hp, double dmg, String note) {}
+
+    private static final Map<String, Def> DEFS = new java.util.LinkedHashMap<>();
+
+    private static void add(Def d) { DEFS.put(d.id(), d); }
+
+    static {
+        add(new Def("stone_wolf", "石皮狼", Tier.WHITE, "", EntityType.WOLF, 1.0, 10, 1.5, "近戰衝撞，成群出現"));
+        add(new Def("boar_man", "荒野野豬人", Tier.WHITE, "", EntityType.ZOMBIE, 1.15, 18, 2.5, "慢但血厚，攻擊擊退"));
+        add(new Def("ember_lizard", "炎蜥", Tier.BLUE, "fire", EntityType.BLAZE, 0.8, 24, 3.0, "遠程吐火，點燃"));
+        add(new Def("frost_walker", "霜行者", Tier.BLUE, "ice", EntityType.STRAY, 1.0, 26, 2.5, "冰箭，命中緩速"));
+        add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 0.9, 22, 3.5, "飛行俯衝"));
+        add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.0, 110, 5.0, "火焰環、血量一半時召喚炎蜥"));
+    }
+
+    public static Def get(String id) { return DEFS.get(id); }
+    public static java.util.Set<String> ids() { return DEFS.keySet(); }
+
+    private static final class Live {
+        Def def;
+        double factor;
+        long nextRing;
+        boolean summoned;
+    }
+
+    private final MagicSurvivalPlugin plugin;
+    private final NamespacedKey idKey, dmgKey, dropKey;
+    private final Map<UUID, Live> live = new HashMap<>();
+    private final Random rng = new Random();
+    private int tickCount = 0;
+
+    public WildService(MagicSurvivalPlugin plugin) {
+        this.plugin = plugin;
+        this.idKey = new NamespacedKey(plugin, "wild_id");
+        this.dmgKey = new NamespacedKey(plugin, "wild_dmg");
+        this.dropKey = new NamespacedKey(plugin, "wild_drop");
+    }
+
+    public void start() {
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 10L);
+    }
+
+    /** 這隻實體打玩家時的固定傷害（沒有＝不是野外魔物）。 */
+    public Double damageOf(Entity e) {
+        return e.getPersistentDataContainer().get(dmgKey, PersistentDataType.DOUBLE);
+    }
+
+    public boolean isWild(Entity e) {
+        return e.getPersistentDataContainer().has(idKey, PersistentDataType.STRING);
+    }
+
+    // ------------------------------------------------------------ 取消原版生成
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onNatural(CreatureSpawnEvent e) {
+        if (!(e.getEntity() instanceof org.bukkit.entity.Enemy)) return;
+        switch (e.getSpawnReason()) {
+            case NATURAL, CHUNK_GEN, JOCKEY, MOUNT, REINFORCEMENTS, PATROL, RAID, VILLAGE_INVASION, SPAWNER,
+                 TRAP, LIGHTNING, NETHER_PORTAL, SILVERFISH_BLOCK, DROWNED -> e.setCancelled(true);
+            default -> { }
+        }
+    }
+
+    // ------------------------------------------------------------ 生成
+
+    private World mainWorld() {
+        return Bukkit.getWorlds().get(0);
+    }
+
+    private double factorAt(Location at) {
+        Location sp = at.getWorld().getSpawnLocation();
+        double dist = Math.hypot(at.getX() - sp.getX(), at.getZ() - sp.getZ());
+        return Math.min(3.0, 1.0 + dist / 600.0);
+    }
+
+    private Tier rollTier(double dist) {
+        double r = rng.nextDouble() * 100;
+        double wh, bl;
+        if (dist < 300) { wh = 85; bl = 15; }
+        else if (dist < 800) { wh = 60; bl = 36; }
+        else { wh = 25; bl = 68; }
+        if (r < wh) return Tier.WHITE;
+        if (r < wh + bl) return Tier.BLUE;
+        return Tier.RARE;
+    }
+
+    private Def pick(Tier t) {
+        java.util.List<Def> l = new java.util.ArrayList<>();
+        for (Def d : DEFS.values()) if (d.tier() == t) l.add(d);
+        return l.get(rng.nextInt(l.size()));
+    }
+
+    /** 在指定位置生成一隻魔物。factor＝距離加成（血量與傷害倍率）。 */
+    public LivingEntity spawn(Def d, Location at, double factor) {
+        Entity e = at.getWorld().spawnEntity(at, d.body());
+        if (!(e instanceof LivingEntity le)) { e.remove(); return null; }
+        var pdc = e.getPersistentDataContainer();
+        pdc.set(idKey, PersistentDataType.STRING, d.id());
+        pdc.set(dmgKey, PersistentDataType.DOUBLE, d.dmg() * factor);
+        plugin.damage().markTarget(e);
+        plugin.damage().setElement(e, d.element());
+        e.setPersistent(false);
+        le.setRemoveWhenFarAway(true);
+        le.setCanPickupItems(false);
+        if (le.getEquipment() != null) le.getEquipment().clear();
+        var sc = le.getAttribute(Attribute.SCALE);
+        if (sc != null) sc.setBaseValue(d.scale());
+        double hp = d.hp() * factor;
+        var mh = le.getAttribute(Attribute.MAX_HEALTH);
+        if (mh != null) { mh.setBaseValue(hp); le.setHealth(hp); }
+        if (e instanceof org.bukkit.entity.Zombie z) { z.setBaby(false); z.setShouldBurnInDay(false); }
+        if (e instanceof org.bukkit.entity.AbstractSkeleton sk) sk.setShouldBurnInDay(false);
+        if (e instanceof org.bukkit.entity.Phantom ph) { ph.setSize(1); ph.setShouldBurnInDay(false); }
+        if (e instanceof org.bukkit.entity.Wolf w) w.setAngry(true);
+        if (d.id().equals("boar_man")) {
+            var kb = le.getAttribute(Attribute.ATTACK_KNOCKBACK);
+            if (kb != null) kb.setBaseValue(1.5);
+        }
+        NamedTextColor tc = d.tier() == Tier.RARE ? NamedTextColor.GOLD : d.tier() == Tier.BLUE ? NamedTextColor.AQUA : NamedTextColor.WHITE;
+        Component name = Component.text((d.element().isEmpty() ? "" : "【" + Elements.name(d.element()) + "】") + d.name(), tc);
+        le.customName(name);
+        le.setCustomNameVisible(d.tier() != Tier.RARE);     // 稀有怪只有近距離才顯示名字
+        Live lv = new Live();
+        lv.def = d;
+        lv.factor = factor;
+        lv.nextRing = System.currentTimeMillis() + 5000;
+        live.put(e.getUniqueId(), lv);
+        return le;
+    }
+
+    private void trySpawnNear(Player p) {
+        World w = p.getWorld();
+        Location sp = w.getSpawnLocation();
+        for (int tries = 0; tries < 6; tries++) {
+            double ang = rng.nextDouble() * Math.PI * 2;
+            double dist = 20 + rng.nextDouble() * 14;
+            int x = (int) Math.floor(p.getLocation().getX() + Math.cos(ang) * dist);
+            int z = (int) Math.floor(p.getLocation().getZ() + Math.sin(ang) * dist);
+            if (!w.isChunkLoaded(x >> 4, z >> 4)) continue;
+            int y = w.getHighestBlockYAt(x, z);
+            var ground = w.getBlockAt(x, y, z);
+            if (ground.isLiquid() || !ground.getType().isSolid()) continue;
+            Location at = new Location(w, x + 0.5, y + 1, z + 0.5);
+            double fromSpawn = Math.hypot(at.getX() - sp.getX(), at.getZ() - sp.getZ());
+            Tier t = rollTier(fromSpawn);
+            if (t == Tier.RARE) {
+                int rare = 0;
+                for (Entity en : p.getNearbyEntities(64, 64, 64)) {
+                    Live lv = live.get(en.getUniqueId());
+                    if (lv != null && lv.def.tier() == Tier.RARE) rare++;
+                }
+                if (rare >= 1) t = Tier.BLUE;
+            }
+            Def d = pick(t);
+            if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
+            int pack = d.id().equals("stone_wolf") ? 2 + rng.nextInt(2) : 1;
+            for (int i = 0; i < pack; i++) {
+                spawn(d, at.clone().add(rng.nextDouble() * 2 - 1, 0, rng.nextDouble() * 2 - 1), factorAt(at));
+            }
+            return;
+        }
+    }
+
+    // ------------------------------------------------------------ 週期
+
+    private void tick() {
+        tickCount++;
+        long now = System.currentTimeMillis();
+        World main = mainWorld();
+        // 生成（約每 4 秒一次）
+        if (tickCount % 8 == 0 && main != null) {
+            int cap = plugin.getConfig().getInt("wild.per-player-cap", 6);
+            for (Player p : main.getPlayers()) {
+                PlayerData d = plugin.data().get(p);
+                if (d == null || d.spirit || p.isDead() || plugin.death().isDowned(p)) continue;
+                int n = 0;
+                for (Entity en : p.getNearbyEntities(48, 48, 48)) if (live.containsKey(en.getUniqueId())) n++;
+                if (n < cap) trySpawnNear(p);
+            }
+        }
+        // 行為與清理
+        java.util.Iterator<Map.Entry<UUID, Live>> it = live.entrySet().iterator();
+        while (it.hasNext()) {
+            var en = it.next();
+            Entity e = Bukkit.getEntity(en.getKey());
+            if (!(e instanceof LivingEntity le) || e.isDead() || !e.isValid()) { it.remove(); continue; }
+            Live lv = en.getValue();
+            Player nearest = null;
+            double best = 20 * 20;
+            boolean rareNear = false;
+            for (Player p : e.getWorld().getPlayers()) {
+                double dd = p.getLocation().distanceSquared(e.getLocation());
+                if (dd < 24 * 24) rareNear = true;
+                PlayerData pd = plugin.data().get(p);
+                if (pd == null || pd.spirit || p.isDead() || plugin.death().isDowned(p)) continue;
+                if (dd < best) { best = dd; nearest = p; }
+            }
+            if (lv.def.tier() == Tier.RARE) le.setCustomNameVisible(rareNear && nearest != null && best < 20 * 20);
+            if (le instanceof Mob m) {
+                if (m.getTarget() == null && nearest != null) m.setTarget(nearest);
+                else if (m.getTarget() instanceof Player tp && (plugin.death().isDowned(tp) || plugin.death().inSpirit(tp))) m.setTarget(nearest);
+            }
+            if (lv.def.id().equals("ash_king")) kingTick(le, lv, nearest, now);
+        }
+    }
+
+    private void kingTick(LivingEntity k, Live lv, Player nearest, long now) {
+        var mh = k.getAttribute(Attribute.MAX_HEALTH);
+        double max = mh == null ? k.getHealth() : mh.getValue();
+        if (!lv.summoned && k.getHealth() < max * 0.5) {
+            lv.summoned = true;
+            Def lizard = get("ember_lizard");
+            for (int i = 0; i < 2; i++) {
+                spawn(lizard, k.getLocation().add(rng.nextDouble() * 4 - 2, 2, rng.nextDouble() * 4 - 2), lv.factor);
+            }
+            k.getWorld().playSound(k.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1.5f, 0.7f);
+        }
+        if (nearest == null || now < lv.nextRing) return;
+        if (nearest.getLocation().distanceSquared(k.getLocation()) > 7 * 7) return;
+        lv.nextRing = now + 8000;
+        final Location c = k.getLocation().clone();
+        final double radius = 4.5;
+        // 前搖 1 秒：地面火圈預警
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int t = 0;
+            @Override public void run() {
+                if (!k.isValid() || t >= 4) { cancel(); return; }
+                for (int i = 0; i < 24; i++) {
+                    double a = Math.PI * 2 * i / 24;
+                    c.getWorld().spawnParticle(Particle.FLAME, c.getX() + Math.cos(a) * radius, c.getY() + 0.1, c.getZ() + Math.sin(a) * radius, 1, 0, 0, 0, 0);
+                }
+                t++;
+            }
+        }.runTaskTimer(plugin, 0L, 5L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!k.isValid()) return;
+            c.getWorld().spawnParticle(Particle.EXPLOSION, c, 1);
+            c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.8f);
+            for (Player p : c.getWorld().getPlayers()) {
+                if (p.getLocation().distanceSquared(c) > radius * radius) continue;
+                PlayerData pd = plugin.data().get(p);
+                if (pd == null || pd.spirit) continue;
+                double dmg = lv.def.dmg() * 1.2 * lv.factor * Elements.incoming("fire", pd.element);
+                plugin.stats().damage(p, dmg);
+                p.setFireTicks(60);
+            }
+        }, 20L);
+    }
+
+    // ------------------------------------------------------------ 傷害（玩家被打）
+
+    /** CombatListener 呼叫：野外魔物（或牠射出的投射物）打玩家時，換成固定傷害並套用元素相剋。回傳 <0＝不是野外魔物。 */
+    public double incomingDamage(Entity damager, PlayerData victim, Player vp) {
+        Entity src = damager;
+        if (damager instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Entity sh) src = sh;
+        Double dmg = damageOf(src);
+        if (dmg == null) return -1;
+        String el = plugin.damage().elementOf(src);
+        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element));
+        // 霜行者：命中緩速
+        String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
+        if ("frost_walker".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true, true));
+        return v;
+    }
+
+    // ------------------------------------------------------------ 掉落
+
+    private void dropItem(Location at, String kind, int amount) {
+        if (amount <= 0) return;
+        Material m;
+        String label;
+        NamedTextColor col;
+        switch (kind) {
+            case "gold" -> { m = Material.GOLD_NUGGET; label = "金幣"; col = NamedTextColor.GOLD; }
+            case "low" -> { m = Material.QUARTZ; label = "低階魔法石"; col = NamedTextColor.WHITE; }
+            case "mid" -> { m = Material.LAPIS_LAZULI; label = "中階魔法石"; col = NamedTextColor.AQUA; }
+            default -> { m = Material.ECHO_SHARD; label = "高階魔法石"; col = NamedTextColor.LIGHT_PURPLE; }
+        }
+        ItemStack st = new ItemStack(m, amount);
+        var meta = st.getItemMeta();
+        meta.customName(Component.text(label, col).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+        meta.getPersistentDataContainer().set(dropKey, PersistentDataType.STRING, kind);
+        st.setItemMeta(meta);
+        Item it = at.getWorld().dropItemNaturally(at, st);
+        it.setGlowing(true);
+        it.setCustomNameVisible(false);
+        it.setUnlimitedLifetime(false);
+    }
+
+    private int between(int lo, int hi) { return lo + rng.nextInt(hi - lo + 1); }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDeath(EntityDeathEvent e) {
+        Live lv = live.remove(e.getEntity().getUniqueId());
+        if (lv == null) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        Location at = e.getEntity().getLocation();
+        double f = lv.factor;
+        switch (lv.def.tier()) {
+            case WHITE -> {
+                dropItem(at, "gold", (int) Math.max(1, Math.round(between(1, 3) * f)));
+                if (rng.nextDouble() < 0.25) dropItem(at, "low", 1);
+            }
+            case BLUE -> {
+                dropItem(at, "gold", (int) Math.max(1, Math.round(between(3, 6) * f)));
+                if (rng.nextDouble() < 0.60) dropItem(at, "low", between(1, 2));
+                if (rng.nextDouble() < 0.08) dropItem(at, "mid", 1);
+            }
+            case RARE -> {
+                dropItem(at, "gold", (int) Math.max(1, Math.round(between(10, 18) * f)));
+                dropItem(at, "low", between(2, 4));
+                if (rng.nextDouble() < 0.40) dropItem(at, "mid", between(1, 2));
+                if (rng.nextDouble() < 0.03) dropItem(at, "high", 1);
+            }
+        }
+    }
+
+    /** 撿起掉落的金幣與魔法石：直接進帳號，不佔背包格。 */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        ItemStack st = e.getItem().getItemStack();
+        if (!st.hasItemMeta()) return;
+        String kind = st.getItemMeta().getPersistentDataContainer().get(dropKey, PersistentDataType.STRING);
+        if (kind == null) return;
+        e.setCancelled(true);
+        PlayerData d = plugin.data().get(p);
+        if (d == null || d.spirit || plugin.death().isDowned(p)) return;
+        int n = st.getAmount();
+        e.getItem().remove();
+        String label;
+        switch (kind) {
+            case "gold" -> { d.gold += n; label = "金幣"; }
+            case "low" -> { d.stoneLow += n; label = "低階魔法石"; }
+            case "mid" -> { d.stoneMid += n; label = "中階魔法石"; }
+            default -> { d.stoneHigh += n; label = "高階魔法石"; }
+        }
+        plugin.stats().flash(p, Component.text("+" + n + " " + label, kind.equals("gold") ? NamedTextColor.GOLD : NamedTextColor.AQUA), 2);
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.5f, kind.equals("gold") ? 1.6f : 1.2f);
+    }
+
+    /** 管理指令：清掉所有野外魔物。 */
+    public int clearAll() {
+        int n = 0;
+        for (UUID id : new java.util.ArrayList<>(live.keySet())) {
+            Entity e = Bukkit.getEntity(id);
+            if (e != null) { e.remove(); n++; }
+        }
+        live.clear();
+        return n;
+    }
+}

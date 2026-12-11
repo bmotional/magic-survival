@@ -136,6 +136,11 @@ public class CircleListener implements Listener {
         Player k = e.getEntity().getKiller();
         if (k == null || !plugin.damage().isTargetType(e.getEntity())) return;
         if (plugin.death().isSpiritMob(e.getEntity())) return;     // 靈界怪物不給任何獎勵
+        if (plugin.wild().isWild(e.getEntity())) {                  // 野外魔物：只回魔力，金幣與魔法石改成掉落物
+            PlayerData wd = plugin.data().get(k);
+            if (wd != null) wd.mana = Math.min(wd.maxMana(), wd.mana + 5);
+            return;
+        }
         PlayerData d = plugin.data().get(k);
         if (d != null) {
             d.mana = Math.min(d.maxMana(), d.mana + 5);
