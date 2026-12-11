@@ -415,6 +415,7 @@ public class DungeonService implements Listener {
         } else if (now >= nextMelee && dist < 3.6) {
             nextMelee = now + MELEE_CD;
             troll.swingMainHand();
+            BossVisual.act(troll, "melee");
             for (Player p : in) {
                 if (p.getLocation().distance(troll.getLocation()) < 3.6) {
                     hurt(p, 2.5);
@@ -442,6 +443,7 @@ public class DungeonService implements Listener {
 
     private void slam() {
         casting = true;
+        BossVisual.act(troll, "slam");
         nextSlam = System.currentTimeMillis() + SLAM_CD;
         Location c = troll.getLocation().clone();
         troll.setAI(false);
@@ -478,6 +480,7 @@ public class DungeonService implements Listener {
     /** 彌諾陶洛斯衝撞：1 秒預警（地面長條）後直線衝出，路徑上的玩家吃 5 點。 */
     private void charge(Player target) {
         casting = true;
+        BossVisual.act(troll, "charge");
         nextRock = System.currentTimeMillis() + 12000;
         Location from = troll.getLocation().clone();
         org.bukkit.util.Vector dir = target.getLocation().toVector().subtract(from.toVector()).setY(0);
@@ -523,6 +526,7 @@ public class DungeonService implements Listener {
     /** 擲石：落點先追著目標約 0.6 秒，之後鎖定；地面圓盤預警 1 秒，半徑 2.2。 */
     private void rock(Player target) {
         casting = true;
+        BossVisual.act(troll, "rock");
         nextRock = System.currentTimeMillis() + ROCK_CD;
         Location spot = target.getLocation().clone();
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_IRON_GOLEM_ATTACK, 1f, 0.6f);

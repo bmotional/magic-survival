@@ -1,5 +1,7 @@
 package com.magicsurvival.core;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.magicsurvival.MagicSurvivalPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -14,40 +16,45 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.Transformation;
-import org.joml.Quaternionf;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * 首領外觀：把材質包裡的方塊模型（boss_<id>）貼在首領身上。
- * 首領本體（碰撞、血量、AI）仍是原版怪物，只是變成隱形；模型用物品展示實體每 tick 傳送到本體位置、跟著視線轉向。
- * 移動時有簡單的程式動畫：上下起伏、左右搖擺、身體前傾；靜止時輕微呼吸。
- * 沒載入材質包的玩家會看到隱形怪（只有名字和血條），所以測試要接受伺服器材質包。
+ * 首領外觀：一組 ItemDisplay（身體、頭、雙手、雙腿各一個模型）騎在隱形的本體上，
+ * 每 tick 依移動與動作計算各骨頭的旋轉。骨架資料（關節位置）由 tools/gen_boss.py 輸出到 bossrig/*.json。
  */
 public final class BossVisual {
     private BossVisual() {}
 
-    private static final Set<UUID> ACTIVE = new HashSet<>();
     /** 可由 /ms bossoffset 即時調整的高度微調（正值＝模型往下）。 */
     public static volatile double OFFSET = 0;
-    private static final java.util.Map<UUID, ItemDisplay> LAST = new java.util.HashMap<>();
-
-    /** 除錯：回報目前某隻首領本體與模型的位置差。 */
-    public static String debug(Mob mob) {
-        ItemDisplay d = LAST.get(mob.getUniqueId());
-        if (d == null || !d.isValid()) return "沒有模型";
-        Location a = mob.getLocation(), b = d.getLocation();
-        return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f) 角度 %.0f　乘客數 %d　是否騎乘 %s　動畫tick %d　最近錯誤 %s　%s",
-                a.getX(), a.getY(), a.getZ(), a.getYaw(), b.getX(), b.getY(), b.getZ(), b.getYaw(), mob.getPassengers().size(), d.isInsideVehicle(), TICKS.getOrDefault(mob.getUniqueId(), 0), ERR, END);
-    }
     public static volatile String ERR = "無";
-    private static final java.util.Map<UUID, Integer> TICKS = new java.util.HashMap<>();
+    public static volatile String END = "未結束";
+    private static final Set<UUID> ACTIVE = new HashSet<>();
+    private static final Map<UUID, Entry> BY_MOB = new HashMap<>();
+    private static final List<Entry> ENTRIES = new ArrayList<>();
+    private static org.bukkit.scheduler.BukkitTask timer;
     private static NamespacedKey tag;
+
+    /** 除錯：回報首領本體與模型的位置差。 */
+    public static String debug(Mob mob) {
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e == null) return "沒有模型（" + END + "）";
+        ItemDisplay d = e.bones.get(0).disp;
+        Location a = mob.getLocation(), b = d.getLocation();
+        return String.format("本體 (%.1f, %.1f, %.1f) 視線角 %.0f　模型 (%.1f, %.1f, %.1f)　骨頭 %d　動作 %s　tick %d　錯誤 %s　%s",
+                a.getX(), a.getY(), a.getZ(), a.getYaw(), b.getX(), b.getY(), b.getZ(), e.bones.size(),
+                e.action == null ? "無" : e.action, e.t, ERR, END);
+    }
 
     private static ItemStack stack(String model) {
         ItemStack it = new ItemStack(Material.PAPER);
@@ -67,6 +74,11 @@ public final class BossVisual {
         }
     }
 
+    private static final class Bone {
+        final String name; final ItemDisplay disp; final Vector3f pivot;
+        Bone(String name, ItemDisplay disp, Vector3f pivot) { this.name = name; this.disp = disp; this.pivot = pivot; }
+    }
+
     /** scale：模型比例（1.0＝模型 48 像素高＝3 格高）。 */
     public static void attach(MagicSurvivalPlugin plugin, Mob mob, String bossId, double scale) {
         cleanup(plugin);
@@ -74,86 +86,56 @@ public final class BossVisual {
         if (mob.getEquipment() != null) mob.getEquipment().clear();
         final float s = (float) scale;
         final float lift = 1.5f * s;          // 模型中心在 (8,8,8)、腳底在 −16 像素：整體上移 1.5 格×比例，腳才踩在地上
-        ItemDisplay disp = mob.getWorld().spawn(mob.getLocation(), ItemDisplay.class, e -> {
-            e.setItemStack(stack("boss_" + bossId));
-            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            e.setBrightness(new Display.Brightness(14, 14));
-            e.setTransformation(new Transformation(new Vector3f(0, lift, 0), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
-            e.setTeleportDuration(2);
-            e.setInterpolationDelay(0);
-            e.setInterpolationDuration(2);
-            e.setViewRange(2.5f);
-            e.setPersistent(false);
-            e.getPersistentDataContainer().set(tag, PersistentDataType.BYTE, (byte) 1);
-        });
-        ACTIVE.add(disp.getUniqueId());
-        mob.addPassenger(disp);          // 乘客由遊戲自動跟著本體移動（每 tick 傳送模型在這邊實測不會動）
-        LAST.put(mob.getUniqueId(), disp);
-        ENTRIES.add(new Entry(plugin, mob, disp, s, lift));
+        List<Bone> bones = new ArrayList<>();
+        try (var in = plugin.getResource("bossrig/" + bossId + ".json")) {
+            JsonObject root = JsonParser.parseReader(new InputStreamReader(in)).getAsJsonObject();
+            for (var el : root.getAsJsonArray("bones")) {
+                JsonObject o = el.getAsJsonObject();
+                String bn = o.get("bone").getAsString();
+                var pv = o.getAsJsonArray("pivot");
+                Vector3f pivot = new Vector3f(pv.get(0).getAsFloat(), pv.get(1).getAsFloat(), pv.get(2).getAsFloat());
+                ItemDisplay disp = mob.getWorld().spawn(mob.getLocation(), ItemDisplay.class, e -> {
+                    e.setItemStack(stack("boss_" + bossId + "_" + bn));
+                    e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                    e.setBrightness(new Display.Brightness(14, 14));
+                    e.setTeleportDuration(2);
+                    e.setInterpolationDelay(0);
+                    e.setInterpolationDuration(2);
+                    e.setViewRange(2.5f);
+                    e.setPersistent(false);
+                    e.getPersistentDataContainer().set(tag, PersistentDataType.BYTE, (byte) 1);
+                    e.setTransformationMatrix(new Matrix4f().translate(0, lift, 0).scale(s));
+                });
+                ACTIVE.add(disp.getUniqueId());
+                mob.addPassenger(disp);          // 乘客由遊戲自動跟著本體移動
+                bones.add(new Bone(bn, disp, pivot));
+            }
+        } catch (Exception ex) {
+            ERR = "載入骨架失敗：" + ex;
+            plugin.getLogger().warning(ERR);
+            return;
+        }
+        Entry e = new Entry(plugin, mob, bones, s, lift);
+        ENTRIES.add(e);
+        BY_MOB.put(mob.getUniqueId(), e);
         if (timer == null || timer.isCancelled()) timer = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickAll(plugin), 1L, 1L);
-
     }
 
-    public static volatile String END = "未結束";
-    private static final java.util.List<Entry> ENTRIES = new java.util.ArrayList<>();
-    private static org.bukkit.scheduler.BukkitTask timer;
-
-    private static final class Entry {
-        final MagicSurvivalPlugin plugin; final Mob mob; final ItemDisplay disp; final float s, lift;
-        boolean done = false, detached = false;
-        Location last;
-        double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
-        int t = 0;
-        Entry(MagicSurvivalPlugin plugin, Mob mob, ItemDisplay disp, float s, float lift) {
-            this.plugin = plugin; this.mob = mob; this.disp = disp; this.s = s; this.lift = lift; this.last = mob.getLocation();
-        }
-        void tick() {
-                TICKS.merge(mob.getUniqueId(), 1, Integer::sum);
-                if (!detached && !mob.isDead() && !disp.isDead()) { /* isValid 在競技場會誤報 false，不能拿來判斷 */ }
-                else {
-                    END = "結束原因: mob.isValid=" + mob.isValid() + " dead=" + mob.isDead() + " disp.isValid=" + disp.isValid();
-                    if (disp.isValid()) disp.remove();
-                    ACTIVE.remove(disp.getUniqueId());
-                    done = true;
-                    return;
-                }
-                t++;
-                Location l = mob.getLocation();
-                double dx = l.getX() - last.getX(), dz = l.getZ() - last.getZ();
-                double sp = Math.sqrt(dx * dx + dz * dz);        // 每 tick 水平移動格數
-                last = l.clone();
-                move += (Math.min(1.0, sp / 0.12) - move) * 0.25;   // 平滑的「正在移動」程度 0~1
-                phase += 0.12 + sp * 2.2;
-                if (!disp.isInsideVehicle()) mob.addPassenger(disp);
-                // 朝向：用視線方向（會轉向目標）；模型正面朝 −z、實體正面朝 +z
-                // 乘客的實體角度會被載具鎖住，所以把朝向寫進模型自己的旋轉（展開角度避免 359→0 倒轉一圈）
-                double yy = l.getYaw();
-                if (Double.isNaN(yawAcc)) yawAcc = yy;
-                double diff = ((yy - yawAcc) % 360 + 540) % 360 - 180;
-                yawAcc += diff * 0.35;
-                // 乘客的實際高度由載具決定：每 tick 量出與本體的高度差，扣掉，腳才踩在地上
-                double dyNow = disp.getLocation().getY() - l.getY();
-                if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
-                var sa = mob.getAttribute(org.bukkit.attribute.Attribute.SCALE);
-                double mobScale = sa == null ? 1.0 : sa.getValue();   // 客戶端的騎乘高度會隨載具縮放，伺服端量到的是未縮放值
-                double dyEff = dy + OFFSET;   // 迴圈修好後實測：不需要再乘縮放（乘了會下沉）
-                float bob = (float) (Math.abs(Math.sin(phase)) * 0.30 * move) * s;   // 步伐起伏
-                float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.03 * (1 - move));
-                Quaternionf rot = new Quaternionf()
-                        .rotateY((float) Math.toRadians(-yawAcc))
-                        .rotateZ((float) (Math.sin(phase) * 0.16 * move))     // 左右搖擺
-                        .rotateX((float) (-0.22 * move));                      // 移動時身體前傾
-                disp.setInterpolationDelay(0);
-                disp.setInterpolationDuration(2);
-                disp.setTransformation(new Transformation(new Vector3f(0, (float) (lift + bob - dyEff), 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
-        }
+    /** 觸發動作：melee（單手揮擊）、slam（雙手高舉重擊）、rock（單手投擲）、charge（低頭衝撞）。 */
+    public static void act(Mob mob, String action) {
+        if (mob == null) return;
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e == null) return;
+        e.action = action;
+        e.actionT = 0;
     }
 
-    /** 副本結束或首領死亡時，由 DungeonService 呼叫，立刻移除模型。 */
+    /** 副本結束或首領死亡時由 DungeonService 呼叫，立刻移除模型。 */
     public static void detach(Mob mob) {
-        for (Entry e : ENTRIES) if (e.mob == mob) { e.detached = true; }
-        ItemDisplay d = LAST.remove(mob.getUniqueId());
-        if (d != null) { ACTIVE.remove(d.getUniqueId()); d.remove(); }
+        Entry e = BY_MOB.remove(mob.getUniqueId());
+        if (e == null) return;
+        e.detached = true;
+        for (Bone b : e.bones) { ACTIVE.remove(b.disp.getUniqueId()); b.disp.remove(); }
     }
 
     private static void tickAll(MagicSurvivalPlugin plugin) {
@@ -167,4 +149,117 @@ public final class BossVisual {
         }
     }
 
+    private static double ease(double u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
+    private static double lerp(double a, double b, double u) { return a + (b - a) * u; }
+
+    private static final class Entry {
+        final MagicSurvivalPlugin plugin; final Mob mob; final List<Bone> bones; final float s, lift;
+        boolean done = false, detached = false;
+        Location last;
+        double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
+        int t = 0;
+        String action = null;
+        int actionT = 0;
+
+        Entry(MagicSurvivalPlugin plugin, Mob mob, List<Bone> bones, float s, float lift) {
+            this.plugin = plugin; this.mob = mob; this.bones = bones; this.s = s; this.lift = lift; this.last = mob.getLocation();
+        }
+
+        /** 動作長度（tick）。 */
+        private int duration() {
+            return switch (action) { case "melee" -> 12; case "slam" -> 30; case "rock" -> 22; case "charge" -> 56; default -> 1; };
+        }
+
+        void tick() {
+            if (detached || mob.isDead() || bones.get(0).disp.isDead()) {
+                END = "結束：detached=" + detached + " mobDead=" + mob.isDead();
+                for (Bone b : bones) { ACTIVE.remove(b.disp.getUniqueId()); if (!b.disp.isDead()) b.disp.remove(); }
+                BY_MOB.remove(mob.getUniqueId(), this);
+                done = true;
+                return;
+            }
+            t++;
+            Location l = mob.getLocation();
+            double dx = l.getX() - last.getX(), dz = l.getZ() - last.getZ();
+            double sp = Math.sqrt(dx * dx + dz * dz);
+            last = l.clone();
+            move += (Math.min(1.0, sp / 0.12) - move) * 0.25;
+            phase += 0.12 + sp * 2.2;
+            for (Bone b : bones) if (!b.disp.isInsideVehicle()) mob.addPassenger(b.disp);
+
+            double yy = l.getYaw();
+            if (Double.isNaN(yawAcc)) yawAcc = yy;
+            double diff = ((yy - yawAcc) % 360 + 540) % 360 - 180;
+            yawAcc += diff * 0.35;
+            double dyNow = bones.get(0).disp.getLocation().getY() - l.getY();
+            if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
+            double dyEff = dy + OFFSET;
+
+            // 基礎步態
+            double w = Math.sin(phase) * move;
+            double legSwing = 0.62 * w;
+            double armWalk = 0.42 * w;
+            double idle = Math.sin(t * 0.07) * 0.035 * (1 - move);
+            double armL = -armWalk + idle, armR = armWalk - idle;
+            double lean = -0.12 * move, headX = Math.sin(phase * 2) * 0.04 * move;
+            double bob = Math.abs(Math.sin(phase)) * 0.16 * move * s;
+            double legL = legSwing, legR = -legSwing;
+            double sway = Math.sin(phase) * 0.05 * move;
+
+            // 動作覆蓋
+            if (action != null) {
+                int dur = duration();
+                double u = (double) actionT / dur;
+                if (actionT >= dur) { action = null; }
+                else {
+                    switch (action) {
+                        case "melee" -> {
+                            double a = u < 0.35 ? lerp(0, 2.3, ease(u / 0.35)) : u < 0.55 ? lerp(2.3, 0.15, ease((u - 0.35) / 0.2)) : lerp(0.15, 0, ease((u - 0.55) / 0.45));
+                            armR = a; armL = armL * 0.4 + a * 0.15;
+                            lean = u >= 0.35 && u < 0.6 ? -0.25 : lean;
+                        }
+                        case "slam" -> {
+                            double a = u < 0.66 ? lerp(0, 2.9, ease(u / 0.66)) : u < 0.8 ? lerp(2.9, 0.1, ease((u - 0.66) / 0.14)) : lerp(0.1, 0, ease((u - 0.8) / 0.2));
+                            armR = a; armL = a * 0.95;
+                            lean = u < 0.66 ? lerp(0, 0.15, ease(u / 0.66)) : u < 0.85 ? lerp(0.15, -0.42, ease((u - 0.66) / 0.14)) : lerp(-0.42, 0, ease((u - 0.85) / 0.15));
+                            headX = lean * 0.5;
+                        }
+                        case "rock" -> {
+                            double a = u < 0.6 ? lerp(0, 2.6, ease(u / 0.6)) : u < 0.75 ? lerp(2.6, 0.4, ease((u - 0.6) / 0.15)) : lerp(0.4, 0, ease((u - 0.75) / 0.25));
+                            armR = a; armL = 0.8 * Math.min(1, u * 4) * (1 - ease((u - 0.8) / 0.2));
+                            lean = u < 0.6 ? 0.1 : -0.2 * (1 - ease((u - 0.75) / 0.25));
+                        }
+                        case "charge" -> {
+                            double in = ease(u * 10), out = 1 - ease((u - 0.9) * 10);
+                            double k = Math.min(in, out);
+                            lean = lerp(lean, -0.5, k);
+                            armR = lerp(armR, -0.9, k); armL = lerp(armL, -0.9, k);
+                            headX = lerp(headX, -0.4, k);
+                            legL = Math.sin(t * 0.9) * 0.8 * k + legL * (1 - k); legR = -Math.sin(t * 0.9) * 0.8 * k + legR * (1 - k);
+                        }
+                        default -> { }
+                    }
+                    actionT++;
+                }
+            }
+
+            float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.02 * (1 - move));
+            for (Bone b : bones) {
+                double limb = switch (b.name) {
+                    case "legL" -> legL; case "legR" -> legR; case "armL" -> armL; case "armR" -> armR; case "head" -> headX;
+                    default -> 0;
+                };
+                Matrix4f m = new Matrix4f()
+                        .translate(0, (float) (lift + bob - dyEff), 0)
+                        .rotateY((float) Math.toRadians(-yawAcc))
+                        .rotateX((float) lean)
+                        .rotateZ((float) sway)
+                        .scale(s, s * breathe, s);
+                if (limb != 0) m.translate(b.pivot).rotateX((float) limb).translate(-b.pivot.x, -b.pivot.y, -b.pivot.z);
+                b.disp.setInterpolationDelay(0);
+                b.disp.setInterpolationDuration(2);
+                b.disp.setTransformationMatrix(m);
+            }
+        }
+    }
 }
