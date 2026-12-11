@@ -517,6 +517,7 @@ public final class ArenaBuilder {
         // 不合格的樹就不種。樹都向中央傾斜，樹冠與粗枝延伸到中央空地上方（離地 ≥ 28 格），封閉感來自頭頂而不擋路。
         java.util.List<int[]> trees = planSwampTrees(r, half);
         for (int[] t : trees) swampTree(k, r, t[0], t[1], Math.atan2(-t[1], -t[0]), t[2] == 1);
+        wallClimb(k, r, half);
         for (int i = 0; i < 16; i++) {                       // 泥沼的小土丘（高 1 格，走得上去）
             int mx = r.nextInt(2 * half - 12) - half + 6, mz = r.nextInt(2 * half - 12) - half + 6;
             if (mx * mx + mz * mz < 18 * 18) continue;
@@ -547,6 +548,41 @@ public final class ArenaBuilder {
             if (k.get(x, -1, z) == Material.WATER && k.get(x, 0, z) == Material.AIR && r.nextInt(100) < 30) k.set(x, 0, z, Material.LILY_PAD);
     }
 
+    /** 攀著四周石牆爬上來的藤蔓、樹根與樹葉（牆內側，高度到牆頂）。 */
+    private static void wallClimb(Ctx k, Random r, int half) {
+        org.bukkit.block.data.type.Leaves la = (org.bukkit.block.data.type.Leaves) Material.MANGROVE_LEAVES.createBlockData();
+        org.bukkit.block.data.type.Leaves lb = (org.bukkit.block.data.type.Leaves) Material.DARK_OAK_LEAVES.createBlockData();
+        la.setPersistent(true); lb.setPersistent(true);
+        for (int side = 0; side < 4; side++) {
+            org.bukkit.block.BlockFace face = new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.WEST, org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH}[side];
+            for (int pos = -half + 2; pos <= half - 2; pos++) {
+                int ix = side == 0 ? -half + 1 : side == 1 ? half - 1 : pos, iz = side == 2 ? -half + 1 : side == 3 ? half - 1 : pos;
+                int top = 0;
+                while (top < 30 && k.get(side < 2 ? (side == 0 ? -half : half) : pos, top + 1, side < 2 ? pos : (side == 2 ? -half : half)) != Material.AIR
+                        && k.get(side < 2 ? (side == 0 ? -half : half) : pos, top + 1, side < 2 ? pos : (side == 2 ? -half : half)) != Material.BARRIER) top++;
+                if (r.nextInt(100) < 55) {                    // 垂下的藤蔓
+                    int len = 3 + r.nextInt(Math.max(1, top - 2));
+                    org.bukkit.block.data.MultipleFacing v = (org.bukkit.block.data.MultipleFacing) Material.VINE.createBlockData();
+                    v.setFace(face, true);
+                    for (int y = top; y > top - len && y > 0; y--) if (k.get(ix, y, iz) == Material.AIR) k.data(ix, y, iz, v);
+                }
+                if (pos % 7 == 0) {                           // 貼牆攀爬的樹根，頂端長出樹葉
+                    int hh = Math.max(6, top - r.nextInt(4));
+                    for (int y = 0; y <= hh; y++) if (k.get(ix, y, iz) == Material.AIR) k.set(ix, y, iz, y < 2 ? Material.MUDDY_MANGROVE_ROOTS : Material.MANGROVE_ROOTS);
+                    for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 2; dy++) {
+                        if (dx * dx + dz * dz + dy * dy > 7 || r.nextInt(100) < 25) continue;
+                        int lx = ix + dx, lz = iz + dz;
+                        if (Math.abs(lx) >= half || Math.abs(lz) >= half) continue;
+                        if (k.get(lx, hh + dy, lz) == Material.AIR) k.data(lx, hh + dy, lz, r.nextInt(3) == 0 ? lb : la);
+                    }
+                }
+                if (r.nextInt(100) < 30) {                    // 牆頂鋪垂的樹葉
+                    for (int dy = 1; dy <= 2; dy++) if (k.get(ix, top + dy, iz) == Material.AIR) k.data(ix, top + dy, iz, r.nextBoolean() ? la : lb);
+                }
+            }
+        }
+    }
+
     /** 一棵紅樹林型的沼澤巨樹。 */
     private static final int TREE_R = 6, BOSS_R = 5;      // 樹的占地半徑（含支柱根）；首領碰撞半徑 4.5 + 餘裕
     private static final double REACH = 13;               // 首領的攻擊範圍（身體中心到玩家）
@@ -566,6 +602,14 @@ public final class ArenaBuilder {
                 out.add(new int[]{tx, tz, 1});
                 if (!reachable(out, half)) out.remove(out.size() - 1);
             }
+        }
+        for (int[] cn : new int[][]{{-half + 6, -half + 6}, {half - 7, -half + 6}, {-half + 6, half - 7}, {half - 7, half - 7}}) {     // 四個角落：補上角落的枝葉與陰影
+            if (cn[0] * cn[0] + (cn[1] + half - 12) * (cn[1] + half - 12) < 18 * 18 || cn[0] * cn[0] + (cn[1] - half + 3) * (cn[1] - half + 3) < 14 * 14) continue;
+            boolean far = true;
+            for (int[] o : out) if (Math.hypot(o[0] - cn[0], o[1] - cn[1]) < 9) far = false;
+            if (!far) continue;
+            out.add(new int[]{cn[0], cn[1], 1});
+            if (!reachable(out, half)) out.remove(out.size() - 1);
         }
         for (int tries = 0; tries < 700 && out.size() < 28; tries++) {
             boolean midZone = mid < 8 && tries < 350;
@@ -676,7 +720,10 @@ public final class ArenaBuilder {
                 int rr = dy < 0 ? rad - 3 : dy < 2 ? rad : dy == 2 ? rad - 2 : dy == 3 ? rad - 4 : Math.max(2, rad - 6);
                 if (rr < 1) continue;
                 for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) {
-                    if (dx * dx + dz * dz > rr * rr + r.nextInt(rr + 1) || r.nextInt(100) < 18) continue;
+                    if (dx * dx + dz * dz > rr * rr + r.nextInt(rr + 1) || r.nextInt(100) < 27) continue;
+                    int ax = c[0] + dx, az = c[2] + dz;
+                    if (ax * ax + az * az < 15 * 15 && r.nextInt(100) < 88) continue;       // 場地中央上方留天窗：雨與雨聲才進得來
+                    if (ax * ax + az * az < 26 * 26 && r.nextInt(100) < 35) continue;        // 中環上方也多留縫隙
                     int y = c[1] + dy;
                     if (y < 28) continue;
                     if (k.get(c[0] + dx, y, c[2] + dz) == Material.AIR) k.data(c[0] + dx, y, c[2] + dz, r.nextInt(3) == 0 ? lb : la);
