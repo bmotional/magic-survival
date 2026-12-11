@@ -116,11 +116,13 @@ def build(bid, spec):
         name, f, t, g = p[:4]
         rot = p[4] if len(p) > 4 else None
         u, v = where[g]
-        uv = [u, v, u + TILE, v + TILE]
+        uv = [u, v, u + TILE, v + TILE]                       # Blockbench 用像素
+        guv = [u / W * 16, v / H * 16, (u + TILE) / W * 16, (v + TILE) / H * 16]   # 遊戲模型的 UV 是 0~16 的比例，不是像素
         e = {
             "name": name,
             "from": [f[0], f[1] + Y_OFF, f[2]], "to": [t[0], t[1] + Y_OFF, t[2]],
-            "faces": {fc: {"uv": uv, "texture": "#0"} for fc in FACES},
+            "faces": {fc: {"uv": guv, "texture": "#0"} for fc in FACES},
+            "bb_uv": uv,
         }
         if rot:
             e["rotation"] = {"angle": rot[1], "axis": rot[0], "origin": [rot[2][0], rot[2][1] + Y_OFF, rot[2][2]]}
@@ -136,7 +138,8 @@ def build(bid, spec):
     os.makedirs(os.path.join(PACK, "items"), exist_ok=True)
     os.makedirs(os.path.join(PACK, "textures", "item"), exist_ok=True)
     os.makedirs(ART, exist_ok=True)
-    json.dump(model, open(os.path.join(PACK, "models", "item", f"boss_{bid}.json"), "w"), indent=1)
+    game = {**model, "elements": [{k: v for k, v in e.items() if k != "bb_uv"} for e in elems]}
+    json.dump(game, open(os.path.join(PACK, "models", "item", f"boss_{bid}.json"), "w"), indent=1)
     json.dump({"model": {"type": "minecraft:model", "model": f"magicsurvival:item/boss_{bid}"}},
               open(os.path.join(PACK, "items", f"boss_{bid}.json"), "w"), indent=1)
     img.save(os.path.join(PACK, "textures", "item", f"boss_{bid}.png"))
@@ -151,7 +154,7 @@ def build(bid, spec):
         be = {"name": e["name"], "box_uv": False, "rescale": False, "locked": False, "light_emission": 0,
               "render_order": "default", "allow_mirror_modeling": True, "from": e["from"], "to": e["to"],
               "autouv": 0, "color": 0, "origin": e.get("rotation", {}).get("origin", [8, 8, 8]),
-              "faces": {k: {"uv": v["uv"], "texture": 0} for k, v in e["faces"].items()},
+              "faces": {k: {"uv": e["bb_uv"], "texture": 0} for k in e["faces"]},
               "type": "cube", "uuid": u_}
         if "rotation" in e:
             r = e["rotation"]
@@ -182,7 +185,7 @@ def preview(bid, elems, img):
         for e in elems:
             f, t = e["from"], e["to"]
             xs, ys, zs = (f[0], t[0]), (f[1], t[1]), (f[2], t[2])
-            u, v = e["faces"]["north"]["uv"][:2]
+            u, v = e["bb_uv"][:2]
             col = img.getpixel((u + 8, v + 8))[:3]
             quads = {"north": [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], "south": [(0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)],
                      "west": [(0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)], "east": [(1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)],

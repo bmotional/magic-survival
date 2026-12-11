@@ -1,7 +1,7 @@
 package com.magicsurvival.core;
 
 import com.magicsurvival.MagicSurvivalPlugin;
-import org.bukkit.Location;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Display;
@@ -48,6 +48,13 @@ public final class BossVisual {
             e.setViewRange(2.5f);
             e.setPersistent(false);
         });
+        mob.addPassenger(disp);          // 乘客會自動跟著本體移動，比每 tick 傳送穩
+        // 乘客的位置由載具決定：下一刻量出實際高度差，把它扣掉，腳才會踩在地上
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!disp.isValid() || !mob.isValid()) return;
+            double dy = disp.getLocation().getY() - mob.getLocation().getY();
+            disp.setTransformation(new Transformation(new Vector3f(0, (float) (1.5f * s - dy), 0), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+        }, 3L);
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -56,10 +63,7 @@ public final class BossVisual {
                     cancel();
                     return;
                 }
-                Location l = mob.getLocation();
-                l.setYaw(mob.getBodyYaw() + 180f);       // 模型正面朝 −z，實體正面朝 +z
-                l.setPitch(0);
-                disp.teleport(l);
+                disp.setRotation(mob.getBodyYaw() + 180f, 0f);       // 模型正面朝 −z，實體正面朝 +z
             }
         }.runTaskTimer(plugin, 1L, 1L);
     }
