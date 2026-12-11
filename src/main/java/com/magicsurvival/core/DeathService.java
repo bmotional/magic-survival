@@ -84,11 +84,15 @@ public final class DeathService implements Listener {
     private final Map<UUID, Map<UUID, Long>> hits = new HashMap<>();
     private final Map<UUID, Long> hintAt = new HashMap<>();
     private int tickCount = 0;
+    private final Map<UUID, org.bukkit.block.Block> barriers = new HashMap<>();
+    private final Map<UUID, String> pullInfo = new HashMap<>();
+    private final File barrierFile;
 
     public DeathService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
         this.dir = new File(plugin.getDataFolder(), "deathstash");
         dir.mkdirs();
+        this.barrierFile = new File(dir, "barriers.txt");
         this.corpseKey = new NamespacedKey(plugin, "corpse");
         this.spiritMobKey = new NamespacedKey(plugin, "spirit_mob");
     }
@@ -174,6 +178,7 @@ public final class DeathService implements Listener {
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 120, 4, false, false, false));
         p.setGlowing(true);
         try { p.setPose(Pose.SWIMMING, true); } catch (Throwable ignored) { }
+        placeBarrier(p);
         p.showTitle(Title.title(Component.text("你倒下了", NamedTextColor.DARK_RED),
                 Component.text("等待隊友拉起（" + (downMs() / 1000) + " 秒）", NamedTextColor.GRAY)));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_DEATH, 0.8f, 0.8f);
@@ -190,6 +195,54 @@ public final class DeathService implements Listener {
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         p.setGlowing(false);
         try { p.setPose(Pose.STANDING, false); } catch (Throwable ignored) { }
+        removeBarrier(p.getUniqueId());
+        pullInfo.remove(p.getUniqueId());
+    }
+
+    /** 頭上放一格看不見的屏障，讓伺服器與所有人的畫面都真的進入趴著（爬行）姿勢。 */
+    private void placeBarrier(Player p) {
+        org.bukkit.block.Block head = p.getLocation().getBlock().getRelative(0, 1, 0);
+        if (!head.getType().isAir()) return;
+        head.setType(Material.BARRIER, false);
+        barriers.put(p.getUniqueId(), head);
+        saveBarriers();
+    }
+
+    private void removeBarrier(UUID id) {
+        org.bukkit.block.Block b = barriers.remove(id);
+        if (b != null && b.getType() == Material.BARRIER) b.setType(Material.AIR, false);
+        saveBarriers();
+    }
+
+    private void saveBarriers() {
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (org.bukkit.block.Block b : barriers.values()) {
+                sb.append(b.getWorld().getName()).append(',').append(b.getX()).append(',').append(b.getY()).append(',').append(b.getZ()).append('\n');
+            }
+            Files.writeString(barrierFile.toPath(), sb.toString());
+        } catch (Throwable ignored) { }
+    }
+
+    /** 啟動時清掉上次當機留下的屏障。 */
+    private void cleanBarriers() {
+        if (!barrierFile.exists()) return;
+        try {
+            for (String line : Files.readAllLines(barrierFile.toPath())) {
+                String[] a = line.split(",");
+                if (a.length != 4) continue;
+                World w = Bukkit.getWorld(a[0]);
+                if (w == null) continue;
+                var b = w.getBlockAt(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                if (b.getType() == Material.BARRIER) b.setType(Material.AIR, false);
+            }
+            Files.writeString(barrierFile.toPath(), "");
+        } catch (Throwable ignored) { }
+    }
+
+    /** 伺服器關閉：把所有倒地屏障拿掉。 */
+    public void shutdown() {
+        for (UUID id : new java.util.ArrayList<>(barriers.keySet())) removeBarrier(id);
     }
 
     /** 被拉起：恢復部分血量，短暫無敵。 */
@@ -204,6 +257,7 @@ public final class DeathService implements Listener {
             plugin.stats().sync(p, d);
         }
         p.sendMessage(Component.text("你被拉起來了！", NamedTextColor.GREEN));
+        p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 25, 0.4, 0.6, 0.4, 0.2);
         p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.6f, 1.4f);
     }
 
@@ -492,6 +546,7 @@ public final class DeathService implements Listener {
     // ------------------------------------------------------------ 週期更新
 
     public void start() {
+        Bukkit.getScheduler().runTaskLater(plugin, this::cleanBarriers, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
     }
 
@@ -507,8 +562,13 @@ public final class DeathService implements Listener {
             Down st = en.getValue();
             long left = st.until - now;
             if (left <= 0) { die(p, false); continue; }
+            org.bukkit.block.Block hb = barriers.get(en.getKey());
+            org.bukkit.block.Block want = p.getLocation().getBlock().getRelative(0, 1, 0);
+            if (hb == null || !hb.equals(want)) { removeBarrier(en.getKey()); placeBarrier(p); }
             st.bar.progress((float) Math.max(0, Math.min(1, left / (double) downMs())));
-            st.bar.name(Component.text("倒地中　" + (left / 1000 + 1) + " 秒（等待隊友按住 Shift 拉起）", NamedTextColor.RED));
+            String pi = pullInfo.remove(en.getKey());
+            st.bar.name(pi != null ? Component.text(pi, NamedTextColor.GREEN)
+                    : Component.text("倒地中　" + (left / 1000 + 1) + " 秒（等待隊友按住 Shift 拉起）", NamedTextColor.RED));
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             PlayerData d = plugin.data().get(p);
@@ -557,6 +617,8 @@ public final class DeathService implements Listener {
             }
             long el = now - pr.since;
             plugin.stats().flash(p, Component.text("拉起 " + down.getName() + " " + bar(el, PULL_MS), NamedTextColor.GREEN), 1);
+            pullInfo.put(down.getUniqueId(), p.getName() + " 正在拉起你 " + bar(el, PULL_MS));
+            down.getWorld().spawnParticle(Particle.HEART, down.getLocation().add(0, 0.8, 0), 1, 0.3, 0.2, 0.3, 0);
             if (el >= PULL_MS) {
                 pulling.remove(id);
                 pullUp(down);

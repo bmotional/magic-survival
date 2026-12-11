@@ -107,6 +107,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public void onDisable() {
         if (menus != null) menus.shutdown();
         if (dungeon != null) dungeon.shutdown();
+        if (death != null) death.shutdown();
         if (data != null) data.saveAll();
     }
 
