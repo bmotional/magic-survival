@@ -333,7 +333,7 @@ public class DungeonService implements Listener {
         plugin.damage().markTarget(g);
         plugin.damage().setElement(g, bossEl);
         troll = g;
-        BossVisual.attach(plugin, g, bossId, mino ? 1.0 : 1.2);
+        BossVisual.attach(plugin, g, bossId, mino ? 0.85 : 1.2);
         bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
         maxChances = START_CHANCES - difficulty;
         chancesOf.clear();
