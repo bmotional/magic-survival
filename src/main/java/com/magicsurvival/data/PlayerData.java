@@ -104,7 +104,7 @@ public class PlayerData {
     public double takenMult() { return Math.max(0.2, (1.0 - 0.05 * tl("guard")) * auraTakenMult()); }
     public double cooldownMult() { return 1.0 - Math.min(0.6, 0.10 * tl("cooldown")); }
     /** 施放速度倍率（裝備、天賦、輔助寶石之後會加進來）。 */
-    public double castSpeed() { return 1.0; }
+    public double castSpeed() { return 1.0 + com.magicsurvival.core.Auras.castBonus(this); }
     public double manaCostMult() { return Math.max(0.4, 1.0 - 0.10 * tl("mana_save")); }
     public double rangeBonus() { return Math.min(6.0, 1.0 * tl("range")); }
     public double moveSpeedBonus() { return 0.08 * tl("move_speed"); }

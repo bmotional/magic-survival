@@ -29,7 +29,7 @@ public final class Auras {
 
     public static double reserve(String skillId) {
         return switch (skillId) {
-            case "granite_shield" -> 0.20;
+            case "granite_shield", "wind_blessing" -> 0.20;
             default -> 0.0;
         };
     }
@@ -42,9 +42,41 @@ public final class Auras {
         return 0.0;
     }
 
+    private static double t(int level) { return (Math.max(1, Math.min(20, level)) - 1) / 19.0; }
+
+    /** 風之祝福：施法速度 +10%~+30%。 */
+    public static double castBonus(PlayerData d) {
+        if (d.auraSuspended) return 0;
+        Integer lv = d.auras.get("wind_blessing");
+        return lv == null ? 0 : 0.10 + 0.20 * t(lv);
+    }
+
+    /** 風之祝福：移速 +5%~+15%。 */
+    public static double moveBonus(PlayerData d) {
+        if (d.auraSuspended) return 0;
+        Integer lv = d.auras.get("wind_blessing");
+        return lv == null ? 0 : 0.05 + 0.10 * t(lv);
+    }
+
+    private static final org.bukkit.NamespacedKey SPEED_KEY = new org.bukkit.NamespacedKey("magicsurvival", "aura_speed");
+
+    /** 把光環的移速加成套到玩家身上（沒有就移除）。 */
+    public static void applyMove(Player p, PlayerData d) {
+        var attr = p.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
+        if (attr == null) return;
+        double want = moveBonus(d);
+        var cur = attr.getModifier(SPEED_KEY);
+        if (cur != null && Math.abs(cur.getAmount() - want) < 1e-9) return;
+        if (cur != null) attr.removeModifier(SPEED_KEY);
+        if (want > 0) attr.addModifier(new org.bukkit.attribute.AttributeModifier(SPEED_KEY, want, org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR));
+    }
+
     public static String describe(String skillId, int level) {
         if (skillId.equals("granite_shield")) {
             return "保留 " + (int) Math.round(reserve(skillId) * 100) + "% 魔力，受到的傷害 -" + Math.round(reduction(skillId, level) * 1000) / 10.0 + "%";
+        }
+        if (skillId.equals("wind_blessing")) {
+            return "保留 20% 魔力，施法速度 +" + Math.round((0.10 + 0.20 * t(level)) * 100) + "%，移速 +" + Math.round((0.05 + 0.10 * t(level)) * 100) + "%";
         }
         return "";
     }
@@ -55,6 +87,7 @@ public final class Auras {
         if (d == null) return;
         if (d.auras.containsKey(def.id())) {
             d.auras.remove(def.id());
+            applyMove(p, d);
             p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.6f, 1.2f);
             p.sendMessage(Component.text("已關閉「" + def.name() + "」，保留的魔力回來了。", NamedTextColor.GRAY));
             return;
@@ -72,6 +105,7 @@ public final class Auras {
             return;
         }
         d.auras.put(def.id(), Math.max(1, level));
+        applyMove(p, d);
         d.mana = Math.min(d.mana, d.maxMana());
         plugin.stats().sync(p, d);
         p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 1.4f);
@@ -82,6 +116,7 @@ public final class Auras {
     public static void setSuspended(Player p, PlayerData d, boolean suspended) {
         if (d.auraSuspended == suspended) return;
         d.auraSuspended = suspended;
+        applyMove(p, d);
         if (d.auras.isEmpty()) return;
         d.mana = Math.min(d.mana, d.maxMana());
         p.sendMessage(Component.text(suspended ? "光環已暫停，復活後會自動恢復。" : "光環恢復了。", NamedTextColor.GRAY));
@@ -91,7 +126,8 @@ public final class Auras {
     public static void tick(MagicSurvivalPlugin plugin) {
         for (Player p : Bukkit.getOnlinePlayers()) {
             PlayerData d = plugin.data().get(p);
-            if (d == null || d.auras.isEmpty()) continue;
+            if (d == null) continue;
+            if (d.auras.isEmpty()) { applyMove(p, d); continue; }
             Iterator<Map.Entry<String, Integer>> it = d.auras.entrySet().iterator();
             while (it.hasNext()) {
                 var en = it.next();
@@ -108,6 +144,7 @@ public final class Auras {
                     en.setValue(found);
                 }
             }
+            applyMove(p, d);
         }
     }
 }

@@ -14,7 +14,7 @@ public final class Elements {
     /** 全部元素。 */
     public static final List<String> ALL = List.of("fire", "ice", "lightning", "earth", "poison", "summon");
     /** 目前做出來、玩家可以當主修的元素。 */
-    public static final List<String> PLAYABLE = List.of("fire", "ice", "earth");
+    public static final List<String> PLAYABLE = List.of("fire", "ice", "lightning", "earth");
     /** 互相克制的配對。 */
     private static final Map<String, String> OPPOSE = Map.of("fire", "ice", "ice", "fire", "lightning", "earth", "earth", "lightning");
 

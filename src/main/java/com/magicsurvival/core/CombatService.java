@@ -126,6 +126,8 @@ public class CombatService {
             case "meteor_shower" -> { at = aim(p, 25); diameter = 2 * (8 + range) * am; }
             case "blast", "frost_nova" -> { at = p.getLocation(); diameter = 2 * (4 + range) * am; }
             case "blizzard" -> { at = aim(p, 25); diameter = 2 * (4 + range) * am; }
+            case "lightning_strike" -> { at = aim(p, 30); diameter = 2.4; }
+            case "hurricane" -> { at = aim(p, 25); diameter = 2 * (4.5 + range) * am; }
             case "earth_spike" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
             case "sandstorm" -> { at = p.getLocation(); diameter = 2 * (4.5 + range) * am; }
             case "detonate" -> { at = p.getLocation(); diameter = 2 * (8 + range) * am; }
@@ -419,6 +421,10 @@ public class CombatService {
             case "ice_shard" -> shoot(p, d, coef, am, 1 + m.projectiles(), "ice");
             case "frost_nova" -> nova(p, d, coef, am);
             case "blizzard" -> blizzard(p, d, coef, am);
+            case "lightning_strike" -> bolt(p, d, coef, am);
+            case "chain_lightning" -> chain(p, d, coef);
+            case "wind_step" -> windStep(p, d);
+            case "hurricane" -> hurricane(p, d, coef, am);
             case "rock_shot" -> shoot(p, d, coef, am, 1 + m.projectiles(), "earth");
             case "earth_spike" -> spike(p, d, coef, am);
             case "sandstorm" -> sandstorm(p, d, coef, am);
@@ -729,6 +735,108 @@ public class CombatService {
                     chill(e, 40);
                 }
                 if (++t >= pulses) cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 10L);
+    }
+
+    /** 雷擊：瞄準處落雷（只有特效，不傷環境），範圍約 1.2 格。 */
+    private void bolt(Player p, PlayerData d, double coef, double am) {
+        Location c = aim(p, 30);
+        World w = c.getWorld();
+        w.strikeLightningEffect(c);
+        w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1, 0), 30, 0.4, 0.8, 0.4, 0.2);
+        for (LivingEntity e : targets(c, 1.2 * am + d.rangeBonus() * 0.2)) strike(p, d, e, coef, false, "lightning");
+    }
+
+    /** 連鎖閃電：準心前方的第一個敵人，再跳最多 3 個，每跳 ×0.75。 */
+    private void chain(Player p, PlayerData d, double coef) {
+        Location eye = p.getEyeLocation();
+        World w = p.getWorld();
+        var hit = w.rayTraceEntities(eye, eye.getDirection(), 20, 0.6, e -> e instanceof LivingEntity le && e != p && dmg().isTarget(le));
+        LivingEntity cur = null;
+        if (hit != null && hit.getHitEntity() instanceof LivingEntity le) cur = le;
+        if (cur == null) {
+            double best = 1e9;
+            for (LivingEntity e : targets(eye.clone().add(eye.getDirection().multiply(6)), 6)) {
+                double ds = e.getLocation().distanceSquared(eye);
+                if (ds < best) { best = ds; cur = e; }
+            }
+        }
+        w.playSound(eye, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.4f, 2f);
+        Location from = eye.clone().add(eye.getDirection().multiply(0.8)).add(0, -0.3, 0);
+        Set<UUID> done = new HashSet<>();
+        double mult = 1.0;
+        for (int i = 0; i < 4 && cur != null; i++) {
+            Location to = cur.getLocation().add(0, cur.getHeight() * 0.6, 0);
+            double len = from.distance(to);
+            Vector step = to.toVector().subtract(from.toVector());
+            if (len > 0.01) {
+                step.normalize();
+                for (double t = 0; t < len; t += 0.4) w.spawnParticle(Particle.ELECTRIC_SPARK, from.clone().add(step.clone().multiply(t)), 1, 0.05, 0.05, 0.05, 0);
+            }
+            strike(p, d, cur, coef * mult, false, "lightning");
+            done.add(cur.getUniqueId());
+            mult *= 0.75;
+            from = to;
+            LivingEntity next = null;
+            double best = 1e9;
+            for (LivingEntity e : targets(to, 6)) {
+                if (done.contains(e.getUniqueId())) continue;
+                double ds = e.getLocation().distanceSquared(to);
+                if (ds < best) { best = ds; next = e; }
+            }
+            cur = next;
+        }
+    }
+
+    /** 風之步：向前最多 8 格，遇牆停下，終點懸空會縮短；衝刺瞬間無敵 0.4 秒。 */
+    private void windStep(Player p, PlayerData d) {
+        Vector dir = flat(p);
+        World w = p.getWorld();
+        Location start = p.getLocation().clone();
+        Location best = start.clone();
+        for (double t = 0.5; t <= 8.0; t += 0.5) {
+            Location l = start.clone().add(dir.clone().multiply(t));
+            if (!l.getBlock().isPassable() || !l.clone().add(0, 1, 0).getBlock().isPassable()) break;
+            boolean ground = false;
+            for (int k = 0; k <= 3; k++) {
+                if (!l.clone().add(0, -1 - k, 0).getBlock().isPassable()) { ground = true; break; }
+            }
+            if (ground) best = l;
+        }
+        for (double t = 0; t <= start.distance(best); t += 0.6) {
+            w.spawnParticle(Particle.CLOUD, start.clone().add(dir.clone().multiply(t)).add(0, 0.8, 0), 3, 0.15, 0.3, 0.15, 0.01);
+            w.spawnParticle(Particle.ELECTRIC_SPARK, start.clone().add(dir.clone().multiply(t)).add(0, 0.8, 0), 1, 0.1, 0.2, 0.1, 0.05);
+        }
+        w.playSound(start, Sound.ENTITY_PHANTOM_FLAP, 1f, 1.8f);
+        best.setYaw(start.getYaw());
+        best.setPitch(start.getPitch());
+        p.teleport(best);
+        p.setFallDistance(0);
+        d.invulnUntilMs = Math.max(d.invulnUntilMs, System.currentTimeMillis() + 400);
+    }
+
+    /** 颶風：3 秒，每 0.5 秒把範圍內敵人拉向中心並傷害（總傷害＝coef）。 */
+    private void hurricane(Player p, PlayerData d, double coef, double am) {
+        Location c = aim(p, 25);
+        double r = (4.5 + d.rangeBonus()) * am;
+        World w = c.getWorld();
+        w.playSound(c, Sound.ENTITY_BREEZE_WIND_BURST, 1f, 0.7f);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline()) { cancel(); return; }
+                w.spawnParticle(Particle.CLOUD, c.clone().add(0, 1.0, 0), 40, r * 0.5, 0.9, r * 0.5, 0.05);
+                w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1.2, 0), 20, r * 0.4, 0.8, r * 0.4, 0.1);
+                for (LivingEntity e : targets(c, r)) {
+                    strike(p, d, e, coef / 6, false, "lightning");
+                    Vector pull = c.toVector().subtract(e.getLocation().toVector()).setY(0);
+                    if (pull.lengthSquared() > 0.25) e.setVelocity(e.getVelocity().add(pull.normalize().multiply(0.45)));
+                }
+                if (++t >= 6) cancel();
             }
         }.runTaskTimer(plugin, 0L, 10L);
     }

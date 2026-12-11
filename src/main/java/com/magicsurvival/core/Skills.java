@@ -39,6 +39,16 @@ public final class Skills {
                 "朝準心射出一枚冰錐，命中時小範圍冰爆，並讓敵人緩速。", "爆炸半徑 1.5 格", java.util.Set.of("projectile", "area", "ice", "spell")));
         add(new Def("frost_nova", "霜凍新星", "ice", 0, 0.5, 8, 4.2, "low", 20, Material.PACKED_ICE,
                 "以自己為中心的冰爆，敵人緩速 3 秒，不擊退。", "半徑 4 格", java.util.Set.of("area", "ice", "spell")));
+        add(new Def("lightning_strike", "雷擊", "lightning", 0, 0.3, 5, 2.4, "low", 5, Material.LIGHTNING_ROD,
+                "瞄準處落下一道閃電，單體高傷害。", "射程 30 格", java.util.Set.of("spell", "lightning")));
+        add(new Def("chain_lightning", "連鎖閃電", "lightning", 0, 0.35, 9, 3.0, "low", 20, Material.COPPER_INGOT,
+                "命中準心前的敵人後，再跳向附近最多 3 個敵人，每跳傷害遞減。", "跳躍 3 次", java.util.Set.of("spell", "lightning", "chain")));
+        add(new Def("wind_step", "風之步", "lightning", 3, 0.0, 10, 0, "low", 10, Material.PHANTOM_MEMBRANE,
+                "向前方瞬間衝刺 8 格（遇牆會停），衝刺的瞬間短暫無敵。這是所有元素中最強的純位移。", "距離 8 格", java.util.Set.of("movement", "lightning")));
+        add(new Def("hurricane", "颶風", "lightning", 10, 0.6, 22, 9.0, "mid", 5, Material.WIND_CHARGE,
+                "瞄準處捲起 3 秒颶風，把範圍內的敵人吸向中心並持續傷害。", "半徑 4.5 格", java.util.Set.of("area", "lightning", "spell")));
+        add(new Def("wind_blessing", "風之祝福", "lightning", 0, 0, 0, 0, "low", 15, Material.FEATHER,
+                "光環：保留 20% 魔力，施法速度 +10%（1 級）到 +30%（20 級），移動速度 +5% 到 +15%。", "保留 20% 魔力", java.util.Set.of("aura", "lightning")));
         add(new Def("granite_shield", "花崗岩護盾", "earth", 0, 0, 0, 0, "low", 10, Material.GRANITE,
                 "光環：保留 20% 魔力，受到的傷害降低 10%（1 級）到 30%（20 級）。左鍵寶石開關；倒地、死亡後自動暫停，復活後恢復。", "保留 20% 魔力", java.util.Set.of("aura", "earth")));
         add(new Def("rock_shot", "碎石彈", "earth", 0, 0.35, 4, 2.6, "low", 5, Material.COBBLESTONE,
