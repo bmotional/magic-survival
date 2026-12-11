@@ -334,7 +334,7 @@ public final class WildService implements Listener {
         NamedTextColor col;
         switch (kind) {
             case "gold" -> { m = Material.GOLD_NUGGET; label = "金幣"; col = NamedTextColor.GOLD; }
-            case "low" -> { m = Material.QUARTZ; label = "低階魔法石"; col = NamedTextColor.WHITE; }
+            case "low" -> { m = Material.QUARTZ; label = "初階魔法石"; col = NamedTextColor.WHITE; }
             case "mid" -> { m = Material.LAPIS_LAZULI; label = "中階魔法石"; col = NamedTextColor.AQUA; }
             default -> { m = Material.ECHO_SHARD; label = "高階魔法石"; col = NamedTextColor.LIGHT_PURPLE; }
         }
@@ -453,7 +453,7 @@ public final class WildService implements Listener {
         String label;
         switch (kind) {
             case "gold" -> { d.gold += n; label = "金幣"; }
-            case "low" -> { d.stoneLow += n; label = "低階魔法石"; }
+            case "low" -> { d.stoneLow += n; label = "初階魔法石"; }
             case "mid" -> { d.stoneMid += n; label = "中階魔法石"; }
             default -> { d.stoneHigh += n; label = "高階魔法石"; }
         }

@@ -313,7 +313,52 @@ public class GameMenus implements Listener {
                 openMerchant(who);
             }));
         }
+        bs.add(btn(p, "魔法石兌換 ▶", NamedTextColor.AQUA, "初階、中階、高階魔法石互相兌換（雙向，收金幣手續費）", 200, who -> openExchange(who)));
         show(p, Component.text("寶石商人", NamedTextColor.GOLD), lines, bs, 2, null);
+    }
+
+    /** 魔法石兌換：初階:中階 = 10:1、中階:高階 = 5:1（價值 1:10:50），雙向，每次收金幣手續費。 */
+    private record Rate(String from, String to, int fromAmt, int toAmt, int fee) {}
+
+    private static final Rate[] RATES = {
+            new Rate("low", "mid", 10, 1, 5),
+            new Rate("mid", "low", 1, 10, 5),
+            new Rate("mid", "high", 5, 1, 25),
+            new Rate("high", "mid", 1, 5, 25),
+    };
+
+    public void openExchange(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("魔法石兌換：價值 初階 1、中階 10、高階 50，雙向都能換，每次收金幣手續費。", NamedTextColor.GRAY));
+        lines.add(t("你有　初階 " + d.stoneLow + "　中階 " + d.stoneMid + "　高階 " + d.stoneHigh + "　金幣 " + d.gold, NamedTextColor.AQUA));
+        List<ActionButton> bs = new ArrayList<>();
+        for (Rate r : RATES) {
+            String desc = r.fromAmt() + " " + PlayerData.tierName(r.from()) + " → " + r.toAmt() + " " + PlayerData.tierName(r.to()) + "（手續費 " + r.fee() + " 金幣）";
+            boolean ok = d.stones(r.from()) >= r.fromAmt() && d.gold >= r.fee();
+            bs.add(btn(p, "換 1 次：" + r.fromAmt() + PlayerData.tierName(r.from()).substring(0, 2) + " → " + r.toAmt() + PlayerData.tierName(r.to()).substring(0, 2),
+                    ok ? NamedTextColor.GREEN : NamedTextColor.GRAY, desc, 200, who -> exchange(who, r, 1)));
+            bs.add(btn(p, "全部換", ok ? NamedTextColor.GREEN : NamedTextColor.GRAY, "能換幾次就換幾次，每次各收手續費", 200, who -> exchange(who, r, Integer.MAX_VALUE)));
+        }
+        show(p, Component.text("魔法石兌換", NamedTextColor.AQUA), lines, bs, 2, btn(p, "返回", NamedTextColor.GRAY, null, 200, who -> openMerchant(who)));
+    }
+
+    private void exchange(Player p, Rate r, int times) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        int max = Math.min(d.stones(r.from()) / r.fromAmt(), r.fee() == 0 ? Integer.MAX_VALUE : (int) (d.gold / r.fee()));
+        int n = Math.min(times, max);
+        if (n <= 0) {
+            p.sendMessage(t("材料或金幣不夠（需要 " + r.fromAmt() + " " + PlayerData.tierName(r.from()) + " ＋ " + r.fee() + " 金幣）。", NamedTextColor.RED));
+        } else {
+            d.addStones(r.from(), -r.fromAmt() * n);
+            d.addStones(r.to(), r.toAmt() * n);
+            d.gold -= (long) r.fee() * n;
+            p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.4f);
+            p.sendMessage(t("兌換了 " + n + " 次：獲得 " + (r.toAmt() * n) + " " + PlayerData.tierName(r.to()) + "，手續費 " + (r.fee() * n) + " 金幣。", NamedTextColor.GREEN));
+        }
+        openExchange(p);
     }
 
     // ------------------------------------------------------------ 技能寶石
