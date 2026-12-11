@@ -88,7 +88,7 @@ public class DungeonService implements Listener {
     /** 每隻首領固定的時間與天氣（只改打副本的人自己的畫面，不動主世界）。{時間(tick), 下雨(1)}；沒列的一律晴天正午。 */
     private static long[] envOf(String id) {
         return switch (id) {
-            case "hydra" -> new long[]{12800, 1};
+            case "hydra" -> new long[]{14200, 1};
             case "fenrir", "hel", "troll", "draugr" -> new long[]{18000, 0};
             case "ares", "medusa" -> new long[]{12500, 0};
             case "cerberus" -> new long[]{14000, 0};
@@ -480,6 +480,7 @@ public class DungeonService implements Listener {
         }
         if (bossId.equals("hydra") || bossId.equals("harpy")) {     // 雨（粒子；虛空世界的生態域下雨天氣可能看不到）
             for (Player pp : in) {
+                if (dirTick % 12 == 0) pp.playSound(pp.getLocation(), org.bukkit.Sound.WEATHER_RAIN, 0.7f, 1.0f);
                 pp.spawnParticle(org.bukkit.Particle.FALLING_WATER, pp.getLocation().add(0, 9, 0), 140, 13, 4, 13, 0.0);
                 pp.spawnParticle(org.bukkit.Particle.RAIN, pp.getLocation().add(0, 0.2, 0), 25, 9, 0.1, 9, 0.0);
             }

@@ -23,7 +23,7 @@ public final class ArenaBuilder {
 
     public static int heightOf(String boss) {
         return switch (boss) { case "harpy", "valkyrie" -> 13; case "minotaur" -> 20; case "centaur" -> 10; case "frost_giant" -> 12;
-            case "medusa" -> 16; case "cerberus" -> 30; case "hydra" -> 34; case "ares" -> 32; case "hel" -> 28; case "fenrir" -> 44; default -> 9; };
+            case "medusa" -> 16; case "cerberus" -> 30; case "hydra" -> 46; case "ares" -> 32; case "hel" -> 28; case "fenrir" -> 44; default -> 9; };
     }
 
     private static final java.util.Map<String, int[]> LAST = new java.util.HashMap<>();
@@ -80,7 +80,7 @@ public final class ArenaBuilder {
      *  明亮型最低約 9，昏暗型 6～8，暗夜型約 6；氣氛靠可見的燈火、火盆和苔蘚當焦點。 */
     private static int lightLevel(String boss) {
         return switch (boss) {
-            case "hydra" -> 11;
+            case "hydra" -> 10;
             case "fenrir", "draugr", "troll" -> 12;
             case "hel", "cerberus" -> 13;
             case "ares", "medusa" -> 14;
@@ -496,13 +496,13 @@ public final class ArenaBuilder {
         // 沼澤巨樹（紅樹林型）：彎曲傾斜的樹幹、拱出地面的支柱根、橫生的粗枝、不規則的寬廣樹冠與垂下的氣根。
         // 只種在外圈，樹與樹至少 16 格，主戰區與兩邊出生點周圍完全不種；樹冠底部離地 ≥ 21 格，高過九頭蛇。
         java.util.List<int[]> trees = new java.util.ArrayList<>();
-        for (int tries = 0; tries < 600 && trees.size() < 15; tries++) {
+        for (int tries = 0; tries < 900 && trees.size() < 20; tries++) {
             int tx = r.nextInt(2 * half - 20) - half + 10, tz = r.nextInt(2 * half - 20) - half + 10;
             if (tx * tx + tz * tz < 28 * 28) continue;
             if (tx * tx + (tz + half - 12) * (tz + half - 12) < 18 * 18) continue;       // 首領出生點
             if (tx * tx + (tz - half + 3) * (tz - half + 3) < 14 * 14) continue;          // 玩家出生點
             boolean far = true;
-            for (int[] o : trees) if ((o[0] - tx) * (o[0] - tx) + (o[1] - tz) * (o[1] - tz) < 16 * 16) far = false;
+            for (int[] o : trees) if ((o[0] - tx) * (o[0] - tx) + (o[1] - tz) * (o[1] - tz) < 15 * 15) far = false;
             if (!far) continue;
             trees.add(new int[]{tx, tz});
         }
@@ -544,19 +544,19 @@ public final class ArenaBuilder {
         org.bukkit.block.data.type.Leaves la = (org.bukkit.block.data.type.Leaves) Material.MANGROVE_LEAVES.createBlockData();
         org.bukkit.block.data.type.Leaves lb = (org.bukkit.block.data.type.Leaves) Material.DARK_OAK_LEAVES.createBlockData();
         la.setPersistent(true); lb.setPersistent(true);
-        int H = 22 + r.nextInt(4);
+        int H = 30 + r.nextInt(4);
         double lean = r.nextDouble() * Math.PI * 2, drift = 3 + r.nextInt(4);
         int topx = tx, topz = tz;
         for (int y = 0; y <= H; y++) {                       // 彎曲上升的樹幹：下粗上細
             double u = Math.pow(y / (double) H, 1.5);
             int bx = tx + (int) Math.round(Math.cos(lean) * drift * u + Math.sin(y * 0.5) * 0.8), bz = tz + (int) Math.round(Math.sin(lean) * drift * u + Math.cos(y * 0.45) * 0.8);
-            int w = y < 9 ? 3 : 2;
+            int w = y < 12 ? 3 : 2;
             for (int dx = 0; dx < w; dx++) for (int dz = 0; dz < w; dz++) k.set(bx + dx, y, bz + dz, y < 3 ? Material.MUDDY_MANGROVE_ROOTS : Material.MANGROVE_LOG);
             topx = bx; topz = bz;
         }
         for (int i = 0; i < 7; i++) {                        // 拱出地面的支柱根
             double a = i * Math.PI * 2 / 7 + r.nextDouble() * 0.5;
-            int reach = 5 + r.nextInt(3), hgt = 6 + r.nextInt(4);
+            int reach = 5 + r.nextInt(3), hgt = 7 + r.nextInt(4);
             for (double u = 0; u <= 1.001; u += 0.035) {
                 int x = tx + 1 + (int) Math.round(Math.cos(a) * (1 + reach * u)), z = tz + 1 + (int) Math.round(Math.sin(a) * (1 + reach * u));
                 int y = (int) Math.round(hgt * Math.pow(1 - u, 1.6));
@@ -564,10 +564,10 @@ public final class ArenaBuilder {
             }
         }
         java.util.List<int[]> clumps = new java.util.ArrayList<>();
-        clumps.add(new int[]{topx, 22, topz, 10});
+        clumps.add(new int[]{topx, 29, topz, 11});
         for (int i = 0; i < 4; i++) {                        // 橫生的粗枝（高度 ≥ 20），末端長出樹葉團
             double a = r.nextDouble() * Math.PI * 2;
-            int len = 6 + r.nextInt(5), by = 20 + r.nextInt(2);
+            int len = 6 + r.nextInt(5), by = 27 + r.nextInt(2);
             for (int j = 1; j <= len; j++) {
                 int x = topx + (int) Math.round(Math.cos(a) * j), z = topz + (int) Math.round(Math.sin(a) * j), y = by + j / 4;
                 k.set(x, y, z, Material.MANGROVE_LOG); k.set(x + 1, y, z, Material.MANGROVE_LOG);
@@ -582,7 +582,7 @@ public final class ArenaBuilder {
                 for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) {
                     if (dx * dx + dz * dz > rr * rr + r.nextInt(rr + 1) || r.nextInt(100) < 18) continue;
                     int y = c[1] + dy;
-                    if (y < 21) continue;
+                    if (y < 28) continue;
                     if (k.get(c[0] + dx, y, c[2] + dz) == Material.AIR) k.data(c[0] + dx, y, c[2] + dz, r.nextInt(3) == 0 ? lb : la);
                 }
             }
@@ -610,7 +610,7 @@ public final class ArenaBuilder {
         shell(k, half, h, new Material[]{Material.POLISHED_BLACKSTONE_BRICKS, Material.BLACKSTONE, Material.POLISHED_BLACKSTONE, Material.CRACKED_POLISHED_BLACKSTONE_BRICKS, Material.BASALT},
                 Material.POLISHED_BLACKSTONE_BRICKS, Material.POLISHED_BLACKSTONE_BRICK_SLAB, 13);
         for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {      // 發光的熔岩裂紋（岩漿塊，走上去會燙，要避開）
-            if (k.rnd.nextInt(100) < 3 && x * x + z * z > 80) k.set(x, -1, z, Material.MAGMA_BLOCK);
+            if (k.rnd.nextInt(100) < 3 && x * x + z * z > 80) k.set(x, -1, z, Material.OCHRE_FROGLIGHT);      // 發光的熔岩裂紋（只發光，不燙人）
         }
         disc(k, 0, 0, 13, -1, Material.GILDED_BLACKSTONE); disc(k, 0, 0, 8, -1, Material.CHISELED_POLISHED_BLACKSTONE); k.set(0, -1, 0, Material.CRYING_OBSIDIAN);
         // 北牆的巨大拱門（寬 16、高 16），門內是靈魂火
@@ -763,6 +763,36 @@ public final class ArenaBuilder {
             int sx = r.nextInt(2 * half - 16) - half + 8, sz = r.nextInt(2 * half - 16) - half + 8;
             if (sx * sx + sz * sz < 24 * 24) continue;
             for (int a = 0; a < 8; a++) for (int y = 0; y < 7; y++) k.set(sx + a, y, sz, y == 3 && a % 2 == 1 ? Material.LAPIS_BLOCK : Material.CHISELED_STONE_BRICKS);
+        }
+        // 諸神黃昏的戰場：插在地上的斷劍、裂開的盾牌、斜插的長矛（可當掩體；不在中央戰區與兩側出生點附近）
+        for (int i = 0, made = 0; i < 400 && made < 34; i++) {
+            int wx = r.nextInt(2 * half - 20) - half + 10, wz = r.nextInt(2 * half - 20) - half + 10;
+            if (wx * wx + wz * wz < 24 * 24) continue;
+            if (wx * wx + (wz + half - 14) * (wz + half - 14) < 16 * 16 || wx * wx + (wz - half + 3) * (wz - half + 3) < 12 * 12) continue;
+            if (k.get(wx, 0, wz) != Material.AIR) continue;
+            int kind = made % 3;
+            made++;
+            if (kind == 0) {                                  // 斷劍：劍身、護手、劍柄、劍首
+                int bl = 6 + r.nextInt(6);
+                for (int y = 0; y < bl; y++) { k.set(wx, y, wz, Material.IRON_BLOCK); if (y > 1 && y < bl - 1) k.set(wx + 1, y, wz, y % 3 == 0 ? Material.IRON_BLOCK : Material.AIR); }
+                k.set(wx, bl, wz, Material.IRON_BARS);
+                for (int g = -2; g <= 2; g++) k.set(wx + g, bl - 3 < 2 ? 2 : bl - 3, wz, g == 0 ? Material.GOLD_BLOCK : Material.CUT_COPPER);
+                k.set(wx, 0, wz + 1, Material.COBBLESTONE); k.set(wx, 0, wz - 1, Material.COBBLESTONE);
+            } else if (kind == 1) {                           // 裂開的圓盾（垂直立著）
+                boolean alongX = r.nextBoolean();
+                for (int a = -3; a <= 3; a++) for (int b2 = 0; b2 <= 6; b2++) {
+                    double d = Math.sqrt(a * a + (b2 - 3) * (b2 - 3));
+                    if (d > 3.3 || (a == 1 && b2 > 3) || (a == -1 && b2 < 3 && b2 > 1 && r.nextInt(3) == 0)) continue;     // 裂縫
+                    Material m = d < 1.2 ? Material.IRON_BLOCK : (d > 2.4 ? Material.DARK_OAK_PLANKS : Material.SPRUCE_PLANKS);
+                    k.set(alongX ? wx + a : wx, b2, alongX ? wz : wz + a, m);
+                }
+            } else {                                          // 斜插的長矛
+                double ang = r.nextDouble() * Math.PI * 2;
+                for (int j = 0; j < 12; j++) {
+                    int px = wx + (int) Math.round(Math.cos(ang) * j * 0.5), pz = wz + (int) Math.round(Math.sin(ang) * j * 0.5), py = j;
+                    k.set(px, py, pz, j > 9 ? Material.IRON_BLOCK : Material.DARK_OAK_FENCE);
+                }
+            }
         }
         lamps(k, half, h, Material.SEA_LANTERN, 16);
     }

@@ -141,6 +141,31 @@ def proportion(spec, leg, head, heads, wide=1.0, chains=()):
     return spec
 
 
+def broaden(spec, xs, legthick=1.3):
+    """加寬：xs 為各骨骼的左右放大倍率（以中線 x=8 為基準）；腿另外以各部件自身中心把粗細放大 legthick，站姿隨身體撐開。"""
+    new = []
+    for p in spec["parts"]:
+        pre = p[0].split("_")[0]
+        k = xs.get(pre, 1.0)
+        n, f, t, g = p[:4]
+        if pre.startswith("leg"):
+            cx, cz = (f[0] + t[0]) / 2, (f[2] + t[2]) / 2
+            ncx = 8 + (cx - 8) * k
+            hx, hz = (t[0] - f[0]) / 2 * legthick, (t[2] - f[2]) / 2 * legthick
+            q = (n, (ncx - hx, f[1], cz - hz), (ncx + hx, t[1], cz + hz), g)
+            if len(p) > 4:
+                ax, ang, o = p[4]; q = q + ((ax, ang, (8 + (o[0] - 8) * k, o[1], o[2])),)
+        else:
+            fn = lambda v: (8 + (v[0] - 8) * k, v[1], v[2])
+            q = (n, fn(f), fn(t), g)
+            if len(p) > 4:
+                ax, ang, o = p[4]; q = q + ((ax, ang, fn(o)),)
+        new.append(q)
+    spec["parts"] = new
+    spec["pivots"] = {b: (8 + (v[0] - 8) * xs.get(b, 1.0), v[1], v[2]) for b, v in spec["pivots"].items()}
+    return spec
+
+
 import random
 
 
@@ -530,12 +555,13 @@ def _fen():
     ex = []
     for i in range(20):    # 符文與舊傷沿著身側
         z = -70 + i * 11
-        ex.append(P(f"body_xrR{i}", (50.4, 90 + (i % 4) * 9, z), (51.4, 104 + (i % 3) * 8, z + 3), "rune"))
-        ex.append(P(f"body_xrL{i}", (-32.4, 92 + (i % 3) * 10, z + 5), (-31.4, 106 + (i % 4) * 7, z + 8), "rune" if i % 3 else "scar"))
+        ex.append(P(f"body_xrR{i}", (35.6, 90 + (i % 4) * 9, z), (36.6, 104 + (i % 3) * 8, z + 3), "rune"))
+        ex.append(P(f"body_xrL{i}", (-20.6, 92 + (i % 3) * 10, z + 5), (-19.6, 106 + (i % 4) * 7, z + 8), "rune" if i % 3 else "scar"))
     for i in range(10):    # 肩頸冰霜結晶
         ex.append(P(f"head_xic{i}", (-28 + i * 6, 150 + (i % 3) * 4, -90 - (i % 2) * 6), (-24 + i * 6, 166 + (i % 4) * 5, -86 - (i % 2) * 6), "ice"))
     sp["parts"] = sp["parts"] + ex
-    return proportion(sp, 1.32, 0.84, ["head", "jaw"], wide=1.1, chains=["chain"])
+    proportion(sp, 1.32, 0.84, ["head", "jaw"], chains=["chain"])
+    return broaden(sp, {"body": 1.65, "legFL": 1.65, "legFR": 1.65, "legBL": 1.65, "legBR": 1.65, "head": 1.3, "jaw": 1.3, "chain": 1.3, "tail": 1.2})
 
 
 B["fenrir"] = _fen()
