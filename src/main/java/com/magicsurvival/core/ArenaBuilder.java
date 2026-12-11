@@ -515,7 +515,13 @@ public final class ArenaBuilder {
         // 沼澤巨樹（紅樹林型）：三區配置。中央空地（半徑 18）不種；中環（18～30）疏樹、間距 ≥ 20，需要繞樹；外環（≥ 30）較密。
         // 每加一棵樹，都用「九頭蛇體積」做可達性檢查：首領能從出生點走遍主要通道，而且每個玩家站得到的位置都在首領攻擊範圍內，
         // 不合格的樹就不種。樹都向中央傾斜，樹冠與粗枝延伸到中央空地上方（離地 ≥ 28 格），封閉感來自頭頂而不擋路。
-        java.util.List<int[]> trees = planSwampTrees(r, half);
+        java.util.List<int[]> bones = new java.util.ArrayList<>();       // 蛇骨先決定位置：骨頭的肋骨有 4 格高，也算首領的障礙，要一起放進可達性檢查
+        for (int i = 0; i < 12; i++) {
+            int bx = r.nextInt(2 * half - 24) - half + 6, bz = r.nextInt(2 * half - 12) - half + 6;
+            if (bx * bx + bz * bz < 20 * 20 || Math.abs(bx + 5) > half - 8) continue;
+            bones.add(new int[]{bx, bz, 10});
+        }
+        java.util.List<int[]> trees = planSwampTrees(r, half, bones);
         for (int[] t : trees) swampTree(k, r, t[0], t[1], Math.atan2(-t[1], -t[0]), t[2] == 1);
         wallClimb(k, r, half);
         for (int i = 0; i < 16; i++) {                       // 泥沼的小土丘（高 1 格，走得上去）
@@ -537,9 +543,8 @@ public final class ArenaBuilder {
                 if (k.get(px, 0, pz) == Material.AIR) k.data(px, 0, pz, lg);
             }
         }
-        for (int i = 0; i < 12; i++) {                       // 巨大的蛇骨與骨堆（過往挑戰者）
-            int bx = r.nextInt(2 * half - 10) - half + 5, bz = r.nextInt(2 * half - 10) - half + 5;
-            if (bx * bx + bz * bz < 20 * 20) continue;
+        for (int[] bn : bones) {                             // 巨大的蛇骨與骨堆（過往挑戰者）
+            int bx = bn[0], bz = bn[1];
             for (int j = 0; j < 10; j++) { k.set(bx + j, 0, bz, Material.BONE_BLOCK); if (j % 2 == 0) for (int y = 1; y <= 4; y++) k.set(bx + j, y, bz, Material.BONE_BLOCK); }
         }
         scatter(k, half, Material.PODZOL, new Material[]{Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM, Material.FERN}, 34);
@@ -588,8 +593,11 @@ public final class ArenaBuilder {
     private static final double REACH = 13;               // 首領的攻擊範圍（身體中心到玩家）
 
     /** 規劃樹的位置，並保證可達性（見 hydra()）。 */
-    static java.util.List<int[]> planSwampTrees(Random r, int half) {
+    static java.util.List<int[]> planSwampTrees(Random r, int half, java.util.List<int[]> bones) {
         java.util.List<int[]> out = new java.util.ArrayList<>();
+        java.util.List<int[]> cand = new java.util.ArrayList<>(bones);       // 骨頭一根一根加，造成死路的就拿掉（直接修改傳入的清單）
+        bones.clear();
+        for (int[] b : cand) { bones.add(b); if (!reachable(out, half, bones)) bones.remove(bones.size() - 1); }
         int mid = 0;
         // 邊緣一圈：貼著四周牆壁的樹，強烈向內傾斜，枝葉越過戰場上方，形成包圍的叢林牆
         for (int side = 0; side < 4; side++) {
@@ -600,7 +608,7 @@ public final class ArenaBuilder {
                 for (int[] o : out) if (Math.hypot(o[0] - tx, o[1] - tz) < 11) far = false;
                 if (!far) continue;
                 out.add(new int[]{tx, tz, 1});
-                if (!reachable(out, half)) out.remove(out.size() - 1);
+                if (!reachable(out, half, bones)) out.remove(out.size() - 1);
             }
         }
         for (int[] cn : new int[][]{{-half + 6, -half + 6}, {half - 7, -half + 6}, {-half + 6, half - 7}, {half - 7, half - 7}}) {     // 四個角落：補上角落的枝葉與陰影
@@ -609,7 +617,7 @@ public final class ArenaBuilder {
             for (int[] o : out) if (Math.hypot(o[0] - cn[0], o[1] - cn[1]) < 9) far = false;
             if (!far) continue;
             out.add(new int[]{cn[0], cn[1], 1});
-            if (!reachable(out, half)) out.remove(out.size() - 1);
+            if (!reachable(out, half, bones)) out.remove(out.size() - 1);
         }
         for (int tries = 0; tries < 700 && out.size() < 28; tries++) {
             boolean midZone = mid < 8 && tries < 350;
@@ -618,18 +626,26 @@ public final class ArenaBuilder {
             int tx = (int) Math.round(Math.cos(ang) * d), tz = (int) Math.round(Math.sin(ang) * d);
             if (Math.abs(tx) > half - 10 || Math.abs(tz) > half - 10) continue;
             if (tx * tx + (tz + half - 12) * (tz + half - 12) < 18 * 18 || tx * tx + (tz - half + 3) * (tz - half + 3) < 14 * 14) continue;
+            boolean onBone = false;
+            for (int[] b : bones) if (rectDist(b, tx, tz) < TREE_R + 2) onBone = true;
+            if (onBone) continue;
             double gap = midZone ? 20 : 13;
             boolean far = true;
             for (int[] o : out) if (Math.hypot(o[0] - tx, o[1] - tz) < gap) far = false;
             if (!far) continue;
             out.add(new int[]{tx, tz, 0});
-            if (!reachable(out, half)) { out.remove(out.size() - 1); continue; }
+            if (!reachable(out, half, bones)) { out.remove(out.size() - 1); continue; }
             if (midZone) mid++;
         }
         return out;
     }
 
-    private static boolean reachable(java.util.List<int[]> trees, int half) {
+    private static double rectDist(int[] b, double x, double z) {
+        double dx = Math.max(Math.max(b[0] - x, 0), x - (b[0] + b[2] - 1)), dz = Math.abs(z - b[1]);
+        return Math.hypot(dx, dz);
+    }
+
+    private static boolean reachable(java.util.List<int[]> trees, int half, java.util.List<int[]> bones) {
         int n = 2 * half + 1;
         boolean[][] free = new boolean[n][n], walk = new boolean[n][n];
         for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) {
@@ -643,6 +659,14 @@ public final class ArenaBuilder {
                     double dd = Math.hypot(x - half - t[0], z - half - t[1]);
                     if (dd <= TREE_R + BOSS_R) free[x][z] = false;
                     if (dd <= TREE_R) walk[x][z] = false;
+                }
+        }
+        for (int[] b : bones) {
+            for (int x = Math.max(0, b[0] + half - BOSS_R - 2); x <= Math.min(n - 1, b[0] + b[2] + half + BOSS_R + 1); x++)
+                for (int z = Math.max(0, b[1] + half - BOSS_R - 2); z <= Math.min(n - 1, b[1] + half + BOSS_R + 2); z++) {
+                    double dd = rectDist(b, x - half, z - half);
+                    if (dd <= 1.5 + BOSS_R) free[x][z] = false;
+                    if (dd <= 1.5) walk[x][z] = false;
                 }
         }
         int sx = half, sz = -half + 12 + half;

@@ -382,7 +382,8 @@ public class DungeonService implements Listener {
         if (near == null || nd < reach * reach) { stuckTicks = 0; stuckAt = bl.clone(); return; }
         if (stuckAt == null || stuckAt.distanceSquared(bl) > 0.6 * 0.6) { stuckAt = bl.clone(); stuckTicks = 0; return; }
         stuckTicks += 4;
-        if (stuckTicks < 80) return;
+        if (stuckTicks < 200) return;       // 10 秒：條件刻意放嚴，只當最後一道保險
+        plugin.getLogger().warning("[副本] " + bossId + " 在 (" + bl.getBlockX() + ", " + bl.getBlockY() + ", " + bl.getBlockZ() + ") 卡住超過 10 秒，已挪開；請檢查該處地形。");
         stuckTicks = 0;
         double dx = near.getLocation().getX() - bl.getX(), dz = near.getLocation().getZ() - bl.getZ();
         double len = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
