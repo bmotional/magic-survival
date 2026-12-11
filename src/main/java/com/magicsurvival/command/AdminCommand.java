@@ -22,7 +22,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect", "dummy", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
+            "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
 
     private final MagicSurvivalPlugin plugin;
@@ -240,6 +240,11 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 at.setY(p.getLocation().getY() + 1);
                 plugin.wild().spawn(com.magicsurvival.core.WildService.get(a[1]), at, f);
                 msg(s, "已生成 " + com.magicsurvival.core.WildService.get(a[1]).name() + "。", NamedTextColor.GREEN);
+            }
+            case "wildstat" -> {
+                double dist = 100;
+                if (a.length > 1) { try { dist = Math.max(0, Double.parseDouble(a[1])); } catch (NumberFormatException ex) { } }
+                for (String line : plugin.wild().report(dist)) msg(s, line, NamedTextColor.AQUA);
             }
             case "mobclear" -> msg(s, "已清除 " + plugin.wild().clearAll() + " 隻野外魔物。", NamedTextColor.GREEN);
             case "die" -> {

@@ -358,24 +358,65 @@ public final class WildService implements Listener {
         e.getDrops().clear();
         e.setDroppedExp(0);
         Location at = e.getEntity().getLocation();
-        double f = lv.factor;
-        switch (lv.def.tier()) {
+        int[] dr = rollDrops(lv.def.tier(), lv.factor);
+        dropItem(at, "gold", dr[0]);
+        dropItem(at, "low", dr[1]);
+        dropItem(at, "mid", dr[2]);
+        dropItem(at, "high", dr[3]);
+    }
+
+    /** 一次擊殺的掉落：{金幣, 低階石, 中階石, 高階石}。實際掉落與 /ms wildstat 的模擬共用這一份。 */
+    private int[] rollDrops(Tier t, double f) {
+        int gold = 0, low = 0, mid = 0, high = 0;
+        switch (t) {
             case WHITE -> {
-                dropItem(at, "gold", (int) Math.max(1, Math.round(between(1, 3) * f)));
-                if (rng.nextDouble() < 0.25) dropItem(at, "low", 1);
+                gold = (int) Math.max(1, Math.round(between(1, 3) * f));
+                if (rng.nextDouble() < 0.25) low = 1;
             }
             case BLUE -> {
-                dropItem(at, "gold", (int) Math.max(1, Math.round(between(3, 6) * f)));
-                if (rng.nextDouble() < 0.60) dropItem(at, "low", between(1, 2));
-                if (rng.nextDouble() < 0.08) dropItem(at, "mid", 1);
+                gold = (int) Math.max(1, Math.round(between(3, 6) * f));
+                if (rng.nextDouble() < 0.60) low = between(1, 2);
+                if (rng.nextDouble() < 0.08) mid = 1;
             }
             case RARE -> {
-                dropItem(at, "gold", (int) Math.max(1, Math.round(between(10, 18) * f)));
-                dropItem(at, "low", between(2, 4));
-                if (rng.nextDouble() < 0.40) dropItem(at, "mid", between(1, 2));
-                if (rng.nextDouble() < 0.03) dropItem(at, "high", 1);
+                gold = (int) Math.max(1, Math.round(between(10, 18) * f));
+                low = between(2, 4);
+                if (rng.nextDouble() < 0.40) mid = between(1, 2);
+                if (rng.nextDouble() < 0.03) high = 1;
             }
         }
+        return new int[]{gold, low, mid, high};
+    }
+
+    /** 模擬統計：在離出生點 dist 格處，各階生成比例與每隻的平均掉落。 */
+    public java.util.List<String> report(double dist) {
+        int n = 20000;
+        double f = Math.min(3.0, 1.0 + dist / 600.0);
+        int[] cnt = new int[3];
+        for (int i = 0; i < n; i++) cnt[rollTier(dist).ordinal()]++;
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add(String.format("距離 %.0f 格（倍率 ×%.2f）　生成比例：白 %.1f%%　藍 %.1f%%　稀有 %.1f%%",
+                dist, f, cnt[0] * 100.0 / n, cnt[1] * 100.0 / n, cnt[2] * 100.0 / n));
+        String[] nm = {"白怪", "藍怪", "稀有怪"};
+        for (Tier t : Tier.values()) {
+            double[] sum = new double[4];
+            for (int i = 0; i < n; i++) {
+                int[] d = rollDrops(t, f);
+                for (int k = 0; k < 4; k++) sum[k] += d[k];
+            }
+            out.add(String.format("%s 每隻平均：金幣 %.1f　低階石 %.2f　中階石 %.2f　高階石 %.3f", nm[t.ordinal()],
+                    sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n));
+        }
+        double mix = 0, mixLow = 0;
+        for (Tier t : Tier.values()) {
+            double w = cnt[t.ordinal()] / (double) n;
+            double g = 0, l = 0;
+            for (int i = 0; i < 4000; i++) { int[] d = rollDrops(t, f); g += d[0]; l += d[1]; }
+            mix += w * g / 4000;
+            mixLow += w * l / 4000;
+        }
+        out.add(String.format("綜合每殺 100 隻：金幣約 %.0f　低階石約 %.0f", mix * 100, mixLow * 100));
+        return out;
     }
 
     /** 撿起掉落的金幣與魔法石：直接進帳號，不佔背包格。 */
