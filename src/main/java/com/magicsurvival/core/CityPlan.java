@@ -135,7 +135,9 @@ public final class CityPlan {
                     put(x, FLOOR, z, "WATER");
                 } else if (r <= 6.4) {
                     put(x, FLOOR, z, "QUARTZ_BLOCK");
-                    put(x, FLOOR + 1, z, "QUARTZ_BLOCK");
+                    // 四個方向留 3 格寬的缺口，池緣只有一格高，掉進水池的人跳一下就能爬出來
+                    boolean gap = (Math.abs(x) <= 1 && Math.abs(z) >= 4) || (Math.abs(z) <= 1 && Math.abs(x) >= 4);
+                    if (!gap) put(x, FLOOR + 1, z, "QUARTZ_BLOCK");
                 }
             }
         }
@@ -148,7 +150,7 @@ public final class CityPlan {
         put(-1, FLOOR + 6, 0, "SEA_LANTERN");
         put(0, FLOOR + 6, 0, "SEA_LANTERN");
         // 水池邊緣四個方向的燈
-        int[][] d = {{0, 6}, {0, -6}, {6, 0}, {-6, 0}};
+        int[][] d = {{2, 6}, {-2, 6}, {2, -6}, {-2, -6}, {6, 2}, {6, -2}, {-6, 2}, {-6, -2}};
         for (int[] q : d) put(q[0], FLOOR + 2, q[1], "LANTERN", "[hanging=false]");
         // 噴泉外圈魔法陣標記：紫水晶環
         for (int i = 0; i < 16; i++) {

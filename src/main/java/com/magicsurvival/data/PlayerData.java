@@ -217,9 +217,9 @@ public class PlayerData {
         gold = c.getLong("gold", 0);
         freeGemUsed = c.getBoolean("gem.freeUsed", false);
         activeAltar = c.getString("altar.active", "");
-        hp = Math.min(maxHp(), c.getDouble("hp", maxHp()));
-        mana = Math.min(maxMana(), c.getDouble("mana", maxMana()));
-        if (hp <= 0) hp = maxHp();
+        // 天賦還沒讀進來，這裡不能用 maxHp()／maxMana() 去夾，否則血量會被夾成基礎值 20
+        hp = c.getDouble("hp", 1e9);
+        mana = c.getDouble("mana", 1e9);
         bossKills.clear();
         bossKills.addAll(c.getStringList("progress.boss-kills"));
         questsDone = c.getInt("progress.quests-done", 0);
@@ -235,6 +235,7 @@ public class PlayerData {
             for (String k : c.getConfigurationSection("talents").getKeys(false)) talents.put(k, c.getInt("talents." + k));
         }
         xpSpent = talentPointsUsed();
+        if (hp <= 0) hp = maxHp();
         hp = Math.min(maxHp(), hp);
         mana = Math.min(maxMana(), mana);
     }
