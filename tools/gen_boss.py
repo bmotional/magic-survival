@@ -209,9 +209,9 @@ def build(bid, spec):
     rig = []
     for bone, els in bones.items():
         m = {**game, "elements": els}
-        json.dump(m, open(os.path.join(PACK, "models", "item", f"boss_{bid}_{bone}.json"), "w"), indent=1)
-        json.dump({"model": {"type": "minecraft:model", "model": f"magicsurvival:item/boss_{bid}_{bone}"}},
-                  open(os.path.join(PACK, "items", f"boss_{bid}_{bone}.json"), "w"), indent=1)
+        json.dump(m, open(os.path.join(PACK, "models", "item", f"boss_{bid}_{bone.lower()}.json"), "w"), indent=1)
+        json.dump({"model": {"type": "minecraft:model", "model": f"magicsurvival:item/boss_{bid}_{bone.lower()}"}},
+                  open(os.path.join(PACK, "items", f"boss_{bid}_{bone.lower()}.json"), "w"), indent=1)
         pv = spec.get("pivots", {}).get(bone, (8, 8 - Y_OFF, 8))
         rig.append({"bone": bone, "pivot": [(pv[0] - 8) / 16, (pv[1] + Y_OFF - 8) / 16, (pv[2] - 8) / 16]})
     rd = os.path.join(ROOT, "src", "main", "resources", "bossrig")

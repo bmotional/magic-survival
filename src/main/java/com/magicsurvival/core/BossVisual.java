@@ -95,7 +95,7 @@ public final class BossVisual {
                 var pv = o.getAsJsonArray("pivot");
                 Vector3f pivot = new Vector3f(pv.get(0).getAsFloat(), pv.get(1).getAsFloat(), pv.get(2).getAsFloat());
                 ItemDisplay disp = mob.getWorld().spawn(mob.getLocation(), ItemDisplay.class, e -> {
-                    e.setItemStack(stack("boss_" + bossId + "_" + bn));
+                    e.setItemStack(stack("boss_" + bossId + "_" + bn.toLowerCase()));
                     e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                     e.setBrightness(new Display.Brightness(14, 14));
                     e.setTeleportDuration(2);
