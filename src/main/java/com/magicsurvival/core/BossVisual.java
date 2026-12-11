@@ -135,6 +135,13 @@ public final class BossVisual {
         if (timer == null || timer.isCancelled()) timer = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickAll(plugin), 1L, 1L);
     }
 
+    /** 野外魔物：原版 AI 的身體朝向會落後視線，所以有目標時直接面向目標。 */
+    public static void attachWild(MagicSurvivalPlugin plugin, Mob mob, String modelId, double scale) {
+        attach(plugin, mob, modelId, scale, 0);
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e != null) e.wild = true;
+    }
+
     /** 觸發動作：melee（單手揮擊）、slam（雙手高舉重擊）、rock（單手投擲）、charge（低頭衝撞）。 */
     public static void act(Mob mob, String action) {
         if (mob == null) return;
@@ -182,7 +189,7 @@ public final class BossVisual {
         /** 武器平常的傾斜（刃頭朝前），避免直立的武器穿進前臂。 */
         double base = -0.9;
         double drop = 0;
-        boolean flier = false;
+        boolean flier = false, wild = false;
         final Map<String, Bone> byName = new HashMap<>();
 
         Entry(MagicSurvivalPlugin plugin, Mob mob, List<Bone> bones, float s, float lift) {
@@ -213,6 +220,11 @@ public final class BossVisual {
             for (Bone b : bones) if (!b.disp.isInsideVehicle()) mob.addPassenger(b.disp);
 
             double yy = l.getYaw();
+            if (wild && mob.getTarget() != null) {
+                Location tl = mob.getTarget().getLocation();
+                double tx = tl.getX() - l.getX(), tz = tl.getZ() - l.getZ();
+                if (tx * tx + tz * tz > 0.04) yy = Math.toDegrees(Math.atan2(-tx, tz));
+            }
             if (Double.isNaN(yawAcc)) yawAcc = yy;
             double diff = ((yy - yawAcc) % 360 + 540) % 360 - 180;
             yawAcc += diff * 0.35;

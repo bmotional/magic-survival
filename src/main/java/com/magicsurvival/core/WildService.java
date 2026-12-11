@@ -63,7 +63,7 @@ public final class WildService implements Listener {
         add(new Def("thunder_bird", "雷羽鳥", Tier.BLUE, "lightning", EntityType.PHANTOM, 0.9, 22, 3.0, "飛行俯衝"));
         // 自製骨架模型：body 只是隱形的本體（決定判定框與行走 AI），外觀由 model 的骨架模型負責
         add(new Def("rock_beast", "裂岩甲獸", Tier.BLUE, "earth", EntityType.RAVAGER, 0.62, 30, 2.6, "厚甲四足獸，近戰衝撞", "rockbeast", 1.0));
-        add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.SPIDER, 0.9, 20, 2.0, "撲咬並使人中毒（持續傷害）", "bogtoad", 1.0));
+        add(new Def("bog_toad", "瘴沼蟾", Tier.BLUE, "poison", EntityType.SPIDER, 0.9, 20, 2.6, "撲咬（有基礎傷害）並使人中毒", "bogtoad", 1.0));
         add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.0, 110, 4.0, "火焰環、血量一半時召喚炎蜥"));
     }
 
@@ -240,7 +240,7 @@ public final class WildService implements Listener {
             var kb = le.getAttribute(Attribute.ATTACK_KNOCKBACK);
             if (kb != null) kb.setBaseValue(1.5);
         }
-        if (d.model() != null && le instanceof Mob vm) BossVisual.attach(plugin, vm, d.model(), d.vis());
+        if (d.model() != null && le instanceof Mob vm) BossVisual.attachWild(plugin, vm, d.model(), d.vis());
         NamedTextColor tc = d.tier() == Tier.RARE ? NamedTextColor.GOLD : d.tier() == Tier.BLUE ? NamedTextColor.AQUA : NamedTextColor.WHITE;
         Component name = Component.text((d.element().isEmpty() ? "" : "【" + Elements.name(d.element()) + "】") + d.name(), tc);
         le.customName(name);
@@ -388,14 +388,16 @@ public final class WildService implements Listener {
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
         if ("frost_walker".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true, true));
-        if ("bog_toad".equals(id)) poison(vp, v * 0.25);
+        if ("bog_toad".equals(id)) poison(vp, v * 0.4);
         return v;
     }
 
-    /** 毒：每秒一次、共 4 次的持續傷害（每次 = 單次命中的 25%）；中毒期間再被咬不會疊加。 */
+    /** 毒：每秒一次、共 4 次的持續傷害（每次 = 單次命中的 40%，另有命中當下的基礎傷害）；中毒期間再被咬不會疊加。 */
     private void poison(Player p, double perTick) {
         if (p.hasPotionEffect(PotionEffectType.POISON)) return;
         p.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 90, 0, false, true, true));
+        p.sendActionBar(Component.text("中毒！", NamedTextColor.DARK_GREEN));
+        p.playSound(p.getLocation(), Sound.ENTITY_SPIDER_HURT, 0.8f, 0.6f);
         new org.bukkit.scheduler.BukkitRunnable() {
             int n = 0;
             @Override public void run() {
