@@ -536,12 +536,6 @@ public class DungeonService implements Listener {
                 pp.spawnParticle(org.bukkit.Particle.WHITE_ASH, pp.getLocation().add(0, 5, 0), 60, 12, 5, 12, 0.0);
             }
         }
-        if (bossId.equals("hydra")) {      // 沼澤的毒霧：貼地低處的淡綠霧（只有自己看得到）。明亮的螢綠色保留給之後的毒氣危險，氛圍用偏灰的綠
-            for (Player pp : in) {
-                pp.spawnParticle(org.bukkit.Particle.DUST, pp.getLocation().add(0, 1.0, 0), 70, 15, 1.6, 15, 0, new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(96, 150, 84), 4f));
-                pp.spawnParticle(org.bukkit.Particle.DUST, pp.getLocation().add(0, 5, 0), 30, 15, 3.0, 15, 0, new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(70, 118, 76), 3f));
-            }
-        }
         if (bossId.equals("harpy")) {     // 雨（九頭蛇改用沼澤生態域的真實降雨，不再手動補粒子與雨聲）（粒子；虛空世界的生態域下雨天氣可能看不到）
             for (Player pp : in) {
                 if (dirTick % 12 == 0) pp.playSound(pp.getLocation(), org.bukkit.Sound.WEATHER_RAIN, 0.7f, 1.0f);

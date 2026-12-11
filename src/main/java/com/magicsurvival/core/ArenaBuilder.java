@@ -716,14 +716,18 @@ public final class ArenaBuilder {
         }
         for (int[] c : clumps) {                             // 不規則的寬冠，最低一層不低於 21 格
             int rad = c[3];
+            java.util.List<int[]> holes = new java.util.ArrayList<>();
+            for (int hn = r.nextInt(3); hn > 0; hn--) holes.add(new int[]{c[0] + r.nextInt(rad + 1) - rad / 2, c[2] + r.nextInt(rad + 1) - rad / 2, 1 + r.nextInt(2)});
             for (int dy = -1; dy <= 4; dy++) {
                 int rr = dy < 0 ? rad - 3 : dy < 2 ? rad : dy == 2 ? rad - 2 : dy == 3 ? rad - 4 : Math.max(2, rad - 6);
                 if (rr < 1) continue;
                 for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) {
-                    if (dx * dx + dz * dz > rr * rr + r.nextInt(rr + 1) || r.nextInt(100) < 27) continue;
+                    if (dx * dx + dz * dz > rr * rr + r.nextInt(rr + 1) || r.nextInt(100) < 22) continue;
                     int ax = c[0] + dx, az = c[2] + dz;
-                    if (ax * ax + az * az < 15 * 15 && r.nextInt(100) < 88) continue;       // 場地中央上方留天窗：雨與雨聲才進得來
-                    if (ax * ax + az * az < 26 * 26 && r.nextInt(100) < 35) continue;        // 中環上方也多留縫隙
+                    if (ax * ax + az * az < 13 * 13 && r.nextInt(100) < 68) continue;       // 場地中央上方留天窗：雨與雨聲才進得來（稍微補回一些葉子）
+                    boolean hole = false;
+                    for (int[] ho : holes) if ((ax - ho[0]) * (ax - ho[0]) + (az - ho[1]) * (az - ho[1]) <= ho[2] * ho[2]) hole = true;
+                    if (hole) continue;                                                       // 一兩個小孔：淺淺透下雨與光線
                     int y = c[1] + dy;
                     if (y < 28) continue;
                     if (k.get(c[0] + dx, y, c[2] + dz) == Material.AIR) k.data(c[0] + dx, y, c[2] + dz, r.nextInt(3) == 0 ? lb : la);
