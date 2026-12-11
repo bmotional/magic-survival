@@ -371,7 +371,7 @@ public final class WildService implements Listener {
     /** 每隻的預算（等值低階石，距離倍率 ×1 時）。調這裡就全局重算。 */
     private double budget(Tier t) {
         String k = "wild.budget." + t.name().toLowerCase();
-        return plugin.getConfig().getDouble(k, switch (t) { case WHITE -> 0.35; case BLUE -> 1.8; case RARE -> 11.0; });
+        return plugin.getConfig().getDouble(k, switch (t) { case WHITE -> 0.14; case BLUE -> 0.72; case RARE -> 4.4; });
     }
 
     /** 預算分配比例 {低, 中, 高}。 */
