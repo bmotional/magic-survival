@@ -145,8 +145,10 @@ public class CityBuilder implements Listener {
                     if (dist > SPIRIT_RADIUS - 1.5 && (x + z) % 5 == 0) w.getBlockAt(x, 65, z).setType(org.bukkit.Material.SOUL_LANTERN, false);
                 }
             }
-            w.getBlockAt(0, 65, 0).setType(org.bukkit.Material.SOUL_CAMPFIRE, false);
+            w.getBlockAt(4, 65, 4).setType(org.bukkit.Material.SOUL_LANTERN, false);
         }
+        // 舊版放過營火在出生點，會燒到人：清掉
+        if (w.getBlockAt(0, 65, 0).getType() == org.bukkit.Material.SOUL_CAMPFIRE) w.getBlockAt(0, 65, 0).setType(org.bukkit.Material.AIR, false);
         return w;
     }
 
