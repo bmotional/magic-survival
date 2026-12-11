@@ -280,9 +280,15 @@ public final class DeathService implements Listener {
         }
         p.closeInventory();
         p.setItemOnCursor(null);
+        java.util.List<ItemStack> gems = new java.util.ArrayList<>();
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it != null && Gems.is(it)) gems.add(it.clone());
+        }
         p.getInventory().clear();
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         MagicCircle.giveIfMissing(p);
+        // 技能寶石帶進靈界（保管檔裡的原件在出靈界時會整個取代背包，所以不會多出來）
+        for (ItemStack g : gems) p.getInventory().addItem(g);
         d.spirit = true;
         d.spiritTotal = quota(d);
         d.spiritLeft = d.spiritTotal;
@@ -308,7 +314,7 @@ public final class DeathService implements Listener {
         p.teleport(spiritSpawn());
         p.showTitle(Title.title(Component.text("你進入了靈界", NamedTextColor.DARK_PURPLE),
                 Component.text("擊殺 " + d.spiritLeft + " 隻亡魂才能回到主城（或等人救你）", NamedTextColor.GRAY)));
-        p.sendMessage(Component.text("靈界：只有魔法陣跟著你，其他物品都安全保管。殺滿亡魂回主城（損失 10% 金幣），或等隊友救你。", NamedTextColor.LIGHT_PURPLE));
+        p.sendMessage(Component.text("靈界：魔法陣和技能寶石跟著你，其他物品都安全保管。殺滿亡魂回主城（損失 10% 金幣），或等隊友救你。", NamedTextColor.LIGHT_PURPLE));
     }
 
     private Location spiritSpawn() {
@@ -777,7 +783,6 @@ public final class DeathService implements Listener {
                 }
                 if (d.spiritLeft <= 0) d.spiritLeft = Math.max(1, quota(d));
                 if (d.spiritTotal <= 0) d.spiritTotal = d.spiritLeft;
-                p.getInventory().clear();
                 MagicCircle.giveIfMissing(p);
                 p.teleport(spiritSpawn());
                 p.sendMessage(Component.text("你還在靈界，還需擊殺 " + d.spiritLeft + " 隻。", NamedTextColor.LIGHT_PURPLE));

@@ -357,6 +357,10 @@ public class GameMenus implements Listener {
 
     /** 右鍵寶石：升級、購買輔助、啟用／停用輔助。 */
     public void openGem(Player p, String uid) {
+        if (plugin.death().inSpirit(p)) {
+            p.sendMessage(Component.text("在靈界不能升級或改裝寶石，回到主城再處理。", NamedTextColor.GRAY));
+            return;
+        }
         PlayerData d = plugin.data().get(p);
         int slot = slotOfGem(p, uid);
         if (d == null || slot < 0) return;
