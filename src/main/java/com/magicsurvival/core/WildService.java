@@ -106,6 +106,23 @@ public final class WildService implements Listener {
         }
     }
 
+    /** 野外魔物只攻擊玩家：不互相鎖定、不互相傷害（例如狼本來會咬骷髏）。 */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onTarget(org.bukkit.event.entity.EntityTargetLivingEntityEvent e) {
+        if (!isWild(e.getEntity()) || e.getTarget() == null) return;
+        if (!(e.getTarget() instanceof Player)) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMobVsMob(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (e.getEntity() instanceof Player || !isWild(e.getEntity())) return;
+        Entity src = e.getDamager();
+        if (src instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Entity sh) src = sh;
+        if (!(src instanceof Player) && !(src instanceof org.bukkit.entity.Projectile) && src != null && !src.getType().equals(EntityType.PLAYER)) {
+            e.setCancelled(true);
+        }
+    }
+
     // ------------------------------------------------------------ 生成
 
     private World mainWorld() {
