@@ -28,6 +28,15 @@ public class PlayerData {
     /** 開啟中的光環：技能代號 → 寶石等級。倒地、死亡、靈界時暫停（auraSuspended）。 */
     public final java.util.Map<String, Integer> auras = new java.util.LinkedHashMap<>();
     public boolean auraSuspended = false;
+    /** 詛咒：玩家在主城選的生效等級（0＝關閉）與關閉前的等級（方便一鍵重開）。 */
+    public int curseLevel = 0;
+    public int curseLast = 1;
+    public static final int CURSE_MAX = 8;
+    public static final String[] CURSE_NAMES = {"（無）", "冥影", "蝕心", "噬魂", "厄夜", "冥河", "塔爾塔羅斯", "諸神黃昏", "終焉"};
+    /** 詛咒等級上限：累計修為 ÷ 7（目前修為來源還在規劃，先用累計修為代替首領首殺修為）。 */
+    public int curseCap() { return Math.min(CURSE_MAX, xpTotal / 7); }
+    /** 實際生效的詛咒等級。 */
+    public int curseSel() { return Math.max(0, Math.min(curseLevel, curseCap())); }
     /** 防具護甲換成的減傷（0~0.25），由 ArmorService 定時更新，不存檔。 */
     public double armorReduction = 0.0;
     public int spiritLeft = 0;
@@ -112,6 +121,10 @@ public class PlayerData {
     }
     /** 抗性乘區：和減傷不同乘區，相乘計算。 */
     public double resistMult(String type) { return 1.0 - resist(type); }
+    /** 野外怪的詛咒會壓低抗性：先算裝備抗性（上限 75%），再扣詛咒點數，最低 −100%。 */
+    public double resistMult(String type, double curseMinus) {
+        return 1.0 - Math.max(-1.0, resist(type) - curseMinus);
+    }
     public double takenMult() { return Math.max(TAKEN_FLOOR, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult()); }
     public double cooldownMult() { return 1.0 - Math.min(0.6, 0.10 * tl("cooldown")); }
     /** 施放速度倍率（裝備、天賦、輔助寶石之後會加進來）。 */
@@ -184,6 +197,8 @@ public class PlayerData {
         spirit = c.getBoolean("spirit.on", false);
         spiritLeft = c.getInt("spirit.left", 0);
         spiritTotal = c.getInt("spirit.total", 0);
+        curseLevel = c.getInt("curse.level", 0);
+        curseLast = Math.max(1, c.getInt("curse.last", 1));
         auras.clear();
         for (String s : c.getStringList("aura.on")) {
             String[] a = s.split(":");
@@ -226,6 +241,8 @@ public class PlayerData {
         c.set("spirit.on", spirit);
         c.set("spirit.left", spiritLeft);
         c.set("spirit.total", spiritTotal);
+        c.set("curse.level", curseLevel);
+        c.set("curse.last", curseLast);
         java.util.List<String> al = new java.util.ArrayList<>();
         for (var e : auras.entrySet()) al.add(e.getKey() + ":" + e.getValue());
         c.set("aura.on", al);

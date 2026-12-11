@@ -20,7 +20,7 @@ import java.util.List;
 
 /** /ms（管理）、/element（選元素）、/circle（重領魔法陣）。 */
 public class AdminCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> SUBS = List.of("armor", "craftstone", 
+    private static final List<String> SUBS = List.of("armor", "craftstone", "curse", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
@@ -343,6 +343,14 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 }
                 gp.getInventory().addItem(com.magicsurvival.core.Gems.create(a[1]));
                 msg(s, "已給你一顆 " + com.magicsurvival.core.Skills.get(a[1]).name() + " 寶石。", NamedTextColor.GREEN);
+            }
+            case "curse" -> {
+                Player t = target(s, a, 2);
+                if (t == null || a.length < 2) { msg(s, "用法：/ms curse <0-8> [玩家]（直接設定生效等級，不受主城與上限限制）", NamedTextColor.RED); return true; }
+                PlayerData d = plugin.data().get(t);
+                try { d.curseLevel = Math.max(0, Math.min(8, Integer.parseInt(a[1]))); } catch (NumberFormatException ex) { return true; }
+                if (d.curseLevel > 0) { d.curseLast = d.curseLevel; d.xpTotal = Math.max(d.xpTotal, d.curseLevel * 7); }
+                msg(s, t.getName() + " 的詛咒等級：" + d.curseLevel + "（上限 " + d.curseCap() + "）", NamedTextColor.GREEN);
             }
             case "armor" -> {
                 if (!(s instanceof Player ap) || a.length < 2) { msg(s, "用法：/ms armor <1-3>（給一整套該系列防具）", NamedTextColor.RED); return true; }

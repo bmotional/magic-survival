@@ -64,6 +64,7 @@ public final class WildService implements Listener {
     private static final class Live {
         Def def;
         double factor;
+        int curse;
         long nextRing;
         boolean summoned;
     }
@@ -132,6 +133,16 @@ public final class WildService implements Listener {
     /** 傷害隨距離只長一半（血量長得比傷害快），避免遠處變成一碰就死。 */
     private static double dmgFactor(double f) { return 1.0 + (f - 1.0) * 0.5; }
 
+    private int curseOfEntity(Entity e) {
+        Live lv = live.get(e.getUniqueId());
+        return lv == null ? 0 : lv.curse;
+    }
+
+    private int curseOf(Player p) {
+        PlayerData pd = plugin.data().get(p);
+        return pd == null ? 0 : pd.curseSel();
+    }
+
     private double factorAt(Location at) {
         Location sp = at.getWorld().getSpawnLocation();
         double dist = Math.hypot(at.getX() - sp.getX(), at.getZ() - sp.getZ());
@@ -156,12 +167,20 @@ public final class WildService implements Listener {
     }
 
     /** 在指定位置生成一隻魔物。factor＝距離加成（血量與傷害倍率）。 */
-    public LivingEntity spawn(Def d, Location at, double factor) {
+    public LivingEntity spawn(Def d, Location at, double factor) { return spawn(d, at, factor, 0); }
+
+    /** 詛咒每級：怪物生命 +10%、傷害 +12%；金幣 +35%、魔法石 +45%；抗性 −5 點。 */
+    private static double curseHp(int c) { return 1.0 + 0.10 * c; }
+    private static double curseDmg(int c) { return 1.0 + 0.12 * c; }
+    private static double curseGold(int c) { return 1.0 + 0.35 * c; }
+    private static double curseStone(int c) { return 1.0 + 0.45 * c; }
+
+    public LivingEntity spawn(Def d, Location at, double factor, int curse) {
         Entity e = at.getWorld().spawnEntity(at, d.body());
         if (!(e instanceof LivingEntity le)) { e.remove(); return null; }
         var pdc = e.getPersistentDataContainer();
         pdc.set(idKey, PersistentDataType.STRING, d.id());
-        pdc.set(dmgKey, PersistentDataType.DOUBLE, d.dmg() * dmgFactor(factor));
+        pdc.set(dmgKey, PersistentDataType.DOUBLE, d.dmg() * dmgFactor(factor) * curseDmg(curse));
         plugin.damage().markTarget(e);
         plugin.damage().setElement(e, d.element());
         e.setPersistent(false);
@@ -170,7 +189,7 @@ public final class WildService implements Listener {
         if (le.getEquipment() != null) le.getEquipment().clear();
         var sc = le.getAttribute(Attribute.SCALE);
         if (sc != null) sc.setBaseValue(d.scale());
-        double hp = d.hp() * factor;
+        double hp = d.hp() * factor * curseHp(curse);
         var mh = le.getAttribute(Attribute.MAX_HEALTH);
         if (mh != null) { mh.setBaseValue(hp); le.setHealth(hp); }
         if (e instanceof org.bukkit.entity.Zombie z) { z.setBaby(false); z.setShouldBurnInDay(false); }
@@ -188,6 +207,7 @@ public final class WildService implements Listener {
         Live lv = new Live();
         lv.def = d;
         lv.factor = factor;
+        lv.curse = curse;
         lv.nextRing = System.currentTimeMillis() + 5000;
         live.put(e.getUniqueId(), lv);
         return le;
@@ -220,7 +240,7 @@ public final class WildService implements Listener {
             if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
             int pack = d.id().equals("stone_wolf") ? 2 : 1;
             for (int i = 0; i < pack; i++) {
-                spawn(d, at.clone().add(rng.nextDouble() * 2 - 1, 0, rng.nextDouble() * 2 - 1), factorAt(at));
+                spawn(d, at.clone().add(rng.nextDouble() * 2 - 1, 0, rng.nextDouble() * 2 - 1), factorAt(at), curseOf(p));
             }
             return;
         }
@@ -276,7 +296,7 @@ public final class WildService implements Listener {
             lv.summoned = true;
             Def lizard = get("ember_lizard");
             for (int i = 0; i < 2; i++) {
-                spawn(lizard, k.getLocation().add(rng.nextDouble() * 4 - 2, 2, rng.nextDouble() * 4 - 2), lv.factor);
+                spawn(lizard, k.getLocation().add(rng.nextDouble() * 4 - 2, 2, rng.nextDouble() * 4 - 2), lv.factor, lv.curse);
             }
             k.getWorld().playSound(k.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1.5f, 0.7f);
         }
@@ -305,7 +325,7 @@ public final class WildService implements Listener {
                 if (p.getLocation().distanceSquared(c) > radius * radius) continue;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit) continue;
-                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * Elements.incoming("fire", pd.element) * pd.resistMult("fire");
+                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseDmg(lv.curse) * Elements.incoming("fire", pd.element) * pd.resistMult("fire", 0.05 * lv.curse);
                 plugin.stats().damage(p, dmg);
                 p.setFireTicks(60);
             }
@@ -321,7 +341,7 @@ public final class WildService implements Listener {
         Double dmg = damageOf(src);
         if (dmg == null) return -1;
         String el = plugin.damage().elementOf(src);
-        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el));
+        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el), 0.05 * curseOfEntity(src));
         if (plugin.damage().isBlurred(src)) v *= 0.6;       // 模糊：傷害 -40%
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
@@ -362,7 +382,7 @@ public final class WildService implements Listener {
         e.getDrops().clear();
         e.setDroppedExp(0);
         Location at = e.getEntity().getLocation();
-        int[] dr = rollDrops(lv.def.tier(), lv.factor);
+        int[] dr = rollDrops(lv.def.tier(), lv.factor, lv.curse);
         dropItem(at, "gold", dr[0]);
         dropItem(at, "low", dr[1]);
         dropItem(at, "mid", dr[2]);
@@ -402,10 +422,13 @@ public final class WildService implements Listener {
     }
 
     /** 一次擊殺的掉落：{金幣, 低階石, 中階石, 高階石}。實際掉落與 /ms wildstat 共用這一份。 */
-    private int[] rollDrops(Tier t, double f) {
-        double b = budget(t) * f;
-        double[] sh = shares(t);
-        int gold = Math.max(1, stochastic(goldBase(t) * f * (0.6 + rng.nextDouble() * 0.8)));
+    private int[] rollDrops(Tier t, double f) { return rollDrops(t, f, 0); }
+
+    private int[] rollDrops(Tier t, double f, int curse) {
+        double b = budget(t) * f * curseStone(curse);
+        double[] sh = shares(t).clone();
+        if (curse < 3 && sh[2] > 0) { sh[1] += sh[2]; sh[2] = 0; }      // 高階魔法石要詛咒 3 級以上才會掉
+        int gold = Math.max(1, stochastic(goldBase(t) * f * curseGold(curse) * (0.6 + rng.nextDouble() * 0.8)));
         return new int[]{gold, stochastic(b * sh[0] / VALUE_LOW), stochastic(b * sh[1] / VALUE_MID), stochastic(b * sh[2] / VALUE_HIGH)};
     }
 

@@ -187,7 +187,10 @@ public class GameMenus implements Listener {
                 + "　元素 ×" + fmt(d.elementMult()) + "　暴擊 " + fmt(d.critChance() * 100) + "% ×" + fmt(d.critMult()), NamedTextColor.GRAY));
         lines.add(t("受傷 ×" + fmt(d.takenMult()) + "　冷卻 ×" + fmt(d.cooldownMult()) + "　耗魔 ×" + fmt(d.manaCostMult())
                 + "　範圍 +" + fmt(d.rangeBonus()) + "　移速 +" + fmt(d.moveSpeedBonus() * 100) + "%", NamedTextColor.GRAY));
+        lines.add(t("詛咒：" + (d.curseSel() > 0 ? d.curseSel() + " 級「" + PlayerData.CURSE_NAMES[d.curseSel()] + "」" : "關閉")
+                + "　（上限 " + d.curseCap() + " 級）", d.curseSel() > 0 ? NamedTextColor.DARK_PURPLE : NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(p, "詛咒設定 ▶", NamedTextColor.DARK_PURPLE, "查看與調整詛咒等級（只能在主城調整）", 200, who -> openCurse(who)));
         for (String cat : Talents.CATEGORIES) {
             int used = 0;
             for (Talents.Def def : Talents.inCategory(cat)) used += d.tl(def.id());
@@ -316,6 +319,43 @@ public class GameMenus implements Listener {
         bs.add(btn(p, "防具與工藝石 ▶", NamedTextColor.GOLD, "買防具底子、工藝石頭，維修裝備", 200, who -> openArmorShop(who)));
         bs.add(btn(p, "魔法石兌換 ▶", NamedTextColor.AQUA, "初階、中階、高階魔法石互相兌換（雙向，收金幣手續費）", 200, who -> openExchange(who)));
         show(p, Component.text("寶石商人", NamedTextColor.GOLD), lines, bs, 2, null);
+    }
+
+    /** 詛咒設定：查看每級效果，只能在主城調整。 */
+    public void openCurse(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        boolean city = plugin.cityBuilder().isCity(p.getWorld());
+        int lv = d.curseSel();
+        int cap = d.curseCap();
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("詛咒：主世界野外魔物變強、你的抗性降低，換來更多金幣與魔法石。首領、副本、靈界、PvP 不受影響。", NamedTextColor.GRAY));
+        lines.add(t("目前：" + (lv > 0 ? lv + " 級「" + PlayerData.CURSE_NAMES[lv] + "」" : "關閉") + "　上限：" + cap + " 級（累計修為 ÷ 7）", NamedTextColor.LIGHT_PURPLE));
+        lines.add(t("每級：怪物生命 +10%、傷害 +12%；抗性 −5 點；金幣 +35%、魔法石 +45%。高階魔法石要 3 級以上。", NamedTextColor.GRAY));
+        if (lv > 0) {
+            lines.add(t("現在：怪物生命 +" + 10 * lv + "%、傷害 +" + 12 * lv + "%、抗性 −" + 5 * lv + "　金幣 ×" + fmt(1 + 0.35 * lv) + "、魔法石 ×" + fmt(1 + 0.45 * lv), NamedTextColor.YELLOW));
+        }
+        if (!city) lines.add(t("要回到主城才能調整。", NamedTextColor.RED));
+        List<ActionButton> bs = new ArrayList<>();
+        if (city) {
+            bs.add(btn(p, "降低 1 級", lv > 0 ? NamedTextColor.GREEN : NamedTextColor.GRAY, null, 150, who -> setCurse(who, d.curseSel() - 1)));
+            bs.add(btn(p, "提高 1 級", lv < cap ? NamedTextColor.GREEN : NamedTextColor.GRAY, null, 150, who -> setCurse(who, d.curseSel() + 1)));
+            bs.add(btn(p, lv > 0 ? "關閉詛咒" : "開啟（恢復 " + Math.min(d.curseLast, Math.max(1, cap)) + " 級）", lv > 0 ? NamedTextColor.RED : NamedTextColor.GREEN,
+                    null, 150, who -> setCurse(who, d.curseSel() > 0 ? 0 : Math.min(d.curseLast, d.curseCap()))));
+        }
+        show(p, Component.text("詛咒", NamedTextColor.DARK_PURPLE), lines, bs, 2, btn(p, "返回", NamedTextColor.GRAY, null, 200, who -> openTalents(who)));
+    }
+
+    private void setCurse(Player p, int level) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null || !plugin.cityBuilder().isCity(p.getWorld())) return;
+        int old = d.curseSel();
+        int nl = Math.max(0, Math.min(level, d.curseCap()));
+        if (old > 0) d.curseLast = old;
+        d.curseLevel = nl;
+        if (nl > 0) d.curseLast = nl;
+        p.sendMessage(t(nl > 0 ? "詛咒調整為 " + nl + " 級「" + PlayerData.CURSE_NAMES[nl] + "」。" : "詛咒已關閉。", NamedTextColor.LIGHT_PURPLE));
+        openCurse(p);
     }
 
     /** 防具商店：三個系列依累積修為開放；另有維修與便宜工藝石。 */
