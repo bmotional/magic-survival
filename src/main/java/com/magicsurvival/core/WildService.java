@@ -365,27 +365,42 @@ public final class WildService implements Listener {
         dropItem(at, "high", dr[3]);
     }
 
-    /** 一次擊殺的掉落：{金幣, 低階石, 中階石, 高階石}。實際掉落與 /ms wildstat 的模擬共用這一份。 */
+    /** 魔法石價值（以低階石為單位）。全伺服器唯一的換算率：低 1、中 10、高 50。 */
+    public static final double VALUE_LOW = 1, VALUE_MID = 10, VALUE_HIGH = 50;
+
+    /** 每隻的預算（等值低階石，距離倍率 ×1 時）。調這裡就全局重算。 */
+    private double budget(Tier t) {
+        String k = "wild.budget." + t.name().toLowerCase();
+        return plugin.getConfig().getDouble(k, switch (t) { case WHITE -> 0.35; case BLUE -> 1.8; case RARE -> 11.0; });
+    }
+
+    /** 預算分配比例 {低, 中, 高}。 */
+    private double[] shares(Tier t) {
+        return switch (t) {
+            case WHITE -> new double[]{1.0, 0.0, 0.0};
+            case BLUE -> new double[]{0.5, 0.5, 0.0};
+            case RARE -> new double[]{0.30, 0.55, 0.15};
+        };
+    }
+
+    private double goldBase(Tier t) {
+        String k = "wild.gold." + t.name().toLowerCase();
+        return plugin.getConfig().getDouble(k, switch (t) { case WHITE -> 2.0; case BLUE -> 4.5; case RARE -> 14.0; });
+    }
+
+    /** 期望值 e 轉成整數：整數部分保證給，小數部分用機率補。 */
+    private int stochastic(double e) {
+        int n = (int) Math.floor(e);
+        if (rng.nextDouble() < e - n) n++;
+        return n;
+    }
+
+    /** 一次擊殺的掉落：{金幣, 低階石, 中階石, 高階石}。實際掉落與 /ms wildstat 共用這一份。 */
     private int[] rollDrops(Tier t, double f) {
-        int gold = 0, low = 0, mid = 0, high = 0;
-        switch (t) {
-            case WHITE -> {
-                gold = (int) Math.max(1, Math.round(between(1, 3) * f));
-                if (rng.nextDouble() < 0.25) low = 1;
-            }
-            case BLUE -> {
-                gold = (int) Math.max(1, Math.round(between(3, 6) * f));
-                if (rng.nextDouble() < 0.60) low = between(1, 2);
-                if (rng.nextDouble() < 0.08) mid = 1;
-            }
-            case RARE -> {
-                gold = (int) Math.max(1, Math.round(between(10, 18) * f));
-                low = between(2, 4);
-                if (rng.nextDouble() < 0.40) mid = between(1, 2);
-                if (rng.nextDouble() < 0.03) high = 1;
-            }
-        }
-        return new int[]{gold, low, mid, high};
+        double b = budget(t) * f;
+        double[] sh = shares(t);
+        int gold = Math.max(1, stochastic(goldBase(t) * f * (0.6 + rng.nextDouble() * 0.8)));
+        return new int[]{gold, stochastic(b * sh[0] / VALUE_LOW), stochastic(b * sh[1] / VALUE_MID), stochastic(b * sh[2] / VALUE_HIGH)};
     }
 
     /** 模擬統計：在離出生點 dist 格處，各階生成比例與每隻的平均掉落。 */
@@ -415,7 +430,10 @@ public final class WildService implements Listener {
             mix += w * g / 4000;
             mixLow += w * l / 4000;
         }
-        out.add(String.format("綜合每殺 100 隻：金幣約 %.0f　低階石約 %.0f", mix * 100, mixLow * 100));
+        double eq = 0;
+        for (Tier t : Tier.values()) eq += cnt[t.ordinal()] / (double) n * budget(t) * f;
+        out.add(String.format("綜合每殺 100 隻：金幣約 %.0f　低階石約 %.0f　等值低階石約 %.0f", mix * 100, mixLow * 100, eq * 100));
+        out.add(String.format("若每分鐘殺 5 隻：每小時約 %.0f 等值低階石（1 中階＝10、1 高階＝50）", eq * 300));
         return out;
     }
 
