@@ -422,6 +422,9 @@ public class DungeonService implements Listener {
     // ───────────── 地面首領的追擊：自己走位並繞開障礙（原生尋路會在石柱間原地打轉） ─────────────
     private int chaseOff = 0;
     private int chaseT = 0;
+    private int stuckT = 0;
+    private int stuckSide = 1;
+    private Location stuckRef;
 
     private void startChase() {
         if (flight != null) flight.cancel();
@@ -435,10 +438,23 @@ public class DungeonService implements Listener {
                     cancel();
                     return;
                 }
-                if (casting) return;
+                if (casting) { stuckT = 0; stuckRef = null; return; }
                 Player near = nearestIn();
                 if (near == null) return;
                 Location l = troll.getLocation();
+                // 卡住偵測：1 秒內幾乎沒移動就強制往側面繞一段（左右輪流）
+                if (stuckRef == null) { stuckRef = l.clone(); stuckT = 0; }
+                else if (++stuckT >= 20) {
+                    double mv = Math.hypot(l.getX() - stuckRef.getX(), l.getZ() - stuckRef.getZ());
+                    double dd = Math.hypot(near.getLocation().getX() - l.getX(), near.getLocation().getZ() - l.getZ());
+                    if (mv < 0.8 && dd > 3.2) {
+                        stuckSide = -stuckSide;
+                        chaseOff = 100 * stuckSide;
+                        chaseT = 40;
+                    }
+                    stuckRef = l.clone();
+                    stuckT = 0;
+                }
                 double dx = near.getLocation().getX() - l.getX(), dz = near.getLocation().getZ() - l.getZ();
                 double dist = Math.sqrt(dx * dx + dz * dz);
                 troll.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), 0f);
@@ -481,7 +497,7 @@ public class DungeonService implements Listener {
         double cx = Math.cos(ang), cz = Math.sin(ang);
         double px = -cz, pz = cx;
         for (double d : new double[]{1.6, 3.2}) {
-            for (double side : new double[]{0, 1.3, -1.3}) {
+            for (double side : new double[]{0, 2.2, -2.2}) {
                 double x = cx * d + px * side, z = cz * d + pz * side;
                 if (solidAt(l, x, 1.2, z) || solidAt(l, x, 2.2, z)) return true;
             }

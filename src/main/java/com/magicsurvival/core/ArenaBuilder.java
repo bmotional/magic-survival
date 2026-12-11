@@ -89,7 +89,7 @@ public final class ArenaBuilder {
         for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) if (x * x + z * z <= 10) k.set(x, -1, z, Material.CHISELED_STONE_BRICKS);
         k.set(0, -1, 0, Material.GOLD_BLOCK);
         // 石柱：衝撞的目標，也是掩體
-        int[][] pil = {{-9, -9}, {8, -9}, {-9, 8}, {8, 8}, {-17, -1}, {16, -1}, {-16, -16}, {15, -16}, {-1, -14}, {-1, 13}};
+        int[][] pil = {{-9, -9}, {8, -9}, {-9, 8}, {8, 8}, {-17, -1}, {16, -1}, {-16, -16}, {15, -16}, {-9, -14}, {8, -14}, {-1, 13}};
         for (int[] p : pil) {
             k.pillar(p[0], p[1], 6, Material.CHISELED_STONE_BRICKS, Material.STONE_BRICKS, Material.CHISELED_STONE_BRICKS);
             k.set(p[0], 7, p[1], Material.LANTERN);
