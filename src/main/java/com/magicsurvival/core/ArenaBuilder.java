@@ -493,20 +493,11 @@ public final class ArenaBuilder {
             for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++)
                 if (x * x + z * z <= rad * rad) { k.set(wx + x, -2, wz + z, Material.MUD); k.set(wx + x, -1, wz + z, Material.WATER); }
         }
-        // 沼澤巨樹（紅樹林型）：彎曲傾斜的樹幹、拱出地面的支柱根、橫生的粗枝、不規則的寬廣樹冠與垂下的氣根。
-        // 只種在外圈，樹與樹至少 16 格，主戰區與兩邊出生點周圍完全不種；樹冠底部離地 ≥ 21 格，高過九頭蛇。
-        java.util.List<int[]> trees = new java.util.ArrayList<>();
-        for (int tries = 0; tries < 900 && trees.size() < 20; tries++) {
-            int tx = r.nextInt(2 * half - 20) - half + 10, tz = r.nextInt(2 * half - 20) - half + 10;
-            if (tx * tx + tz * tz < 28 * 28) continue;
-            if (tx * tx + (tz + half - 12) * (tz + half - 12) < 18 * 18) continue;       // 首領出生點
-            if (tx * tx + (tz - half + 3) * (tz - half + 3) < 14 * 14) continue;          // 玩家出生點
-            boolean far = true;
-            for (int[] o : trees) if ((o[0] - tx) * (o[0] - tx) + (o[1] - tz) * (o[1] - tz) < 15 * 15) far = false;
-            if (!far) continue;
-            trees.add(new int[]{tx, tz});
-        }
-        for (int[] t : trees) swampTree(k, r, t[0], t[1]);
+        // 沼澤巨樹（紅樹林型）：三區配置。中央空地（半徑 18）不種；中環（18～30）疏樹、間距 ≥ 20，需要繞樹；外環（≥ 30）較密。
+        // 每加一棵樹，都用「九頭蛇體積」做可達性檢查：首領能從出生點走遍主要通道，而且每個玩家站得到的位置都在首領攻擊範圍內，
+        // 不合格的樹就不種。樹都向中央傾斜，樹冠與粗枝延伸到中央空地上方（離地 ≥ 28 格），封閉感來自頭頂而不擋路。
+        java.util.List<int[]> trees = planSwampTrees(r, half);
+        for (int[] t : trees) swampTree(k, r, t[0], t[1], Math.atan2(-t[1], -t[0]));
         for (int i = 0; i < 16; i++) {                       // 泥沼的小土丘（高 1 格，走得上去）
             int mx = r.nextInt(2 * half - 12) - half + 6, mz = r.nextInt(2 * half - 12) - half + 6;
             if (mx * mx + mz * mz < 18 * 18) continue;
@@ -540,12 +531,88 @@ public final class ArenaBuilder {
     }
 
     /** 一棵紅樹林型的沼澤巨樹。 */
-    private static void swampTree(Ctx k, Random r, int tx, int tz) {
+    private static final int TREE_R = 6, BOSS_R = 5;      // 樹的占地半徑（含支柱根）；首領碰撞半徑 4.5 + 餘裕
+    private static final double REACH = 13;               // 首領的攻擊範圍（身體中心到玩家）
+
+    /** 規劃樹的位置，並保證可達性（見 hydra()）。 */
+    static java.util.List<int[]> planSwampTrees(Random r, int half) {
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        int mid = 0;
+        for (int tries = 0; tries < 700 && out.size() < 28; tries++) {
+            boolean midZone = mid < 8 && tries < 350;
+            double d = midZone ? 19 + r.nextDouble() * 12 : 31 + r.nextDouble() * Math.max(1, half - 10 - 31);
+            double ang = r.nextDouble() * Math.PI * 2;
+            int tx = (int) Math.round(Math.cos(ang) * d), tz = (int) Math.round(Math.sin(ang) * d);
+            if (Math.abs(tx) > half - 8 || Math.abs(tz) > half - 8) continue;
+            if (tx * tx + (tz + half - 12) * (tz + half - 12) < 18 * 18 || tx * tx + (tz - half + 3) * (tz - half + 3) < 14 * 14) continue;
+            double gap = midZone ? 20 : 13;
+            boolean far = true;
+            for (int[] o : out) if (Math.hypot(o[0] - tx, o[1] - tz) < gap) far = false;
+            if (!far) continue;
+            out.add(new int[]{tx, tz});
+            if (!reachable(out, half)) { out.remove(out.size() - 1); continue; }
+            if (midZone) mid++;
+        }
+        return out;
+    }
+
+    private static boolean reachable(java.util.List<int[]> trees, int half) {
+        int n = 2 * half + 1;
+        boolean[][] free = new boolean[n][n], walk = new boolean[n][n];
+        for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) {
+            int wx = x - half, wz = z - half;
+            free[x][z] = Math.abs(wx) <= half - 6 && Math.abs(wz) <= half - 6;
+            walk[x][z] = Math.abs(wx) < half - 1 && Math.abs(wz) < half - 1;
+        }
+        for (int[] t : trees) {
+            for (int x = Math.max(0, t[0] + half - TREE_R - BOSS_R); x <= Math.min(n - 1, t[0] + half + TREE_R + BOSS_R); x++)
+                for (int z = Math.max(0, t[1] + half - TREE_R - BOSS_R); z <= Math.min(n - 1, t[1] + half + TREE_R + BOSS_R); z++) {
+                    double dd = Math.hypot(x - half - t[0], z - half - t[1]);
+                    if (dd <= TREE_R + BOSS_R) free[x][z] = false;
+                    if (dd <= TREE_R) walk[x][z] = false;
+                }
+        }
+        int sx = half, sz = -half + 12 + half;
+        if (!free[sx][sz]) return false;
+        boolean[][] seen = new boolean[n][n];
+        java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+        q.add(new int[]{sx, sz}); seen[sx][sz] = true;
+        while (!q.isEmpty()) {
+            int[] c = q.poll();
+            for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int x = c[0] + dd[0], z = c[1] + dd[1];
+                if (x < 0 || z < 0 || x >= n || z >= n || seen[x][z] || !free[x][z]) continue;
+                seen[x][z] = true; q.add(new int[]{x, z});
+            }
+        }
+        float[][] dist = new float[n][n];
+        for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) dist[x][z] = seen[x][z] ? 0f : 1e9f;
+        for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) {                      // 兩趟斜角距離轉換
+            float v = dist[x][z];
+            if (x > 0) v = Math.min(v, dist[x - 1][z] + 1f);
+            if (z > 0) v = Math.min(v, dist[x][z - 1] + 1f);
+            if (x > 0 && z > 0) v = Math.min(v, dist[x - 1][z - 1] + 1.414f);
+            if (x < n - 1 && z > 0) v = Math.min(v, dist[x + 1][z - 1] + 1.414f);
+            dist[x][z] = v;
+        }
+        for (int x = n - 1; x >= 0; x--) for (int z = n - 1; z >= 0; z--) {
+            float v = dist[x][z];
+            if (x < n - 1) v = Math.min(v, dist[x + 1][z] + 1f);
+            if (z < n - 1) v = Math.min(v, dist[x][z + 1] + 1f);
+            if (x < n - 1 && z < n - 1) v = Math.min(v, dist[x + 1][z + 1] + 1.414f);
+            if (x > 0 && z < n - 1) v = Math.min(v, dist[x - 1][z + 1] + 1.414f);
+            dist[x][z] = v;
+        }
+        for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) if (walk[x][z] && dist[x][z] > REACH) return false;     // 有玩家站得到、卻打不到的躲藏點
+        return true;
+    }
+
+    private static void swampTree(Ctx k, Random r, int tx, int tz, double inward) {
         org.bukkit.block.data.type.Leaves la = (org.bukkit.block.data.type.Leaves) Material.MANGROVE_LEAVES.createBlockData();
         org.bukkit.block.data.type.Leaves lb = (org.bukkit.block.data.type.Leaves) Material.DARK_OAK_LEAVES.createBlockData();
         la.setPersistent(true); lb.setPersistent(true);
         int H = 30 + r.nextInt(4);
-        double lean = r.nextDouble() * Math.PI * 2, drift = 3 + r.nextInt(4);
+        double lean = inward + (r.nextDouble() - 0.5) * 0.8, drift = 5 + r.nextInt(4);
         int topx = tx, topz = tz;
         for (int y = 0; y <= H; y++) {                       // 彎曲上升的樹幹：下粗上細
             double u = Math.pow(y / (double) H, 1.5);
@@ -556,7 +623,7 @@ public final class ArenaBuilder {
         }
         for (int i = 0; i < 7; i++) {                        // 拱出地面的支柱根
             double a = i * Math.PI * 2 / 7 + r.nextDouble() * 0.5;
-            int reach = 5 + r.nextInt(3), hgt = 7 + r.nextInt(4);
+            int reach = 3 + r.nextInt(2), hgt = 7 + r.nextInt(4);
             for (double u = 0; u <= 1.001; u += 0.035) {
                 int x = tx + 1 + (int) Math.round(Math.cos(a) * (1 + reach * u)), z = tz + 1 + (int) Math.round(Math.sin(a) * (1 + reach * u));
                 int y = (int) Math.round(hgt * Math.pow(1 - u, 1.6));
@@ -566,8 +633,8 @@ public final class ArenaBuilder {
         java.util.List<int[]> clumps = new java.util.ArrayList<>();
         clumps.add(new int[]{topx, 29, topz, 11});
         for (int i = 0; i < 4; i++) {                        // 橫生的粗枝（高度 ≥ 20），末端長出樹葉團
-            double a = r.nextDouble() * Math.PI * 2;
-            int len = 6 + r.nextInt(5), by = 27 + r.nextInt(2);
+            double a = i < 3 ? inward + (r.nextDouble() - 0.5) * 1.5 : r.nextDouble() * Math.PI * 2;      // 多數粗枝伸向場地中央
+            int len = 8 + r.nextInt(7), by = 27 + r.nextInt(2);
             for (int j = 1; j <= len; j++) {
                 int x = topx + (int) Math.round(Math.cos(a) * j), z = topz + (int) Math.round(Math.sin(a) * j), y = by + j / 4;
                 k.set(x, y, z, Material.MANGROVE_LOG); k.set(x + 1, y, z, Material.MANGROVE_LOG);
