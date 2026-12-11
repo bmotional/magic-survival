@@ -22,7 +22,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of(
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect", "dummy", "cd", "unlock", "dungeon", "fort",
+            "progress", "boss", "quest", "hud", "reselect", "dummy", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
 
     private final MagicSurvivalPlugin plugin;
@@ -227,6 +227,35 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 }
                 plugin.dummies().spawn(p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(5)), el, hp);
                 msg(s, "已在前方 5 格生成訓練假人（" + com.magicsurvival.core.DummyService.label(el) + "，生命 " + (int) hp + "，不會動）。", NamedTextColor.GREEN);
+            }
+            case "die" -> {
+                if (!(s instanceof Player p)) return true;
+                String er = plugin.death().adminDown(p);
+                if (er != null) msg(s, er, NamedTextColor.YELLOW);
+            }
+            case "spirit" -> {
+                if (!(s instanceof Player p) || a.length < 2) { msg(s, "用法：/ms spirit <剩餘擊殺數>（在靈界時改剩餘數，0＝直接完成）", NamedTextColor.YELLOW); return true; }
+                int n;
+                try { n = Integer.parseInt(a[1]); } catch (NumberFormatException ex) { msg(s, "請輸入數字。", NamedTextColor.RED); return true; }
+                String er = plugin.death().adminSetLeft(p, n);
+                if (er != null) msg(s, er, NamedTextColor.YELLOW);
+            }
+            case "rescue" -> {
+                if (!(s instanceof Player p)) return true;
+                String er = plugin.death().adminRescueSelf(p);
+                if (er != null) msg(s, er, NamedTextColor.YELLOW);
+            }
+            case "chances" -> {
+                if (!(s instanceof Player p) || a.length < 2) { msg(s, "用法：/ms chances <數字>（副本內設定自己的剩餘死亡機會）", NamedTextColor.YELLOW); return true; }
+                int n;
+                try { n = Integer.parseInt(a[1]); } catch (NumberFormatException ex) { msg(s, "請輸入數字。", NamedTextColor.RED); return true; }
+                if (!plugin.dungeon().setChances(p, n)) msg(s, "你不在副本內。", NamedTextColor.YELLOW);
+            }
+            case "fakeally" -> {
+                int n = 0;
+                if (a.length > 1) { try { n = Integer.parseInt(a[1]); } catch (NumberFormatException ex) { msg(s, "請輸入 0~5。", NamedTextColor.RED); return true; } }
+                plugin.dungeon().setTestExtra(n);
+                msg(s, "下一場副本首領生命按多 " + plugin.dungeon().testExtra() + " 位隊友計算（0＝關閉）。", NamedTextColor.GREEN);
             }
             case "dungeon" -> {
                 if (a.length > 1 && a[1].equalsIgnoreCase("stop")) {

@@ -89,6 +89,8 @@ public class CityBuilder implements Listener {
     }
 
     public static final String DUNGEON_WORLD = "ms_dungeon";
+    public static final String SPIRIT_WORLD = "ms_spirit";
+    public static final double SPIRIT_RADIUS = 33;
 
     /** 副本專用的空白世界（沒有世界邊界、沒有怪物自然生成）。 */
     public World dungeonWorld() {
@@ -102,6 +104,48 @@ public class CityBuilder implements Listener {
         } catch (Throwable ex) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE, "無法建立副本世界", ex);
             return null;
+        }
+        return w;
+    }
+
+    public boolean isSpirit(World w) {
+        return w != null && w.getName().equals(SPIRIT_WORLD);
+    }
+
+    /** 靈界：永久共用的空白世界，中間一塊黑暗圓盤，永遠是夜晚。 */
+    public World spiritWorld() {
+        World w = Bukkit.getWorld(SPIRIT_WORLD);
+        if (w == null) {
+            try {
+                WorldCreator wc = new WorldCreator(SPIRIT_WORLD);
+                wc.generator(new VoidGen());
+                wc.generateStructures(false);
+                w = wc.createWorld();
+            } catch (Throwable ex) {
+                plugin.getLogger().log(java.util.logging.Level.SEVERE, "無法建立靈界世界", ex);
+                return null;
+            }
+        }
+        if (w == null) return null;
+        w.setSpawnFlags(false, false);
+        w.setTime(18000);
+        w.getWorldBorder().setCenter(0.5, 0.5);
+        w.getWorldBorder().setSize(SPIRIT_RADIUS * 2 - 2);
+        if (w.getBlockAt(0, 64, 0).getType().isAir()) {
+            int r = (int) SPIRIT_RADIUS;
+            java.util.Random rnd = new java.util.Random(7);
+            for (int x = -r; x <= r; x++) {
+                for (int z = -r; z <= r; z++) {
+                    double dist = Math.hypot(x, z);
+                    if (dist > SPIRIT_RADIUS) continue;
+                    org.bukkit.Material m = rnd.nextInt(6) == 0 ? org.bukkit.Material.BLACKSTONE
+                            : rnd.nextInt(8) == 0 ? org.bukkit.Material.DEEPSLATE_TILES : org.bukkit.Material.SOUL_SOIL;
+                    w.getBlockAt(x, 64, z).setType(m, false);
+                    w.getBlockAt(x, 63, z).setType(org.bukkit.Material.DEEPSLATE, false);
+                    if (dist > SPIRIT_RADIUS - 1.5 && (x + z) % 5 == 0) w.getBlockAt(x, 65, z).setType(org.bukkit.Material.SOUL_LANTERN, false);
+                }
+            }
+            w.getBlockAt(0, 65, 0).setType(org.bukkit.Material.SOUL_CAMPFIRE, false);
         }
         return w;
     }

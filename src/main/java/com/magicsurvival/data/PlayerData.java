@@ -23,6 +23,10 @@ public class PlayerData {
     /** 空字串＝尚未選擇元素。測試版只有 "fire"。 */
     public String element = "";
     public int xpTotal = 0;
+    /** 靈界狀態（死亡的瞬間就存檔，下線再上線會回到靈界）。 */
+    public boolean spirit = false;
+    public int spiritLeft = 0;
+    public int spiritTotal = 0;
     public int xpSpent = 0;
     public int stoneLow = 0;
     public int stoneMid = 0;
@@ -147,6 +151,9 @@ public class PlayerData {
         visited = c.getBoolean("visited", false);
         element = c.getString("element", "");
         xpTotal = c.getInt("xp.total", 0);
+        spirit = c.getBoolean("spirit.on", false);
+        spiritLeft = c.getInt("spirit.left", 0);
+        spiritTotal = c.getInt("spirit.total", 0);
         xpSpent = c.getInt("xp.spent", 0);
         stoneLow = c.getInt("stones.low", 0);
         stoneMid = c.getInt("stones.mid", 0);
@@ -181,6 +188,9 @@ public class PlayerData {
         c.set("visited", visited);
         c.set("element", element);
         c.set("xp.total", xpTotal);
+        c.set("spirit.on", spirit);
+        c.set("spirit.left", spiritLeft);
+        c.set("spirit.total", spiritTotal);
         c.set("xp.spent", xpSpent);
         c.set("stones.low", stoneLow);
         c.set("stones.mid", stoneMid);

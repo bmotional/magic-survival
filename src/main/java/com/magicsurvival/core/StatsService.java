@@ -58,6 +58,7 @@ public class StatsService {
     public void heal(Player p, double amount) {
         PlayerData d = plugin.data().get(p);
         if (d == null || amount <= 0) return;
+        if (plugin.death() != null && plugin.death().isDowned(p)) return;   // 倒地者只能被拉起
         d.hp = Math.min(d.maxHp(), d.hp + amount);
         sync(p, d);
     }
@@ -127,6 +128,7 @@ public class StatsService {
             boolean combat = inCombat(d);
             double mult = combat ? 1.0 : outMult;
             d.mana = Math.min(d.maxMana(), d.mana + d.manaRegen() * TICK_SECONDS * mult);
+            if (plugin.death() != null && plugin.death().isDowned(p)) { p.sendActionBar(Component.text("倒地中", NamedTextColor.RED)); continue; }
             if (!combat && d.hp < d.maxHp()) {
                 d.hp = Math.min(d.maxHp(), d.hp + d.maxHp() * hpPct * TICK_SECONDS);
                 sync(p, d);

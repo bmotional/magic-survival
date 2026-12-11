@@ -121,6 +121,7 @@ public class DamageService {
         target.setNoDamageTicks(0);
         number(src, target, amount, crit, rel > 1.0);
         if (plugin.targetBar() != null) plugin.targetBar().touch(src, target);
+        if (plugin.death() != null) plugin.death().noteHit(src, target);
         PlayerData d = plugin.data().get(src);
         if (d != null) d.markCombat();
         return true;

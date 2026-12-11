@@ -135,6 +135,7 @@ public class CircleListener implements Listener {
     public void onKill(EntityDeathEvent e) {
         Player k = e.getEntity().getKiller();
         if (k == null || !plugin.damage().isTargetType(e.getEntity())) return;
+        if (plugin.death().isSpiritMob(e.getEntity())) return;     // 靈界怪物不給任何獎勵
         PlayerData d = plugin.data().get(k);
         if (d != null) {
             d.mana = Math.min(d.maxMana(), d.mana + 5);

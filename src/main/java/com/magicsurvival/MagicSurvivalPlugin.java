@@ -30,6 +30,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.AltarService altars;
     private com.magicsurvival.core.DummyService dummies;
     private com.magicsurvival.core.TargetBarService targetBar;
+    private com.magicsurvival.core.DeathService death;
 
     @Override
     public void onEnable() {
@@ -52,6 +53,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         altars = new com.magicsurvival.core.AltarService(this);
         Bukkit.getPluginManager().registerEvents(altars, this);
         targetBar = new com.magicsurvival.core.TargetBarService(this);
+        death = new com.magicsurvival.core.DeathService(this);
         dummies = new com.magicsurvival.core.DummyService(this);
         Bukkit.getPluginManager().registerEvents(dummies, this);
         Bukkit.getPluginManager().registerEvents(cityBuilder, this);
@@ -60,6 +62,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
         Bukkit.getPluginManager().registerEvents(new CircleListener(this), this);
+        Bukkit.getPluginManager().registerEvents(death, this);
+        death.start();
 
         AdminCommand cmd = new AdminCommand(this);
         for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild", "items"}) {
@@ -113,6 +117,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         MagicCircle.dedupe(p);
         sidebar.create(p);
         stats.sync(p, d);
+        death.onJoin(p);
         if (!d.visited || d.element.isEmpty()) {
             d.visited = true;
             city.teleportToCity(p);
@@ -140,5 +145,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.AltarService altars() { return altars; }
     public com.magicsurvival.core.DummyService dummies() { return dummies; }
     public com.magicsurvival.core.TargetBarService targetBar() { return targetBar; }
+    public com.magicsurvival.core.DeathService death() { return death; }
     public SidebarService sidebar() { return sidebar; }
 }

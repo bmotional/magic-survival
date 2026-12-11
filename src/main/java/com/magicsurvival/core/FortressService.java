@@ -510,6 +510,7 @@ public class FortressService implements Listener {
     private String canInvite(Fort f, Player q) {
         if (f.party.contains(q.getUniqueId())) return q.getName() + " 已經在隊伍裡。";
         if (f.party.size() >= MAX_PARTY) return "隊伍已滿。";
+        if (plugin.death().blocked(q)) return q.getName() + " 現在不能加入（倒地或在靈界）。";
         if (plugin.dungeon().isInside(q) || inAnyParty(q)) return q.getName() + " 現在不能加入（在副本或其他隊伍）。";
         return null;
     }

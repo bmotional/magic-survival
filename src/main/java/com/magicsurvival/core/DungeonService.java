@@ -78,6 +78,17 @@ public class DungeonService implements Listener {
         return r != null && r.handleDeath(p);
     }
 
+    /** 測試用：下一場副本首領生命按「多幾位假隊友」計算（只影響人數加成）。 */
+    private int testExtraMembers = 0;
+    public void setTestExtra(int n) { testExtraMembers = Math.max(0, Math.min(5, n)); }
+    public int testExtra() { return testExtraMembers; }
+
+    /** 測試用：把自己在這場副本的剩餘死亡機會設為 n（0 以上）。回傳 false＝不在副本內。 */
+    public boolean setChances(Player p, int n) {
+        Run r = runOf(p);
+        return r != null && r.setChances(p, n);
+    }
+
     public String enter(List<Player> party) {
         return enter(party, null);
     }
@@ -292,7 +303,7 @@ public class DungeonService implements Listener {
         build(center);
         World w = center.getWorld();
         outSince.clear();
-        int n = Math.max(1, party.size());
+        int n = Math.max(1, party.size()) + testExtraMembers;
         for (Player p : party) {
             plugin.city().cancelCast(p, null);
             origin.put(p.getUniqueId(), p.getLocation().clone());
@@ -542,6 +553,13 @@ public class DungeonService implements Listener {
                 cancel();
             }
         }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    boolean setChances(Player p, int n) {
+        if (!isInside(p) && !eliminated.contains(p.getUniqueId())) return false;
+        chancesOf.put(p.getUniqueId(), Math.max(0, n));
+        p.sendMessage(Component.text("（測試）你的死亡機會改為 " + n + "。", NamedTextColor.GRAY));
+        return true;
     }
 
     /** 副本內死亡：扣自己的一次機會；還有機會就送復活室再回戰場，用完就被淘汰到休息區。全員都被淘汰才算失敗。回傳 true＝已處理。 */

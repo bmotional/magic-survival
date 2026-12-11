@@ -72,6 +72,10 @@ public class CityService {
 
     /** 離開主城去野外：主世界出生點的地表。 */
     public void goWild(Player p) {
+        if (plugin.death().blocked(p)) {
+            p.sendMessage(Component.text("現在不能傳送。", NamedTextColor.RED));
+            return;
+        }
         World w = Bukkit.getWorlds().get(0);
         if (w == null || w.getName().equals(CityBuilder.WORLD)) {
             p.sendMessage(Component.text("找不到野外世界。", NamedTextColor.RED));
@@ -96,6 +100,7 @@ public class CityService {
     public void onDeath(Player p) {
         cancelCast(p, null);
         if (plugin.dungeon() != null && plugin.dungeon().handleDeath(p)) return;
+        if (plugin.death() != null && plugin.death().onDeath(p)) return;
         PlayerData d = plugin.data().get(p);
         if (d != null) {
             d.hp = d.maxHp();
@@ -113,6 +118,10 @@ public class CityService {
     public void startReturnCast(Player p) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
+        if (plugin.death().blocked(p)) {
+            p.sendMessage(Component.text(plugin.death().isDowned(p) ? "倒地時不能回城。" : "在靈界不能回城，殺滿亡魂或等人救你。", NamedTextColor.RED));
+            return;
+        }
         if (casts.containsKey(p.getUniqueId())) {
             p.sendMessage(Component.text("正在詠唱回城中。", NamedTextColor.GRAY));
             return;

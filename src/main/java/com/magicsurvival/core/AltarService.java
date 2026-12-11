@@ -145,6 +145,10 @@ public class AltarService implements Listener {
     public void teleportToActive(Player p) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
+        if (plugin.death().blocked(p)) {
+            p.sendMessage(Component.text("現在不能傳送。", NamedTextColor.RED));
+            return;
+        }
         Altar a = get(d.activeAltar);
         if (a == null) {
             d.activeAltar = "";
