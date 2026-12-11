@@ -32,7 +32,6 @@ import java.util.List;
 /** 測試版首領副本：每一組玩家各自一座競技場（最多同時 6 組，在副本世界裡錯開位置）。進入、戰鬥、結算、離開。 */
 public class DungeonService implements Listener {
     public static final java.util.Set<String> SUPPORTED = java.util.Set.of("troll", "minotaur", "harpy");
-    private static final int HALF = 16;            // 競技場半徑（方塊）
     private static final long MELEE_CD = 2000, SLAM_CD = 10000, ROCK_CD = 8000;
     public static final String[] DIFF_NAME = {"簡單", "中等", "困難", "夢魘"};
     private static final int MAX_RUNS = 6;
@@ -172,6 +171,8 @@ public class DungeonService implements Listener {
             this.slot = slot;
         }
 
+    private int half = 16;            // 競技場半徑（依首領而不同）
+    private int ceilH = 9;
     private Mob troll;
     private String bossId = "troll";
     private String bossName = "巨魔";
@@ -202,27 +203,7 @@ public class DungeonService implements Listener {
     }
 
     private void build(Location c) {
-        World w = c.getWorld();
-        int y = c.getBlockY();
-        for (int x = -HALF; x <= HALF; x++) {
-            for (int z = -HALF; z <= HALF; z++) {
-                boolean wall = Math.abs(x) == HALF || Math.abs(z) == HALF;
-                w.getBlockAt(c.getBlockX() + x, y - 1, c.getBlockZ() + z).setType(Material.POLISHED_DEEPSLATE, false);
-                for (int h = 0; h < 8; h++) {
-                    w.getBlockAt(c.getBlockX() + x, y + h, c.getBlockZ() + z)
-                            .setType(wall ? Material.DEEPSLATE_BRICKS : Material.AIR, false);
-                }
-                w.getBlockAt(c.getBlockX() + x, y + 8, c.getBlockZ() + z).setType(Material.DEEPSLATE_BRICKS, false);
-            }
-        }
-        // 幾根柱子與火把
-        int[][] pil = {{-8, -8}, {8, -8}, {-8, 8}, {8, 8}};
-        for (int[] pp : pil) {
-            for (int h = 0; h < 6; h++) {
-                w.getBlockAt(c.getBlockX() + pp[0], y + h, c.getBlockZ() + pp[1]).setType(Material.STONE_BRICKS, false);
-            }
-            w.getBlockAt(c.getBlockX() + pp[0], y + 6, c.getBlockZ() + pp[1]).setType(Material.LANTERN, false);
-        }
+        ArenaBuilder.build(c, bossId, half, ceilH);
     }
 
     /** 副本進行中、是參加者，而且人真的在競技場或復活室裡才算「副本內」。 */
@@ -232,8 +213,8 @@ public class DungeonService implements Listener {
 
     private boolean physicallyIn(Location l) {
         if (center == null || l.getWorld() == null || !l.getWorld().equals(center.getWorld())) return false;
-        boolean arena = Math.abs(l.getX() - center.getX()) <= HALF + 1 && Math.abs(l.getZ() - center.getZ()) <= HALF + 1
-                && Math.abs(l.getY() - center.getY()) < 14;
+        boolean arena = Math.abs(l.getX() - center.getX()) <= half + 1 && Math.abs(l.getZ() - center.getZ()) <= half + 1
+                && Math.abs(l.getY() - center.getY()) < ceilH + 6;
         Location rv = reviveCenter();
         boolean room = Math.abs(l.getX() - rv.getX()) <= 5 && Math.abs(l.getZ() - rv.getZ()) <= 5 && Math.abs(l.getY() - rv.getY()) < 8;
         return arena || room;
@@ -306,6 +287,8 @@ public class DungeonService implements Listener {
         difficulty = Math.max(0, Math.min(3, diff));
         bossId = SUPPORTED.contains(boss.toLowerCase()) ? boss.toLowerCase() : "troll";
         bossName = BossRegistry.find(bossId) == null ? "巨魔" : BossRegistry.find(bossId).name();
+        half = ArenaBuilder.halfOf(bossId);
+        ceilH = ArenaBuilder.heightOf(bossId);
         fortId = fort;
         origin.clear();
         center = arenaCenter();
@@ -316,7 +299,7 @@ public class DungeonService implements Listener {
         for (Player p : party) {
             plugin.city().cancelCast(p, null);
             origin.put(p.getUniqueId(), p.getLocation().clone());
-            p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
+            p.teleport(center.clone().add(0, 0.2, half - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
             p.sendMessage(Component.text(bossId.equals("minotaur") ? "你踏進了彌諾陶洛斯的競技場……" : bossId.equals("harpy") ? "風在競技場裡盤旋，羽毛從天而降……" : "你踏進了巨魔的巢穴……", NamedTextColor.DARK_RED));
             String be = Elements.ofBoss(bossId);
             PlayerData pdd = plugin.data().get(p);
@@ -327,7 +310,7 @@ public class DungeonService implements Listener {
         boolean mino = bossId.equals("minotaur");
         boolean harpy = bossId.equals("harpy");
         double hp = (mino ? 600 : harpy ? 320 : 400) * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
-        Location spawnAt = center.clone().add(0, harpy ? 3.2 : 0.2, -HALF + 6);
+        Location spawnAt = center.clone().add(0, harpy ? 3.2 : 0.2, -half + 6);
         Mob g = (Mob) w.spawnEntity(spawnAt, mino ? EntityType.RAVAGER : harpy ? EntityType.PHANTOM : EntityType.IRON_GOLEM);
         if (g instanceof IronGolem ig) ig.setPlayerCreated(false);
         if (g instanceof org.bukkit.entity.Phantom ph) ph.setShouldBurnInDay(false);
@@ -373,7 +356,7 @@ public class DungeonService implements Listener {
             if (p.isDead() || p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
             double dx = Math.abs(p.getLocation().getX() - center.getX());
             double dz = Math.abs(p.getLocation().getZ() - center.getZ());
-            if (dx <= HALF && dz <= HALF && Math.abs(p.getLocation().getY() - center.getY()) < 12) out.add(p);
+            if (dx <= half && dz <= half && Math.abs(p.getLocation().getY() - center.getY()) < ceilH + 4) out.add(p);
         }
         return out;
     }
@@ -499,7 +482,7 @@ public class DungeonService implements Listener {
     /** 飛行首領用傳送移動（AI 關閉的生物吃不到速度；保留乘客，模型才會跟著走）。 */
     private void moveBy(org.bukkit.util.Vector v) {
         Location l = troll.getLocation().add(v);
-        double lim = HALF - 1.5;
+        double lim = half - 1.5;
         l.setX(Math.max(center.getX() - lim, Math.min(center.getX() + lim, l.getX())));
         l.setZ(Math.max(center.getZ() - lim, Math.min(center.getZ() + lim, l.getZ())));
         l.setY(Math.max(groundY() + 0.2, Math.min(groundY() + 6.6, l.getY())));
@@ -531,7 +514,7 @@ public class DungeonService implements Listener {
                     double want = 11;
                     double px = near.getLocation().getX() + ux * want + (-uz * hStrafe) * 3.5;
                     double pz = near.getLocation().getZ() + uz * want + (ux * hStrafe) * 3.5;
-                    double lim = HALF - 3;
+                    double lim = half - 3;
                     double cx = Math.max(c.getX() - lim, Math.min(c.getX() + lim, px));
                     double cz = Math.max(c.getZ() - lim, Math.min(c.getZ() + lim, pz));
                     boolean cornered = Math.hypot(cx - near.getLocation().getX(), cz - near.getLocation().getZ()) < 7.5;
@@ -579,7 +562,7 @@ public class DungeonService implements Listener {
                     }
                 }
                 double dxs = l.getX() - center.getX(), dzs = l.getZ() - center.getZ();
-                boolean wall = Math.abs(dxs) > HALF - 3 || Math.abs(dzs) > HALF - 3;
+                boolean wall = Math.abs(dxs) > half - 3 || Math.abs(dzs) > half - 3;
                 if ((grounded && hT > 6) || hT > 26 || wall) {
                     BossVisual.act(troll, "land");
                     troll.getWorld().playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.3f);
@@ -937,7 +920,7 @@ public class DungeonService implements Listener {
                     Component.text("3 秒後回到戰場", NamedTextColor.GRAY)));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (!p.isOnline() || !active() || eliminated.contains(id)) return;
-                p.teleport(center.clone().add(0, 0.2, HALF - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
+                p.teleport(center.clone().add(0, 0.2, half - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
                 PlayerData dd = plugin.data().get(p);
                 if (dd != null) dd.invulnUntilMs = System.currentTimeMillis() + 2000;
                 p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.8f, 1.2f);
