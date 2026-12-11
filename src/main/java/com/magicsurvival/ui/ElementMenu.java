@@ -59,7 +59,7 @@ public final class ElementMenu {
                         .body(List.of(
                                 DialogBody.plainMessage(Component.text("主修元素決定魔法陣平 A 的元素。和主修相同的寶石有增傷與魔力折扣，其他元素的寶石照樣能用。", NamedTextColor.GRAY), 300),
                                 DialogBody.plainMessage(iconBlock, 300),
-                                DialogBody.plainMessage(Component.text("元素相剋是雙向的：火 ↔ 冰、雷 ↔ 地，互剋的雙方對彼此傷害都 +25%", NamedTextColor.YELLOW), 300)))
+                                DialogBody.plainMessage(Component.text("元素相剋是雙向的：火 ↔ 冰、風暴 ↔ 地，互剋的雙方對彼此傷害都 +25%", NamedTextColor.YELLOW), 300)))
                         .build())
                 .type(DialogType.multiAction(buttons).columns(1).build()));
         p.showDialog(dialog);

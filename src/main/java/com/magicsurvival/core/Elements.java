@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * 元素與相剋規則（設計書【定稿】：相剋是雙向的）。
- * 火與冰、雷與地互相克制，雙方對彼此的傷害都提高（暫訂 +25%）；毒、召喚中立。
+ * 火與冰、風暴（風＋雷）與地（地、岩、沙、木）互相克制，雙方對彼此的傷害都提高（暫訂 +25%）；毒、召喚中立。
  * 攻擊端看「技能本身的元素」，受擊端看「玩家的主修元素」。
  */
 public final class Elements {
@@ -40,7 +40,7 @@ public final class Elements {
         return switch (el == null ? "" : el) {
             case "fire" -> "火";
             case "ice" -> "冰";
-            case "lightning" -> "雷";
+            case "lightning" -> "風暴";
             case "earth" -> "地";
             case "poison" -> "毒";
             case "summon" -> "召喚";
