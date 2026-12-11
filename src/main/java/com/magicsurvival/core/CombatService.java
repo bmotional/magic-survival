@@ -307,6 +307,10 @@ public class CombatService {
     /** lvOverride > 0 時用它當技能等級（寶石），否則讀玩家資料（舊輪盤）。 */
     public boolean cast(Player p, Skills.Def def, int lvOverride, Supports.Mods mods) {
         if (plugin.death().isDowned(p)) return false;
+        if (Status.isStunned(p)) {
+            hint(p, "暈眩中，無法施放技能", NamedTextColor.RED);
+            return false;
+        }
         if (plugin.cityBuilder().isCity(p.getWorld())) {
             hint(p, "主城是安全地區，不能施放技能", NamedTextColor.YELLOW);
             return false;

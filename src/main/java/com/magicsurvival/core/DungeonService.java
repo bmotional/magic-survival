@@ -790,6 +790,7 @@ public class DungeonService implements Listener {
                     if (p.getLocation().distance(c) <= 3.5) {
                         hurt(p, 4);
                         knock(p, c, 1.1);
+                        Status.stun(plugin, p, 24 + 6 * difficulty, "被重擊震暈");
                     }
                 }
                 troll.setAI(true);
@@ -833,7 +834,13 @@ public class DungeonService implements Listener {
                     for (Player p : inside()) {
                         if (p.getLocation().distance(troll.getLocation()) < 2.6 && hit.add(p.getUniqueId())) {
                             hurt(p, 5);
-                            p.setVelocity(d.clone().multiply(1.3).setY(0.4));
+                            p.setVelocity(d.clone().multiply(1.9).setY(0.35));          // 被撞飛
+                            Status.watchWall(plugin, p, d, 14, () -> {                  // 撞上牆或柱子：額外傷害＋暈眩
+                                hurt(p, 3);
+                                p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.6f);
+                                p.getWorld().spawnParticle(Particle.EXPLOSION, p.getLocation().add(0, 1, 0), 1);
+                                Status.stun(plugin, p, 36 + 10 * difficulty, "被撞上牆壁");
+                            });
                         }
                     }
                     return;
