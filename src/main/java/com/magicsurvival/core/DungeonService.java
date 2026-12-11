@@ -73,6 +73,40 @@ public class DungeonService implements Listener {
 
     public DungeonService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
+        // 保險：不在副本世界的人，一律還原自己的天氣與時間
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (java.util.Iterator<java.util.UUID> it = envSet.iterator(); it.hasNext(); ) {
+                Player q = Bukkit.getPlayer(it.next());
+                if (q == null) { it.remove(); continue; }
+                if (!q.getWorld().getName().equals(CityBuilder.DUNGEON_WORLD)) { resetEnv(q); it.remove(); }
+            }
+        }, 100L, 100L);
+    }
+
+    private final java.util.Set<java.util.UUID> envSet = new java.util.HashSet<>();
+
+    /** 每隻首領固定的時間與天氣（只改打副本的人自己的畫面，不動主世界）。{時間(tick), 下雨(1)}；沒列的一律晴天正午。 */
+    private static long[] envOf(String id) {
+        return switch (id) {
+            case "hydra" -> new long[]{12800, 1};
+            case "fenrir", "hel", "troll", "draugr" -> new long[]{18000, 0};
+            case "ares", "medusa" -> new long[]{12500, 0};
+            case "cerberus" -> new long[]{14000, 0};
+            case "harpy" -> new long[]{8000, 1};
+            default -> new long[]{6000, 0};
+        };
+    }
+
+    private void applyEnv(Player p, String id) {
+        long[] e = envOf(id);
+        p.setPlayerTime(e[0], false);
+        p.setPlayerWeather(e[1] == 1 ? org.bukkit.WeatherType.DOWNFALL : org.bukkit.WeatherType.CLEAR);
+        envSet.add(p.getUniqueId());
+    }
+
+    private void resetEnv(Player p) {
+        p.resetPlayerTime();
+        p.resetPlayerWeather();
     }
 
     /** 是否有任何一場副本正在打。 */
@@ -315,6 +349,8 @@ public class DungeonService implements Listener {
         Location o = origin.remove(p.getUniqueId());
         p.setFallDistance(0);
         p.setFireTicks(0);
+        resetEnv(p);
+        envSet.remove(p.getUniqueId());
         if (o != null) p.teleport(o);
         else plugin.city().teleportToCity(p);
     }
@@ -342,6 +378,7 @@ public class DungeonService implements Listener {
             plugin.city().cancelCast(p, null);
             origin.put(p.getUniqueId(), p.getLocation().clone());
             p.teleport(center.clone().add(0, 0.2, half - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
+            applyEnv(p, bossId);
             p.sendMessage(Component.text(spec().intro(), NamedTextColor.DARK_RED));
             String be = Elements.ofBoss(bossId);
             PlayerData pdd = plugin.data().get(p);
@@ -434,6 +471,9 @@ public class DungeonService implements Listener {
             end(true);
             consumeFort();
             return;
+        }
+        if (bossId.equals("fenrir")) {     // 芬布爾之冬：輕雪（粒子，只有自己看得到，不受生態域影響）
+            for (Player pp : in) pp.spawnParticle(org.bukkit.Particle.SNOWFLAKE, pp.getLocation().add(0, 7, 0), 14, 9, 4, 9, 0.02);
         }
         if (++dirTick % 3 == 0) {      // 約每 0.6 秒更新一次「首領方向」提示（場地大、天色暗時用來找人）
             for (Player pp : in) {
@@ -1188,9 +1228,12 @@ public class DungeonService implements Listener {
     }
 
 
+        private Location deathLoc;
+
         void onBossDeath(EntityDeathEvent e) {
             e.getDrops().clear();
             e.setDroppedExp(0);
+            deathLoc = e.getEntity().getLocation().clone();
             List<Player> in = inside();
             if (ai != null) ai.cancel();
             if (flight != null) flight.cancel();
@@ -1260,11 +1303,47 @@ public class DungeonService implements Listener {
         w.getBlockAt(c.getBlockX(), y, c.getBlockZ() - 3).setType(Material.POLISHED_BLACKSTONE_PRESSURE_PLATE, false);
     }
 
-    /** 勝利：首領位置出現踏板，踩上去進結算房領獎；60 秒沒踩的自動結算。 */
+    private static boolean passable(org.bukkit.block.Block b) {
+        Material m = b.getType();
+        return (m.isAir() || (!m.isSolid() && !b.isLiquid())) && m != Material.BARRIER && m != Material.SOUL_FIRE && m != Material.FIRE;
+    }
+
+    private static boolean standable(org.bukkit.block.Block b) {
+        Material m = b.getType();
+        return m.isSolid() && m != Material.BARRIER && m != Material.MAGMA_BLOCK && m != Material.CACTUS;
+    }
+
+    /** 出口門的位置：首領倒下的地方，自動修正到最近的安全平地（地面高度、頭上有三格空間、不是岩漿或水）。 */
+    private Location safeExit(Location base) {
+        World w = base.getWorld();
+        int cx = base.getBlockX(), cy = base.getBlockY(), cz = base.getBlockZ();
+        int lim = half - 6;
+        int px = cx, pz = cz;
+        if (deathLoc != null) {
+            px = Math.max(cx - lim, Math.min(cx + lim, deathLoc.getBlockX()));
+            pz = Math.max(cz - lim, Math.min(cz + lim, deathLoc.getBlockZ()));
+        }
+        for (int r = 0; r <= 16; r += 2) {
+            for (int a = 0; a < (r == 0 ? 1 : 12); a++) {
+                double ang = a * Math.PI * 2 / 12;
+                int x = px + (int) Math.round(Math.cos(ang) * r), z = pz + (int) Math.round(Math.sin(ang) * r);
+                if (Math.abs(x - cx) > lim || Math.abs(z - cz) > lim) continue;
+                for (int y = cy - 2; y <= cy + 2; y++) {
+                    if (standable(w.getBlockAt(x, y - 1, z)) && passable(w.getBlockAt(x, y, z)) && passable(w.getBlockAt(x, y + 1, z))
+                            && passable(w.getBlockAt(x, y + 2, z))) {
+                        return new Location(w, x + 0.5, y, z + 0.5);
+                    }
+                }
+            }
+        }
+        return new Location(w, cx + 0.5, cy, cz + half - 5 + 0.5);      // 保底：玩家出生點旁
+    }
+
+    /** 勝利：首領倒下的位置出現踏板，踩上去進結算房領獎；60 秒沒踩的自動結算。 */
     private void victory(List<Player> in) {
         final String bId = bossId, bName = bossName;
         final Location base = center.clone();
-        final Location pc = base.clone().add(0.5, 0, 0.5);
+        final Location pc = safeExit(base);
         buildSettle();
         final double H = 40;
         org.bukkit.entity.ItemDisplay ground = Markers.disc(plugin, pc, 5.0, null);
@@ -1273,7 +1352,7 @@ public class DungeonService implements Listener {
         java.util.Set<java.util.UUID> pending = new java.util.HashSet<>();
         for (Player p : in) {
             pending.add(p.getUniqueId());
-            p.sendMessage(Component.text(bName + "倒下了！場地中央升起了光柱，走進光柱前往結算。", NamedTextColor.GOLD));
+            p.sendMessage(Component.text(bName + "倒下了！倒下的地方升起了光柱，走進光柱前往結算（30 秒後自動結算）。", NamedTextColor.GOLD));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         }
         World w = pc.getWorld();
@@ -1303,10 +1382,10 @@ public class DungeonService implements Listener {
                 if (t % 80 == 0) w.playSound(pc, Sound.BLOCK_BEACON_AMBIENT, 2.5f, 1.0f);
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (pending.contains(p.getUniqueId()) && p.getWorld().equals(w)) {
-                        p.sendActionBar(Component.text("光柱在場地中央等著你（距離 " + (int) p.getLocation().distance(pc) + " 格）", NamedTextColor.GOLD));
+                        p.sendActionBar(Component.text("光柱在等著你（距離 " + (int) p.getLocation().distance(pc) + " 格）", NamedTextColor.GOLD));
                     }
                 }
-                boolean timeout = t >= 20 * 60;
+                boolean timeout = t >= 20 * 30;
                 for (java.util.Iterator<java.util.UUID> it = pending.iterator(); it.hasNext(); ) {
                     Player p = Bukkit.getPlayer(it.next());
                     if (p == null || !p.isOnline()) {

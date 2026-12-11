@@ -6,6 +6,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
@@ -347,43 +348,89 @@ public class CityBuilder implements Listener {
     }
 
     /** 主城任何人都不能破壞或放置（只有管理員在創造模式例外，方便修整）。 */
+    /** 主城與副本世界都鎖住：不能破壞、放置、燒、炸、流水。 */
+    private boolean locked(World w) {
+        return w != null && (w.getName().equals(WORLD) || w.getName().equals(DUNGEON_WORLD));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFluid(org.bukkit.event.block.BlockFromToEvent e) {
+        if (locked(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonOut(org.bukkit.event.block.BlockPistonExtendEvent e) {
+        if (locked(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonIn(org.bukkit.event.block.BlockPistonRetractEvent e) {
+        if (locked(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockExplode(org.bukkit.event.block.BlockExplodeEvent e) {
+        if (locked(e.getBlock().getWorld())) e.blockList().clear();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSpreadFire(org.bukkit.event.block.BlockSpreadEvent e) {
+        if (locked(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMobChange(org.bukkit.event.entity.EntityChangeBlockEvent e) {
+        if (locked(e.getBlock().getWorld()) && !(e.getEntity() instanceof org.bukkit.entity.Player)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInteractBlock(org.bukkit.event.player.PlayerInteractEvent e) {
+        // 踩踏（耕地、壓力板以外的破壞型互動）與用物品改方塊（打火石、鋤頭、斧頭削皮、骨粉）
+        if (e.getClickedBlock() == null || !locked(e.getClickedBlock().getWorld()) || mayBuild(e.getPlayer())) return;
+        if (e.getAction() == org.bukkit.event.block.Action.PHYSICAL && e.getClickedBlock().getType() == Material.FARMLAND) { e.setCancelled(true); return; }
+        if (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && e.getItem() != null) {
+            String t = e.getItem().getType().name();
+            if (t.endsWith("_HOE") || t.endsWith("_AXE") || t.endsWith("_SHOVEL") || t.equals("FLINT_AND_STEEL") || t.equals("BONE_MEAL") || t.equals("FIRE_CHARGE")) e.setCancelled(true);
+        }
+    }
+
     private boolean mayBuild(org.bukkit.entity.Player p) {
         return p.isOp() && p.getGameMode() == GameMode.CREATIVE;
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
+        if (locked(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
-        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
+        if (locked(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBucket(org.bukkit.event.player.PlayerBucketEmptyEvent e) {
-        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
+        if (locked(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBucketFill(org.bukkit.event.player.PlayerBucketFillEvent e) {
-        if (isCity(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
+        if (locked(e.getBlock().getWorld()) && !mayBuild(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onIgnite(org.bukkit.event.block.BlockIgniteEvent e) {
-        if (isCity(e.getBlock().getWorld())) e.setCancelled(true);
+        if (locked(e.getBlock().getWorld())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBurn(org.bukkit.event.block.BlockBurnEvent e) {
-        if (isCity(e.getBlock().getWorld())) e.setCancelled(true);
+        if (locked(e.getBlock().getWorld())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
-        if (isCity(e.getLocation().getWorld())) e.blockList().clear();
+        if (locked(e.getLocation().getWorld())) e.blockList().clear();
     }
 
     @EventHandler(ignoreCancelled = true)

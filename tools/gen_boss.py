@@ -764,11 +764,11 @@ def build(bid, spec):
 
     def split(els):
         for ax in (1, 0, 2):
-            if extent(els, ax) > 48:
+            if extent(els, ax) > 47.9:
                 srt = sorted(els, key=lambda e: e["from"][ax] + e["to"][ax])
                 out, cur, lo, hi = [], [], None, None
                 for e in srt:
-                    if cur and max(hi, e["to"][ax]) - min(lo, e["from"][ax]) > 48:
+                    if cur and max(hi, e["to"][ax]) - min(lo, e["from"][ax]) > 47.9:
                         out.append(cur); cur = []; lo = hi = None
                     cur.append(e)
                     lo = e["from"][ax] if lo is None else min(lo, e["from"][ax])

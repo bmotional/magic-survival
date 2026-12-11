@@ -43,6 +43,7 @@ public final class ArenaBuilder {
             }
         }
         void light(int x, int y, int z, Material m) { set(x, y, z, m); }
+        void data(int x, int y, int z, org.bukkit.block.data.BlockData d) { w.getBlockAt(cx + x, cy + y, cz + z).setBlockData(d, false); }
     }
 
     public static void build(Location c, String boss, int half, int h) {
@@ -71,6 +72,27 @@ public final class ArenaBuilder {
             case "hel" -> hel(k, half, h);
             case "fenrir" -> fenrir(k, half, h);
             default -> troll(k, half, h);
+        }
+        baseLight(k, half, boss);
+    }
+
+    /** 基礎照明等級：地面每 6 格放一顆看不見的光源，保證整個場地至少有「最低亮度」（等級 − 6）。
+     *  明亮型最低約 9，昏暗型 6～8，暗夜型約 6；氣氛靠可見的燈火、火盆和苔蘚當焦點。 */
+    private static int lightLevel(String boss) {
+        return switch (boss) {
+            case "hydra" -> 11;
+            case "fenrir", "draugr", "troll" -> 12;
+            case "hel", "cerberus" -> 13;
+            case "ares", "medusa" -> 14;
+            default -> 15;
+        };
+    }
+
+    private static void baseLight(Ctx k, int half, String boss) {
+        org.bukkit.block.data.type.Light ld = (org.bukkit.block.data.type.Light) Material.LIGHT.createBlockData();
+        ld.setLevel(lightLevel(boss));
+        for (int x = -half + 3; x < half; x += 6) for (int z = -half + 3; z < half; z += 6) {
+            if (k.get(x, 0, z) == Material.AIR) k.data(x, 0, z, ld);
         }
     }
 
@@ -471,13 +493,34 @@ public final class ArenaBuilder {
             for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++)
                 if (x * x + z * z <= rad * rad) { k.set(wx + x, -2, wz + z, Material.MUD); k.set(wx + x, -1, wz + z, Material.WATER); }
         }
-        for (int i = 0; i < 18; i++) {                       // 枯樹：粗幹高 8～14，斷枝
-            int tx = r.nextInt(2 * half - 6) - half + 3, tz = r.nextInt(2 * half - 6) - half + 3;
-            if (tx * tx + tz * tz < 22 * 22) continue;
-            int th = 12 + r.nextInt(9);
-            thick(k, tx, tz, 3, 0, th, Material.DARK_OAK_LOG);
-            for (int b = 0; b < 3; b++) { int by = 4 + b * 3; k.set(tx + 2, by, tz, Material.DARK_OAK_LOG); k.set(tx + 3, by + 1, tz, Material.DARK_OAK_LOG); k.set(tx - 1, by + 1, tz + 1, Material.DARK_OAK_LOG); }
-            k.set(tx, th + 1, tz, Material.SOUL_LANTERN);
+        // 整棵的沼澤巨樹：粗樹幹 + 高處的濃密樹冠（樹冠底部離地 22 格，高過九頭蛇的頭）。
+        // 只種在外圈，樹與樹之間至少 14 格，主戰區與首領出生點周圍完全不種，避免卡住首領。
+        org.bukkit.block.data.type.Leaves leaf = (org.bukkit.block.data.type.Leaves) Material.DARK_OAK_LEAVES.createBlockData();
+        leaf.setPersistent(true);
+        java.util.List<int[]> trees = new java.util.ArrayList<>();
+        for (int tries = 0; tries < 400 && trees.size() < 16; tries++) {
+            int tx = r.nextInt(2 * half - 16) - half + 8, tz = r.nextInt(2 * half - 16) - half + 8;
+            if (tx * tx + tz * tz < 28 * 28) continue;
+            if (tx * tx + (tz + half - 12) * (tz + half - 12) < 16 * 16) continue;       // 首領出生點
+            if (tx * tx + (tz - half + 3) * (tz - half + 3) < 12 * 12) continue;          // 玩家出生點
+            boolean far = true;
+            for (int[] o : trees) if ((o[0] - tx) * (o[0] - tx) + (o[1] - tz) * (o[1] - tz) < 14 * 14) far = false;
+            if (!far) continue;
+            trees.add(new int[]{tx, tz});
+        }
+        int[] prof = {7, 8, 8, 7, 6, 4, 2};
+        for (int[] t : trees) {
+            int tx = t[0], tz = t[1];
+            thick(k, tx, tz, 3, 0, 27, Material.DARK_OAK_LOG);
+            for (int[] rt : new int[][]{{-2, 0}, {3, 1}, {0, -2}, {1, 3}}) { k.set(tx + rt[0], 0, tz + rt[1], Material.DARK_OAK_LOG); k.set(tx + rt[0], 1, tz + rt[1], Material.DARK_OAK_LOG); }   // 板根
+            for (int dy = 0; dy < prof.length; dy++) {
+                int rr = prof[dy];
+                for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) {
+                    if (dx * dx + dz * dz > rr * rr || r.nextInt(100) < 14) continue;      // 留一些縫隙，漏下斑駁的微光
+                    if (k.get(tx + dx, 22 + dy, tz + dz) == Material.AIR) k.data(tx + dx, 22 + dy, tz + dz, leaf);
+                }
+            }
+            k.set(tx + 3, 22, tz + 3, Material.SHROOMLIGHT); k.set(tx - 3, 23, tz - 2, Material.SHROOMLIGHT);       // 樹冠上的發光果
         }
         for (int i = 0; i < 12; i++) {                       // 巨大的蛇骨與骨堆（過往挑戰者）
             int bx = r.nextInt(2 * half - 10) - half + 5, bz = r.nextInt(2 * half - 10) - half + 5;
@@ -514,6 +557,29 @@ public final class ArenaBuilder {
             int rx = r.nextInt(2 * half - 6) - half + 3, rz = r.nextInt(2 * half - 6) - half + 3;
             if (rx * rx + rz * rz < 220) continue;
             thick(k, rx, rz, 3, 0, 1 + r.nextInt(4), Material.BLACKSTONE);
+        }
+        // 地獄感的裝飾：岩漿池（有黑石矮牆圍著，放在邊緣不擋戰鬥區）、高火盆、垂下的鎖鏈、骨堆與骷髏
+        for (int[] pool : new int[][]{{-37, 4}, {36, 4}, {0, 36}}) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) {
+                int d2 = x * x + z * z;
+                if (d2 <= 16) { k.set(pool[0] + x, -2, pool[1] + z, Material.BLACKSTONE); k.set(pool[0] + x, -1, pool[1] + z, Material.LAVA); }
+                else if (d2 <= 25) { k.set(pool[0] + x, -1, pool[1] + z, Material.BLACKSTONE); k.set(pool[0] + x, 0, pool[1] + z, Material.POLISHED_BLACKSTONE_BRICK_WALL); }
+            }
+        }
+        for (int i = 0; i < 10; i++) {
+            double ang = i * Math.PI * 2 / 10 + 0.3;
+            int bx = (int) Math.round(Math.cos(ang) * 22), bz = (int) Math.round(Math.sin(ang) * 22);
+            if (bz < -half + 12 && Math.abs(bx) < 10) continue;
+            for (int y = 0; y <= 2; y++) k.set(bx, y, bz, Material.POLISHED_BLACKSTONE_BRICKS);
+            k.set(bx, 3, bz, Material.NETHERRACK); k.set(bx, 4, bz, Material.FIRE);
+        }
+        for (int i = 0; i < 18; i++) {
+            int cx2 = r.nextInt(2 * half - 10) - half + 5, cz2 = r.nextInt(2 * half - 10) - half + 5;
+            int len = 5 + r.nextInt(5);
+            for (int y = h - 1; y > h - 1 - len; y--) if (k.get(cx2, y, cz2) == Material.AIR) k.set(cx2, y, cz2, Material.IRON_CHAIN);
+        }
+        for (int sx : new int[]{-1, 1}) {
+            for (int j = 0; j < 4; j++) { for (int y = 0; y <= 2 + j % 2; y++) k.set(sx * (14 + j), y, -half + 4, Material.BONE_BLOCK); k.set(sx * (14 + j), 3 + j % 2, -half + 4, Material.WITHER_SKELETON_SKULL); }
         }
         lamps(k, half, h, Material.SHROOMLIGHT, 14);
     }

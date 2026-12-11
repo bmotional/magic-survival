@@ -89,6 +89,58 @@ def fit(spec, k, kxz=None):
     return spec
 
 
+def remap(spec, sel, fn):
+    """把名稱前綴（骨骼名）在 sel 裡的部件，全部套用座標變換 fn（點→點，必須是各軸正向縮放加平移）。"""
+    new = []
+    for p in spec["parts"]:
+        n, f, t, g = p[:4]
+        if n.split("_")[0] in sel:
+            q = (n, fn(f), fn(t), g)
+            if len(p) > 4:
+                ax, ang, o = p[4]
+                q = q + ((ax, ang, fn(o)),)
+            new.append(q)
+        else:
+            new.append(p)
+    spec["parts"] = new
+    spec["pivots"] = {b: (fn(v) if b in sel else v) for b, v in spec["pivots"].items()}
+
+
+def proportion(spec, leg, head, heads, wide=1.0, chains=()):
+    """修頭重腳輕：腿（和拖地的鎖鏈）以地面為基準拉長 leg 倍，身體、頸、頭、尾整體抬高；
+    頭部（heads 內的骨骼，不含頸）以各自中心縮成 head 倍；整隻左右加寬 wide 倍。"""
+    legs = [b for b in spec["pivots"] if b.startswith("leg")]
+    legtop = spec["pivots"][legs[0]][1]
+    dy = legtop * (leg - 1)
+    ground = set(legs) | set(chains)
+    allb = {p[0].split("_")[0] for p in spec["parts"]}
+    up = allb - ground
+    P0 = min(q[1] for p in spec["parts"] if p[0].split("_")[0] in legs and not p[0].split("_", 1)[1].startswith(("paw", "claw", "link", "fetter", "rf"))
+             for q in (p[1], p[2]))          # 小腿底部：腳掌與爪子不拉長，只拉長小腿以上
+    kk = (legtop * leg - P0) / (legtop - P0)
+    remap(spec, set(legs), lambda v: (v[0], v[1] if v[1] <= P0 else P0 + (v[1] - P0) * kk, v[2]))
+    remap(spec, set(chains), lambda v: (v[0], v[1] * leg, v[2]))
+    remap(spec, up, lambda v: (v[0], v[1] + dy, v[2]))
+    for hb in heads:       # 頭縮小：以頭部方塊（不含頸）的中心為基準
+        pts = [q for p in spec["parts"] if p[0].split("_")[0] == hb and not p[0].startswith(hb + "_neck") for q in (p[1], p[2])]
+        c = [(min(q[i] for q in pts) + max(q[i] for q in pts)) / 2 for i in range(3)]
+        keep = {p[0] for p in spec["parts"] if p[0].startswith(hb + "_neck")}
+        new = []
+        for p in spec["parts"]:
+            if p[0].split("_")[0] == hb and p[0] not in keep:
+                fn = lambda v: tuple(c[i] + (v[i] - c[i]) * head for i in range(3))
+                q = (p[0], fn(p[1]), fn(p[2]), p[3])
+                if len(p) > 4:
+                    ax, ang, o = p[4]; q = q + ((ax, ang, fn(o)),)
+                new.append(q)
+            else:
+                new.append(p)
+        spec["parts"] = new
+    if wide != 1.0:
+        remap(spec, allb, lambda v: (8 + (v[0] - 8) * wide, v[1], v[2]))
+    return spec
+
+
 import random
 
 
@@ -325,7 +377,7 @@ def dleg(pre, xc, zc, hind):
     return top + [P(f"{pre}_paw", (xc - 7, 0, paw0 - 10), (xc + 7, 6, paw0 + 5), "fur_dark")] + \
         [P(f"{pre}_claw{i}", (xc - 6 + i * 4.4, 0.4, paw0 - 12.4), (xc - 4.2 + i * 4.4, 3.4, paw0 - 9.6), "bone") for i in range(3)] + \
         [P(f"{pre}_ember", (xc - 7.2, 30 + (xc > 8) * 0, zc - 2), (xc - 6.5, 44, zc + 3), "ember")] if not hind else top + \
-        [P(f"{pre}_paw", (xc - 7, 0, paw0 - 10), (xc + 7, 6, paw0 + 5), "fur_dark")] + \
+        [P(f"{pre}_paw", (xc - 7, 0, paw0 - 10), (xc + 7, 6, zc + 13), "fur_dark"), P(f"{pre}_ankle", (xc - 4.4, 5, zc + 5), (xc + 4.4, 9, zc + 12.6), "fur_dark")] + \
         [P(f"{pre}_claw{i}", (xc - 6 + i * 4.4, 0.4, paw0 - 12.4), (xc - 4.2 + i * 4.4, 3.4, paw0 - 9.6), "bone") for i in range(3)]
 
 
@@ -388,7 +440,7 @@ def _cerb():
     for i in range(6):     # 項圈與斷鏈
         ex.append(P(f"head1_xch{i}", (-3 + i * 3.8, 80, -52), (-1 + i * 3.8, 90 + (i % 2) * 3, -49), "steel"))
     sp["parts"] = sp["parts"] + ex
-    return sp
+    return proportion(sp, 1.28, 0.86, ["head1", "head2", "head3"])
 
 
 B["cerberus"] = _cerb()
@@ -483,7 +535,7 @@ def _fen():
     for i in range(10):    # 肩頸冰霜結晶
         ex.append(P(f"head_xic{i}", (-28 + i * 6, 150 + (i % 3) * 4, -90 - (i % 2) * 6), (-24 + i * 6, 166 + (i % 4) * 5, -86 - (i % 2) * 6), "ice"))
     sp["parts"] = sp["parts"] + ex
-    return sp
+    return proportion(sp, 1.32, 0.84, ["head", "jaw"], wide=1.1, chains=["chain"])
 
 
 B["fenrir"] = _fen()
