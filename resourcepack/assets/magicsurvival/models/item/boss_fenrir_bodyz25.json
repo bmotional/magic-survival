@@ -1,0 +1,81 @@
+{
+ "texture_size": [
+  64,
+  64
+ ],
+ "textures": {
+  "0": "magicsurvival:item/boss_fenrir",
+  "particle": "magicsurvival:item/boss_fenrir"
+ },
+ "elements": [
+  {
+   "name": "body_main.011",
+   "from": [
+    -5.75,
+    -7.625,
+    -15.75
+   ],
+   "to": [
+    21.75,
+    23.625,
+    20.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.0,
+      0.0,
+      4.0,
+      4.0
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0.0,
+      0.0,
+      4.0,
+      4.0
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0.0,
+      0.0,
+      4.0,
+      4.0
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0.0,
+      0.0,
+      4.0,
+      4.0
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0.0,
+      0.0,
+      4.0,
+      4.0
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0.0,
+      0.0,
+      4.0,
+      4.0
+     ],
+     "texture": "#0"
+    }
+   }
+  }
+ ]
+}

@@ -17,13 +17,13 @@ public final class ArenaBuilder {
 
     /** 各首領的場地半徑與天花板高度。 */
     public static int halfOf(String boss) {
-        return switch (boss) { case "minotaur" -> 26; case "centaur" -> 22; case "harpy", "draugr", "valkyrie" -> 18; case "sphinx", "frost_giant" -> 20;
-            case "medusa" -> 26; case "cerberus", "ares" -> 36; case "hydra" -> 42; case "hel" -> 40; case "fenrir" -> 48; default -> 16; };
+        return switch (boss) { case "minotaur" -> 34; case "centaur" -> 22; case "harpy", "draugr", "valkyrie" -> 18; case "sphinx", "frost_giant" -> 20;
+            case "medusa" -> 26; case "cerberus", "ares" -> 46; case "hydra" -> 54; case "hel" -> 40; case "fenrir" -> 58; default -> 16; };
     }
 
     public static int heightOf(String boss) {
-        return switch (boss) { case "harpy", "valkyrie" -> 13; case "minotaur" -> 14; case "centaur" -> 10; case "frost_giant" -> 12;
-            case "medusa" -> 16; case "cerberus" -> 22; case "hydra" -> 26; case "ares" -> 24; case "hel" -> 28; case "fenrir" -> 36; default -> 9; };
+        return switch (boss) { case "harpy", "valkyrie" -> 13; case "minotaur" -> 20; case "centaur" -> 10; case "frost_giant" -> 12;
+            case "medusa" -> 16; case "cerberus" -> 30; case "hydra" -> 34; case "ares" -> 32; case "hel" -> 28; case "fenrir" -> 44; default -> 9; };
     }
 
     private static final java.util.Map<String, int[]> LAST = new java.util.HashMap<>();
@@ -50,7 +50,7 @@ public final class ArenaBuilder {
         // 清場：地板以下一格到天花板之上。這個位置上次蓋過多大就清多大；本次開機第一次蓋，保險起見清到最大場地。
         String slotKey = c.getWorld().getName() + ":" + c.getBlockX() + ":" + c.getBlockZ();
         int[] prev = LAST.get(slotKey);
-        int cl = Math.max(half, prev == null ? 52 : prev[0]) + 3, ch = Math.max(h, prev == null ? 38 : prev[1]) + 3;
+        int cl = Math.max(half, prev == null ? 64 : prev[0]) + 3, ch = Math.max(h, prev == null ? 48 : prev[1]) + 3;
         LAST.put(slotKey, new int[]{half, h});
         for (int x = -cl; x <= cl; x++)
             for (int z = -cl; z <= cl; z++)
@@ -83,7 +83,7 @@ public final class ArenaBuilder {
                 k.set(x, -2, z, Material.DIRT);
                 k.set(x, -1, z, Material.GRASS_BLOCK);
                 if (wall) {
-                    int top = 6 + ((x + z) % 6 == 0 ? 3 : 0);              // 石牆（約 2 倍人高），每隔幾格有一根扶壁
+                    int top = 8 + ((x + z) % 6 == 0 ? 4 : 0);              // 石牆（約 2 倍人高），每隔幾格有一根扶壁
                     for (int y = 0; y <= top; y++) k.set(x, y, z, y == top ? Material.STONE_BRICK_SLAB : (r.nextInt(3) == 0 ? Material.MOSSY_STONE_BRICKS : Material.STONE_BRICKS));
                     for (int y = top + 1; y < h; y++) k.set(x, y, z, Material.BARRIER);    // 牆上方是看不見的空氣牆
                 }
@@ -91,7 +91,7 @@ public final class ArenaBuilder {
             }
         }
         // 迷宮紋路：三圈方形石線，各留一個缺口
-        int[] rings = {6, 12, 18};
+        int[] rings = {8, 16, 24};
         for (int i = 0; i < rings.length; i++) {
             int rr = rings[i];
             for (int a = -rr; a <= rr; a++) {
@@ -103,14 +103,14 @@ public final class ArenaBuilder {
             }
         }
         // 中央圖騰
-        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) if (x * x + z * z <= 10) k.set(x, -1, z, Material.CHISELED_STONE_BRICKS);
+        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) if (x * x + z * z <= 17) k.set(x, -1, z, Material.CHISELED_STONE_BRICKS);
         k.set(0, -1, 0, Material.GOLD_BLOCK);
         // 石柱：衝撞的目標，也是掩體
-        int[][] pil = {{-9, -9}, {8, -9}, {-9, 8}, {8, 8}, {-17, -1}, {16, -1}, {-16, -16}, {15, -16}, {-9, -14}, {8, -14}, {-1, 13}};
+        int[][] pil = {{-12, -12}, {11, -12}, {-12, 11}, {11, 11}, {-22, -1}, {21, -1}, {-21, -21}, {20, -21}, {-12, -19}, {11, -19}, {-1, 18}};
         for (int[] p : pil) {
-            k.pillar(p[0], p[1], 9, Material.CHISELED_STONE_BRICKS, Material.STONE_BRICKS, Material.CHISELED_STONE_BRICKS);
-            k.set(p[0], 10, p[1], Material.LANTERN);
-            k.set(p[0] + 1, 10, p[1] + 1, Material.LANTERN);
+            k.pillar(p[0], p[1], 13, Material.CHISELED_STONE_BRICKS, Material.STONE_BRICKS, Material.CHISELED_STONE_BRICKS);
+            k.set(p[0], 14, p[1], Material.LANTERN);
+            k.set(p[0] + 1, 14, p[1] + 1, Material.LANTERN);
         }
         // 草地點綴
         Material[] flora = {Material.SHORT_GRASS, Material.SHORT_GRASS, Material.SHORT_GRASS, Material.FERN, Material.POPPY, Material.DANDELION, Material.CORNFLOWER};
@@ -121,10 +121,10 @@ public final class ArenaBuilder {
         // 角落塔樓
         for (int[] cn : new int[][]{{-half, -half}, {half - 2, -half}, {-half, half - 2}, {half - 2, half - 2}}) {
             for (int dx = 0; dx < 3; dx++) for (int dz = 0; dz < 3; dz++) {
-                for (int y = 0; y < 7; y++) k.set(cn[0] + dx, y, cn[1] + dz, Material.STONE_BRICKS);
-                k.set(cn[0] + dx, 7, cn[1] + dz, Material.STONE_BRICK_SLAB);
+                for (int y = 0; y < 11; y++) k.set(cn[0] + dx, y, cn[1] + dz, Material.STONE_BRICKS);
+                k.set(cn[0] + dx, 11, cn[1] + dz, Material.STONE_BRICK_SLAB);
             }
-            k.set(cn[0] + 1, 8, cn[1] + 1, Material.LANTERN);
+            k.set(cn[0] + 1, 12, cn[1] + 1, Material.LANTERN);
         }
     }
 
@@ -463,26 +463,26 @@ public final class ArenaBuilder {
     private static void hydra(Ctx k, int half, int h) {
         Random r = k.rnd;
         Material[] floor = {Material.MUD, Material.MUD, Material.PACKED_MUD, Material.MOSS_BLOCK, Material.PODZOL, Material.COARSE_DIRT};
-        shell(k, half, h, floor, Material.MOSSY_COBBLESTONE, Material.MOSSY_COBBLESTONE_SLAB, 9);
+        shell(k, half, h, floor, Material.MOSSY_COBBLESTONE, Material.MOSSY_COBBLESTONE_SLAB, 12);
         for (int i = 0; i < 14; i++) {                       // 淺水灘（只在外圍，中央留給九頭蛇的戰場）
             int wx = r.nextInt(2 * half - 10) - half + 5, wz = r.nextInt(2 * half - 10) - half + 5;
-            if (wx * wx + wz * wz < 18 * 18) continue;
-            int rad = 3 + r.nextInt(3);
+            if (wx * wx + wz * wz < 24 * 24) continue;
+            int rad = 4 + r.nextInt(4);
             for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++)
                 if (x * x + z * z <= rad * rad) { k.set(wx + x, -2, wz + z, Material.MUD); k.set(wx + x, -1, wz + z, Material.WATER); }
         }
         for (int i = 0; i < 18; i++) {                       // 枯樹：粗幹高 8～14，斷枝
             int tx = r.nextInt(2 * half - 6) - half + 3, tz = r.nextInt(2 * half - 6) - half + 3;
-            if (tx * tx + tz * tz < 16 * 16) continue;
-            int th = 8 + r.nextInt(7);
-            thick(k, tx, tz, 2, 0, th, Material.DARK_OAK_LOG);
+            if (tx * tx + tz * tz < 22 * 22) continue;
+            int th = 12 + r.nextInt(9);
+            thick(k, tx, tz, 3, 0, th, Material.DARK_OAK_LOG);
             for (int b = 0; b < 3; b++) { int by = 4 + b * 3; k.set(tx + 2, by, tz, Material.DARK_OAK_LOG); k.set(tx + 3, by + 1, tz, Material.DARK_OAK_LOG); k.set(tx - 1, by + 1, tz + 1, Material.DARK_OAK_LOG); }
             k.set(tx, th + 1, tz, Material.SOUL_LANTERN);
         }
         for (int i = 0; i < 12; i++) {                       // 巨大的蛇骨與骨堆（過往挑戰者）
             int bx = r.nextInt(2 * half - 10) - half + 5, bz = r.nextInt(2 * half - 10) - half + 5;
-            if (bx * bx + bz * bz < 14 * 14) continue;
-            for (int j = 0; j < 7; j++) { k.set(bx + j, 0, bz, Material.BONE_BLOCK); if (j % 2 == 0) { k.set(bx + j, 1, bz, Material.BONE_BLOCK); k.set(bx + j, 2, bz, Material.BONE_BLOCK); } }
+            if (bx * bx + bz * bz < 20 * 20) continue;
+            for (int j = 0; j < 10; j++) { k.set(bx + j, 0, bz, Material.BONE_BLOCK); if (j % 2 == 0) for (int y = 1; y <= 4; y++) k.set(bx + j, y, bz, Material.BONE_BLOCK); }
         }
         scatter(k, half, Material.MOSS_BLOCK, new Material[]{Material.MOSS_CARPET, Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM}, 10);
         lamps(k, half, h, Material.SHROOMLIGHT, 14);
@@ -492,28 +492,28 @@ public final class ArenaBuilder {
     private static void cerberus(Ctx k, int half, int h) {
         Random r = k.rnd;
         shell(k, half, h, new Material[]{Material.POLISHED_BLACKSTONE_BRICKS, Material.BLACKSTONE, Material.POLISHED_BLACKSTONE, Material.CRACKED_POLISHED_BLACKSTONE_BRICKS, Material.BASALT},
-                Material.POLISHED_BLACKSTONE_BRICKS, Material.POLISHED_BLACKSTONE_BRICK_SLAB, 10);
+                Material.POLISHED_BLACKSTONE_BRICKS, Material.POLISHED_BLACKSTONE_BRICK_SLAB, 13);
         for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {      // 發光的熔岩裂紋（岩漿塊，走上去會燙，要避開）
             if (k.rnd.nextInt(100) < 3 && x * x + z * z > 80) k.set(x, -1, z, Material.MAGMA_BLOCK);
         }
-        disc(k, 0, 0, 9, -1, Material.GILDED_BLACKSTONE); disc(k, 0, 0, 6, -1, Material.CHISELED_POLISHED_BLACKSTONE); k.set(0, -1, 0, Material.CRYING_OBSIDIAN);
+        disc(k, 0, 0, 13, -1, Material.GILDED_BLACKSTONE); disc(k, 0, 0, 8, -1, Material.CHISELED_POLISHED_BLACKSTONE); k.set(0, -1, 0, Material.CRYING_OBSIDIAN);
         // 北牆的巨大拱門（寬 16、高 16），門內是靈魂火
         int gz = -half + 1;
-        for (int x = -9; x <= 9; x++) for (int y = 0; y <= 17; y++) {
-            boolean frame = Math.abs(x) >= 8 || y >= 16;
+        for (int x = -13; x <= 13; x++) for (int y = 0; y <= 25; y++) {
+            boolean frame = Math.abs(x) >= 11 || y >= 23;
             k.set(x, y, gz, frame ? Material.OBSIDIAN : Material.AIR);
             k.set(x, y, gz - 1, frame ? Material.CRYING_OBSIDIAN : (y == 0 ? Material.SOUL_SOIL : Material.SOUL_FIRE));
         }
-        for (int[] p : new int[][]{{-22, -14}, {20, -14}, {-22, 12}, {20, 12}, {-12, -26}, {10, -26}, {-12, 24}, {10, 24}}) {   // 鎖鏈巨柱：高 14、粗 3
-            thick(k, p[0], p[1], 3, 0, 14, Material.POLISHED_BLACKSTONE_BRICKS);
-            thick(k, p[0], p[1], 3, 15, 15, Material.CHISELED_POLISHED_BLACKSTONE);
-            for (int y = 3; y < 15; y++) k.set(p[0] + 1, y, p[1] - 1, Material.IRON_CHAIN);
-            k.set(p[0] + 1, 16, p[1] + 1, Material.SOUL_LANTERN);
+        for (int[] p : new int[][]{{-30, -18}, {27, -18}, {-30, 16}, {27, 16}, {-16, -33}, {13, -33}, {-16, 31}, {13, 31}}) {   // 鎖鏈巨柱：高 20、粗 4
+            thick(k, p[0], p[1], 4, 0, 20, Material.POLISHED_BLACKSTONE_BRICKS);
+            thick(k, p[0], p[1], 4, 21, 21, Material.CHISELED_POLISHED_BLACKSTONE);
+            for (int y = 3; y < 21; y++) k.set(p[0] + 1, y, p[1] - 1, Material.IRON_CHAIN);
+            k.set(p[0] + 1, 22, p[1] + 1, Material.SOUL_LANTERN);
         }
         for (int i = 0; i < 20; i++) {                       // 散落的碎岩
             int rx = r.nextInt(2 * half - 6) - half + 3, rz = r.nextInt(2 * half - 6) - half + 3;
-            if (rx * rx + rz * rz < 100) continue;
-            thick(k, rx, rz, 2, 0, 1 + r.nextInt(3), Material.BLACKSTONE);
+            if (rx * rx + rz * rz < 220) continue;
+            thick(k, rx, rz, 3, 0, 1 + r.nextInt(4), Material.BLACKSTONE);
         }
         lamps(k, half, h, Material.SHROOMLIGHT, 14);
     }
@@ -527,24 +527,24 @@ public final class ArenaBuilder {
             Material[] fl = {Material.COARSE_DIRT, Material.COARSE_DIRT, Material.PACKED_MUD, Material.GRAVEL, Material.DIRT_PATH};
             k.set(x, -1, z, fl[r.nextInt(fl.length)]);
             if (edge) {
-                int top = 9 + ((x + z) % 3 == 0 ? 2 : 0);
+                int top = 13 + ((x + z) % 3 == 0 ? 3 : 0);
                 for (int y = 0; y <= top; y++) k.set(x, y, z, Material.SPRUCE_LOG);           // 尖頭木柵牆
                 for (int y = top + 1; y < h; y++) k.set(x, y, z, Material.BARRIER);
             }
             k.set(x, h, z, Material.BARRIER);
         }
-        for (int a = -10; a <= 10; a++) for (int b = -10; b <= 10; b++) if (Math.abs(a) + Math.abs(b) <= 12) k.set(a, -1, b, Material.STONE_BRICKS);
-        for (int st = 0; st < 3; st++) for (int a = -(8 - st * 3); a <= 8 - st * 3; a++) for (int b = -(8 - st * 3); b <= 8 - st * 3; b++) k.set(a, st, b, st == 2 ? Material.POLISHED_ANDESITE : Material.STONE_BRICKS);
-        k.set(0, 3, 0, Material.GOLD_BLOCK);
-        for (int[] p : new int[][]{{-20, -14}, {20, -14}, {-20, 14}, {20, 14}, {-28, 0}, {28, 0}, {0, -26}, {0, 26}}) {   // 戰旗：高 13
-            for (int y = 0; y <= 12; y++) k.set(p[0], y, p[1], Material.SPRUCE_FENCE);
-            for (int y = 8; y <= 12; y++) for (int dx = 1; dx <= 3; dx++) k.set(p[0] + dx, y, p[1], Material.RED_WOOL);
-            k.set(p[0], 13, p[1], Material.LANTERN);
+        for (int a = -14; a <= 14; a++) for (int b = -14; b <= 14; b++) if (Math.abs(a) + Math.abs(b) <= 17) k.set(a, -1, b, Material.STONE_BRICKS);
+        for (int st = 0; st < 4; st++) for (int a = -(11 - st * 3); a <= 11 - st * 3; a++) for (int b = -(11 - st * 3); b <= 11 - st * 3; b++) k.set(a, st, b, st == 3 ? Material.POLISHED_ANDESITE : Material.STONE_BRICKS);
+        k.set(0, 4, 0, Material.GOLD_BLOCK);
+        for (int[] p : new int[][]{{-26, -18}, {26, -18}, {-26, 18}, {26, 18}, {-37, 0}, {37, 0}, {0, -34}, {0, 34}}) {   // 戰旗：高 18
+            for (int y = 0; y <= 17; y++) k.set(p[0], y, p[1], Material.SPRUCE_FENCE);
+            for (int y = 11; y <= 17; y++) for (int dx = 1; dx <= 5; dx++) k.set(p[0] + dx, y, p[1], Material.RED_WOOL);
+            k.set(p[0], 18, p[1], Material.LANTERN);
         }
         for (int i = 0; i < 10; i++) {                       // 盾牆：寬 5、高 3
             int sx = r.nextInt(2 * half - 14) - half + 7, sz = r.nextInt(2 * half - 14) - half + 7;
-            if (sx * sx + sz * sz < 170) continue;
-            for (int a = 0; a < 5; a++) for (int y = 0; y < 3; y++) k.set(sx + a, y, sz, y == 1 && a % 2 == 0 ? Material.RED_WOOL : Material.POLISHED_ANDESITE);
+            if (sx * sx + sz * sz < 300) continue;
+            for (int a = 0; a < 7; a++) for (int y = 0; y < 4; y++) k.set(sx + a, y, sz, y == 1 && a % 2 == 0 ? Material.RED_WOOL : Material.POLISHED_ANDESITE);
         }
         for (int i = 0; i < 6; i++) {                        // 武器架與營火
             int wx = r.nextInt(2 * half - 12) - half + 6, wz = r.nextInt(2 * half - 12) - half + 6;
@@ -594,36 +594,36 @@ public final class ArenaBuilder {
     private static void fenrir(Ctx k, int half, int h) {
         Random r = k.rnd;
         shell(k, half, h, new Material[]{Material.SNOW_BLOCK, Material.SNOW_BLOCK, Material.PACKED_ICE, Material.STONE, Material.BLUE_ICE},
-                Material.PACKED_ICE, Material.BLUE_ICE, 14);
+                Material.PACKED_ICE, Material.BLUE_ICE, 18);
         for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {
-            if (x * x + z * z <= 26 * 26 && r.nextInt(100) < 70) k.set(x, -1, z, Material.BLUE_ICE);                     // 中央結冰湖面
+            if (x * x + z * z <= 34 * 34 && r.nextInt(100) < 70) k.set(x, -1, z, Material.BLUE_ICE);                     // 中央結冰湖面
             if (Math.abs(x) >= half - 6 || Math.abs(z) >= half - 6) {                                                     // 外圈冰崖
                 int ch = r.nextInt(100) < 35 ? 2 + r.nextInt(7) : 0;
                 for (int y = 0; y < ch; y++) k.set(x, y, z, r.nextInt(3) == 0 ? Material.BLUE_ICE : Material.PACKED_ICE);
             }
         }
         // 中央：斷鏈巨岩（格萊普尼爾被掙斷的地方）
-        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) {
+        for (int x = -9; x <= 9; x++) for (int z = -9; z <= 9; z++) {
             double d = Math.sqrt(x * x + z * z);
-            if (d <= 6) { int hh = (int) Math.round(7 - d * 0.7 + r.nextInt(2)); for (int y = 0; y < hh; y++) k.set(x, y, z, y > hh - 2 ? Material.SNOW_BLOCK : Material.STONE); }
+            if (d <= 9) { int hh = (int) Math.round(11 - d * 0.8 + r.nextInt(2)); for (int y = 0; y < hh; y++) k.set(x, y, z, y > hh - 2 ? Material.SNOW_BLOCK : Material.STONE); }
         }
         for (int i = 0; i < 8; i++) {                        // 從巨岩伸出的斷鏈
             double a = i * Math.PI / 4;
-            for (int d = 7; d < 15; d++) { int cx = (int) Math.round(Math.cos(a) * d), cz = (int) Math.round(Math.sin(a) * d); k.set(cx, 0, cz, Material.IRON_CHAIN); if (d % 3 == 0) k.set(cx, 1, cz, Material.IRON_CHAIN); }
+            for (int d = 10; d < 22; d++) { int cx = (int) Math.round(Math.cos(a) * d), cz = (int) Math.round(Math.sin(a) * d); k.set(cx, 0, cz, Material.IRON_CHAIN); if (d % 3 == 0) k.set(cx, 1, cz, Material.IRON_CHAIN); }
         }
         for (int i = 0; i < 14; i++) {                       // 冰刺：高 10～18，越往上越細
             int ix = r.nextInt(2 * half - 20) - half + 10, iz = r.nextInt(2 * half - 20) - half + 10;
-            if (ix * ix + iz * iz < 17 * 17) continue;
-            int ih = 10 + r.nextInt(9);
+            if (ix * ix + iz * iz < 24 * 24) continue;
+            int ih = 14 + r.nextInt(13);
             for (int y = 0; y < ih; y++) {
-                int w = y < ih / 3 ? 3 : y < ih * 2 / 3 ? 2 : 1;
+                int w = y < ih / 3 ? 4 : y < ih * 2 / 3 ? 3 : 2;
                 thick(k, ix, iz, w, y, y, y % 5 == 4 ? Material.BLUE_ICE : Material.PACKED_ICE);
             }
         }
         for (int i = 0; i < 10; i++) {                       // 刻著符文的巨石板：掩體
             int sx = r.nextInt(2 * half - 16) - half + 8, sz = r.nextInt(2 * half - 16) - half + 8;
-            if (sx * sx + sz * sz < 17 * 17) continue;
-            for (int a = 0; a < 6; a++) for (int y = 0; y < 5; y++) k.set(sx + a, y, sz, y == 2 && a % 2 == 1 ? Material.LAPIS_BLOCK : Material.CHISELED_STONE_BRICKS);
+            if (sx * sx + sz * sz < 24 * 24) continue;
+            for (int a = 0; a < 8; a++) for (int y = 0; y < 7; y++) k.set(sx + a, y, sz, y == 3 && a % 2 == 1 ? Material.LAPIS_BLOCK : Material.CHISELED_STONE_BRICKS);
         }
         lamps(k, half, h, Material.SEA_LANTERN, 16);
     }

@@ -89,6 +89,45 @@ def fit(spec, k, kxz=None):
     return spec
 
 
+import random
+
+
+def roughen(spec, alt, seed=1, mind=9.0, per=0.010, size=(1.6, 3.4), cap=7):
+    """放大後補回細節：在大方塊表面長出小突起（毛簇、鱗脊、鉚釘、裂岩），用互補色群組讓凹凸看得出來。"""
+    rnd = random.Random(seed)
+    out = []
+    for i, p in enumerate(spec["parts"]):
+        n, f, t, g = p[:4]
+        if g not in alt or len(p) > 4:
+            continue
+        d = [t[k] - f[k] for k in range(3)]
+        if sorted(d)[1] < mind:
+            continue
+        cnt = min(cap, int(2 * (d[0] * d[1] + d[1] * d[2] + d[0] * d[2]) * per))
+        pre = n.split("_")[0]
+        for j in range(cnt):
+            face = rnd.choice(("up", "up", "n", "s", "e", "w"))
+            sz = rnd.uniform(*size); h = rnd.uniform(1.0, 2.4)
+            ax = {"up": 1, "n": 2, "s": 2, "e": 0, "w": 0}[face]
+            lo = [f[k] + sz * 0.6 for k in range(3)]; hi = [t[k] - sz * 0.6 for k in range(3)]
+            c = [rnd.uniform(lo[k], hi[k]) if hi[k] > lo[k] else (f[k] + t[k]) / 2 for k in range(3)]
+            pos = face in ("up", "s", "e")
+            c[ax] = (t[ax] if pos else f[ax]) + (h / 2 - 0.5) * (1 if pos else -1)
+            a = list(c); b = list(c)
+            for k in range(3):
+                half = (h if k == ax else sz) / 2
+                a[k] -= half; b[k] += half
+            ng = alt[g]
+            out.append((f"{pre}_rf{i}_{j}", tuple(a), tuple(b), ng))
+    spec["parts"] = spec["parts"] + out
+    return spec
+
+
+def upscale(spec, k, alt, seed=1, **kw):
+    fit(spec, k)
+    return roughen(spec, alt, seed, **kw)
+
+
 # ============================================================ 彌諾陶洛斯（重製：1.17 倍＝約 3.5 公尺，加戰鬥痕跡）
 def make_minotaur():
     spec = G.copy.deepcopy(B["minotaur"])
@@ -126,8 +165,25 @@ def make_minotaur():
     ]
     spec["parts"] = spec["parts"] + extra
     spec["big"] = True
-    fit(spec, 1.17)
-    spec["pscale"] = 4.2; spec["psize"] = (900, 620)
+    fit(spec, 1.84)      # 5.5 公尺（遊戲手感比例）
+    roughen(spec, {"fur": "fur_dark", "fur_dark": "fur", "skin": "skin_dark", "bronze": "gold", "stone": "steel", "leather": "fur_dark"}, seed=11)
+    ex = []
+    # 放大後補細節：肩甲加刺、腰間多掛骷髏、斧柄骷髏、背脊骨刺加高、手腕鐵鍊加長
+    for i in range(5):
+        ex.append(P(f"armL_xsp{i}", (-22 + i * 2, 63 + (i % 2) * 3, 8 + i * 5), (-18 + i * 2, 74 + (i % 3) * 3, 12 + i * 5), "horn"))
+        ex.append(P(f"armR_xsp{i}", (30 - i * 2, 63 + (i % 2) * 3, 8 + i * 5), (34 - i * 2, 74 + (i % 3) * 3, 12 + i * 5), "horn"))
+    for i in range(7):
+        ex.append(P(f"armL_xch{i}", (-12.6 - (i % 2) * 0.8, 28 - i * 3.4, 12.4), (-9.8 - (i % 2) * 0.8, 31 - i * 3.4, 15.2), "iron" if i % 2 else "steel"))
+        ex.append(P(f"armR_xch{i}", (25.8 + (i % 2) * 0.8, 28 - i * 3.4, 12.4), (28.6 + (i % 2) * 0.8, 31 - i * 3.4, 15.2), "iron" if i % 2 else "steel"))
+    for i in range(4):
+        ex.append(P(f"body_xsk{i}", (4 + i * 5.2, 30, 2.6), (8 + i * 5.2, 35, 6.6), "horn"))
+        ex.append(P(f"body_xske{i}", (4.8 + i * 5.2, 32, 2.2), (6.4 + i * 5.2, 33.8, 2.8), "hoof"))
+    for i in range(7):
+        ex.append(P(f"body_xbs{i}", (6.4, 50 + i * 6.4, 28.4 - i * 0.4), (9.6, 56 + i * 6.4, 33.4 - i * 0.4), "horn"))
+    for i in range(5):
+        ex.append(P(f"weapon_xsk{i}", (40.4, 6 + i * 11, 8.6), (44.2, 10.4 + i * 11, 12.4), "horn" if i % 2 else "bronze"))
+    spec["parts"] = spec["parts"] + ex
+    spec["psize"] = (900, 760)
     return spec
 
 
@@ -275,7 +331,7 @@ def dleg(pre, xc, zc, hind):
 
 def make_cerberus():
     col = {
-        "fur": ((74, 64, 70), "fur"), "fur_dark": ((38, 32, 38), "fur"), "ember": ((255, 120, 36), "plain"), "ember_d": ((176, 52, 22), "plain"),
+        "fur": ((104, 88, 92), "fur"), "fur_dark": ((58, 46, 52), "fur"), "ember": ((255, 120, 36), "plain"), "ember_d": ((176, 52, 22), "plain"),
         "bone": ((236, 228, 204), "plain"), "dark": ((10, 10, 12), "plain"), "tongue": ((196, 40, 52), "plain"), "eye": ((255, 214, 70), "plain"),
         "iron": ((84, 84, 98), "metal"), "steel": ((170, 176, 190), "metal"), "scale": ((64, 74, 44), "scale"), "scar": ((130, 100, 96), "scar"),
         "rock": ((54, 46, 52), "stone"),
@@ -320,7 +376,22 @@ def make_cerberus():
                         "head1": (8, 56, -22), "head2": (-2, 54, -20), "head3": (18, 54, -20), "tail": (8, 52, 64)})
 
 
-B["cerberus"] = make_cerberus()
+def _cerb():
+    sp = upscale(make_cerberus(), 1.5, {"fur": "fur_dark", "fur_dark": "fur", "rock": "ember_d", "iron": "steel", "scale": "scale"}, seed=21)
+    ex = []
+    for i in range(18):    # 熔岩裂紋加密
+        z = -50 + i * 7.4
+        ex.append(P(f"body_xcR{i}", (31, 54 + (i % 4) * 7, z), (31.8, 70 + (i % 3) * 6, z + 2.4), "ember"))
+        ex.append(P(f"body_xcL{i}", (-15.8, 56 + (i % 3) * 8, z + 4), (-15, 72 + (i % 4) * 5, z + 6.4), "ember"))
+    for i in range(10):    # 背脊岩甲上的火冠
+        ex.append(P(f"body_xfl{i}", (4 + (i % 3) * 5, 100 + (i % 2) * 2, -30 + i * 9), (8 + (i % 3) * 5, 108 + (i % 3) * 3, -26 + i * 9), "ember"))
+    for i in range(6):     # 項圈與斷鏈
+        ex.append(P(f"head1_xch{i}", (-3 + i * 3.8, 80, -52), (-1 + i * 3.8, 90 + (i % 2) * 3, -49), "steel"))
+    sp["parts"] = sp["parts"] + ex
+    return sp
+
+
+B["cerberus"] = _cerb()
 
 
 # ============================================================ 芬里爾（肩高 8 公尺，身長約 15 公尺）
@@ -402,7 +473,20 @@ def make_fenrir():
                         "head": (8, 100, -50), "jaw": (8, 118, -98), "tail": (8, 96, 86), "chain": (8, 98, -66)})
 
 
-B["fenrir"] = make_fenrir()
+def _fen():
+    sp = upscale(make_fenrir(), 1.25, {"fur": "fur_light", "fur_dark": "fur", "fur_light": "snow", "ice": "ice", "chain": "gold"}, seed=31, cap=4, per=0.006)
+    ex = []
+    for i in range(20):    # 符文與舊傷沿著身側
+        z = -70 + i * 11
+        ex.append(P(f"body_xrR{i}", (50.4, 90 + (i % 4) * 9, z), (51.4, 104 + (i % 3) * 8, z + 3), "rune"))
+        ex.append(P(f"body_xrL{i}", (-32.4, 92 + (i % 3) * 10, z + 5), (-31.4, 106 + (i % 4) * 7, z + 8), "rune" if i % 3 else "scar"))
+    for i in range(10):    # 肩頸冰霜結晶
+        ex.append(P(f"head_xic{i}", (-28 + i * 6, 150 + (i % 3) * 4, -90 - (i % 2) * 6), (-24 + i * 6, 166 + (i % 4) * 5, -86 - (i % 2) * 6), "ice"))
+    sp["parts"] = sp["parts"] + ex
+    return sp
+
+
+B["fenrir"] = _fen()
 
 
 # ============================================================ 九頭蛇（身長約 12 公尺，頸高 4～7 公尺）
@@ -462,7 +546,19 @@ def make_hydra():
                 pivots={**{f"hd{i}": (layout[i - 1][0], 48, layout[i - 1][1]) for i in range(1, 10)}, "tail": (8, 24, 104)})
 
 
-B["hydra"] = make_hydra()
+def _hyd():
+    sp = upscale(make_hydra(), 1.33, {"scale": "scale_dark", "scale_dark": "scale", "gold_s": "gold", "belly": "belly", "mud": "mud"}, seed=41, cap=3, per=0.006)
+    ex = []
+    for i in range(16):    # 背脊毒囊與骨刺
+        z = -60 + i * 14
+        ex.append(P(f"body_xvn{i}", (-2 + (i % 3) * 7, 74 + (i % 2) * 3, z), (3 + (i % 3) * 7, 84 + (i % 3) * 3, z + 5), "venom"))
+    for i in range(10):    # 身側舊傷（被砍斷又長出來的頸根）
+        ex.append(P(f"body_xsc{i}", (60.2, 18 + (i % 4) * 9, -50 + i * 18), (61.2, 28 + (i % 3) * 8, -44 + i * 18), "scar"))
+    sp["parts"] = sp["parts"] + ex
+    return sp
+
+
+B["hydra"] = _hyd()
 
 
 # ============================================================ 阿瑞斯（戰神，約 5 公尺）
@@ -549,7 +645,20 @@ def make_ares():
     return fit(spec, 0.80)
 
 
-B["ares"] = make_ares()
+def _ares():
+    sp = upscale(make_ares(), 1.4, {"bronze": "gold", "bronze_d": "bronze", "iron": "bronze_d", "crimson": "crimson_d", "skin": "skin_d"}, seed=51, mind=7.0)
+    ex = []
+    for i in range(12):    # 胸甲與肩甲上的鉚釘、戰痕
+        ex.append(P(f"body_xrv{i}", (-4 + i * 2.4, 74 + (i % 3) * 5, -3.6), (-2.6 + i * 2.4, 76 + (i % 3) * 5, -2.2), "gold"))
+    for i in range(6):     # 披風破口與腰間骷髏戰利品
+        ex.append(P(f"body_xtr{i}", (-4 + i * 5.2, 58, -2.4), (-0.4 + i * 5.2, 63, 1.6), "bone"))
+    for i in range(8):     # 長矛上的血跡與火焰
+        ex.append(P(f"weapon_xfl{i}", (36 + (i % 2) * 1.6, 150 + i * 2.6, 9), (38.6 + (i % 2) * 1.6, 153 + i * 2.6, 12), "ember"))
+    sp["parts"] = sp["parts"] + ex
+    return sp
+
+
+B["ares"] = _ares()
 
 
 # ============================================================ 海拉（半死半生的冥界女王，約 4.5 公尺）
