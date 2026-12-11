@@ -28,6 +28,8 @@ public class PlayerData {
     /** 開啟中的光環：技能代號 → 寶石等級。倒地、死亡、靈界時暫停（auraSuspended）。 */
     public final java.util.Map<String, Integer> auras = new java.util.LinkedHashMap<>();
     public boolean auraSuspended = false;
+    /** 防具護甲換成的減傷（0~0.25），由 ArmorService 定時更新，不存檔。 */
+    public double armorReduction = 0.0;
     public int spiritLeft = 0;
     public int spiritTotal = 0;
     public int xpSpent = 0;
@@ -101,7 +103,7 @@ public class PlayerData {
     public double critChance() { return Math.min(1.0, 0.05 + 0.15 * tl("crit_rate")); }
     public double critMult() { return 1.5 + 0.50 * tl("crit_damage"); }
     /** 受傷乘區（有下限 0.2）。 */
-    public double takenMult() { return Math.max(0.2, (1.0 - 0.05 * tl("guard")) * auraTakenMult()); }
+    public double takenMult() { return Math.max(0.2, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult()); }
     public double cooldownMult() { return 1.0 - Math.min(0.6, 0.10 * tl("cooldown")); }
     /** 施放速度倍率（裝備、天賦、輔助寶石之後會加進來）。 */
     public double castSpeed() { return 1.0 + com.magicsurvival.core.Auras.castBonus(this); }

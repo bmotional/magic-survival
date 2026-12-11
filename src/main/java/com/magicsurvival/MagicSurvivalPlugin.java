@@ -32,6 +32,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.TargetBarService targetBar;
     private com.magicsurvival.core.DeathService death;
     private com.magicsurvival.core.WildService wild;
+    private com.magicsurvival.core.ArmorService armor;
 
     @Override
     public void onEnable() {
@@ -56,6 +57,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         targetBar = new com.magicsurvival.core.TargetBarService(this);
         death = new com.magicsurvival.core.DeathService(this);
         wild = new com.magicsurvival.core.WildService(this);
+        armor = new com.magicsurvival.core.ArmorService(this);
+        armor.start();
         dummies = new com.magicsurvival.core.DummyService(this);
         Bukkit.getPluginManager().registerEvents(dummies, this);
         Bukkit.getPluginManager().registerEvents(cityBuilder, this);
@@ -153,5 +156,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.TargetBarService targetBar() { return targetBar; }
     public com.magicsurvival.core.DeathService death() { return death; }
     public com.magicsurvival.core.WildService wild() { return wild; }
+    public com.magicsurvival.core.ArmorService armor() { return armor; }
     public SidebarService sidebar() { return sidebar; }
 }

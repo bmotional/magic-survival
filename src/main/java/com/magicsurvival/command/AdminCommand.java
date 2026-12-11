@@ -20,7 +20,7 @@ import java.util.List;
 
 /** /ms（管理）、/element（選元素）、/circle（重領魔法陣）。 */
 public class AdminCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> SUBS = List.of(
+    private static final List<String> SUBS = List.of("armor", "craftstone", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
@@ -344,6 +344,24 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 gp.getInventory().addItem(com.magicsurvival.core.Gems.create(a[1]));
                 msg(s, "已給你一顆 " + com.magicsurvival.core.Skills.get(a[1]).name() + " 寶石。", NamedTextColor.GREEN);
             }
+            case "armor" -> {
+                if (!(s instanceof Player ap) || a.length < 2) { msg(s, "用法：/ms armor <1-3>（給一整套該系列防具）", NamedTextColor.RED); return true; }
+                int tier;
+                try { tier = Integer.parseInt(a[1]) - 1; } catch (NumberFormatException ex) { tier = -1; }
+                if (tier < 0 || tier > 2) { msg(s, "系列要寫 1、2 或 3。", NamedTextColor.RED); return true; }
+                for (int i = 0; i < 4; i++) ap.getInventory().addItem(plugin.armor().create(tier, i));
+                msg(s, "已給你一套「" + com.magicsurvival.core.ArmorService.SERIES[tier] + "」防具。", NamedTextColor.GREEN);
+            }
+            case "craftstone" -> {
+                if (!(s instanceof Player cp) || a.length < 2 || plugin.armor().createStone(a[1], 1) == null) {
+                    msg(s, "用法：/ms craftstone <reforge|transmute|augment|alter|regal|alchemy|chaos|exalt|fracture|divine> [數量]", NamedTextColor.RED);
+                    return true;
+                }
+                int n = 1;
+                try { if (a.length > 2) n = Math.max(1, Math.min(64, Integer.parseInt(a[2]))); } catch (NumberFormatException ignored) { }
+                cp.getInventory().addItem(plugin.armor().createStone(a[1], n));
+                msg(s, "已給你工藝石頭。", NamedTextColor.GREEN);
+            }
             case "cheat" -> {
                 Player t = target(s, a, 1);
                 if (t == null) return true;
@@ -572,6 +590,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             for (String x : SUBS) if (x.startsWith(a[0].toLowerCase())) out.add(x);
         } else if (a.length == 2 && a[0].equalsIgnoreCase("stone")) {
             out.addAll(List.of("low", "mid", "high"));
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("craftstone")) {
+            for (var st : com.magicsurvival.core.ArmorService.STONES) out.add(st.id());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("hud")) {
             out.addAll(List.of("orb", "text"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("element")) {

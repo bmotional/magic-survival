@@ -270,6 +270,7 @@ public final class DeathService implements Listener {
         if (d == null) return;
         clearDown(p);
         Auras.setSuspended(p, d, true);
+        plugin.armor().onDeath(p);
         Location at = p.getLocation().clone();
         Location safe = lastSafe.get(p.getUniqueId());
         if (at.getY() < p.getWorld().getMinHeight() + 2 && safe != null) at = safe.clone();

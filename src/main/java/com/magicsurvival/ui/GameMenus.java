@@ -313,8 +313,77 @@ public class GameMenus implements Listener {
                 openMerchant(who);
             }));
         }
+        bs.add(btn(p, "防具與工藝石 ▶", NamedTextColor.GOLD, "買防具底子、工藝石頭，維修裝備", 200, who -> openArmorShop(who)));
         bs.add(btn(p, "魔法石兌換 ▶", NamedTextColor.AQUA, "初階、中階、高階魔法石互相兌換（雙向，收金幣手續費）", 200, who -> openExchange(who)));
         show(p, Component.text("寶石商人", NamedTextColor.GOLD), lines, bs, 2, null);
+    }
+
+    /** 防具商店：三個系列依累積修為開放；另有維修與便宜工藝石。 */
+    public void openArmorShop(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        var as = plugin.armor();
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("防具商人：買白色底子，之後用工藝石頭改造詞綴。", NamedTextColor.GRAY));
+        lines.add(t("你的金幣：" + d.gold + "　累積修為：" + d.xpTotal + "　目前護甲減傷 " + Math.round(d.armorReduction * 1000) / 10.0 + "%", NamedTextColor.GOLD));
+        List<ActionButton> bs = new ArrayList<>();
+        for (int tier = 0; tier < 3; tier++) {
+            final int tr = tier;
+            boolean open = d.xpTotal >= com.magicsurvival.core.ArmorService.REQ_XP[tier];
+            for (int part = 0; part < 4; part++) {
+                final int pt = part;
+                int price = com.magicsurvival.core.ArmorService.price(tier, part);
+                String label = com.magicsurvival.core.ArmorService.partName(tier, part) + "　" + price + " 金幣";
+                String tip = open ? "護甲 " + com.magicsurvival.core.ArmorService.armorValue(tier, part) + "　耐久 " + com.magicsurvival.core.ArmorService.durMax(tier)
+                        : "需要累積修為 " + com.magicsurvival.core.ArmorService.REQ_XP[tier] + " 以上";
+                bs.add(btn(p, label, open && d.gold >= price ? NamedTextColor.GREEN : NamedTextColor.GRAY, tip, 150, who -> {
+                    PlayerData dd = plugin.data().get(who);
+                    if (dd == null) return;
+                    if (dd.xpTotal < com.magicsurvival.core.ArmorService.REQ_XP[tr]) {
+                        who.sendMessage(t("累積修為不夠（需要 " + com.magicsurvival.core.ArmorService.REQ_XP[tr] + "）。", NamedTextColor.RED));
+                    } else if (dd.gold < price) {
+                        who.sendMessage(t("金幣不夠（需要 " + price + "）。", NamedTextColor.RED));
+                    } else {
+                        dd.gold -= price;
+                        var left = who.getInventory().addItem(plugin.armor().create(tr, pt));
+                        for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+                        who.playSound(who.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+                        who.sendMessage(t("買到了「" + com.magicsurvival.core.ArmorService.partName(tr, pt) + "」。", NamedTextColor.GREEN));
+                    }
+                    openArmorShop(who);
+                }));
+            }
+        }
+        for (var st : com.magicsurvival.core.ArmorService.STONES) {
+            if (st.price() <= 0) continue;
+            final String sid = st.id();
+            final int price = st.price();
+            bs.add(btn(p, st.name() + "　" + price + " 金幣", d.gold >= price ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.GRAY,
+                    "工藝石頭（詞綴系統開發中，暫時還不能使用）", 150, who -> {
+                        PlayerData dd = plugin.data().get(who);
+                        if (dd == null) return;
+                        if (dd.gold < price) {
+                            who.sendMessage(t("金幣不夠（需要 " + price + "）。", NamedTextColor.RED));
+                        } else {
+                            dd.gold -= price;
+                            var left = who.getInventory().addItem(plugin.armor().createStone(sid, 1));
+                            for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+                            who.playSound(who.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.4f);
+                        }
+                        openArmorShop(who);
+                    }));
+        }
+        int cost = as.totalRepairCost(p);
+        bs.add(btn(p, cost > 0 ? "全部維修　" + cost + " 金幣" : "裝備都完好", cost > 0 && d.gold >= cost ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                "維修身上與背包裡所有防具的耐久", 200, who -> {
+                    PlayerData dd = plugin.data().get(who);
+                    if (dd == null) return;
+                    int r = plugin.armor().repairAll(who, dd);
+                    if (r < 0) who.sendMessage(t("金幣不夠。", NamedTextColor.RED));
+                    else if (r > 0) { who.playSound(who.getLocation(), Sound.BLOCK_ANVIL_USE, 0.6f, 1.2f); who.sendMessage(t("維修完成，花了 " + r + " 金幣。", NamedTextColor.GREEN)); }
+                    openArmorShop(who);
+                }));
+        show(p, Component.text("防具與工藝石", NamedTextColor.GOLD), lines, bs, 2, btn(p, "返回", NamedTextColor.GRAY, null, 200, who -> openMerchant(who)));
     }
 
     /** 魔法石兌換：初階:中階 = 10:1、中階:高階 = 5:1（價值 1:10:50），雙向，每次收金幣手續費。 */

@@ -47,6 +47,7 @@ public class StatsService {
         if (System.currentTimeMillis() < d.invulnUntilMs) return;
         d.markCombat();
         d.hp -= amount * d.takenMult();
+        plugin.armor().onHit(p);
         plugin.city().cancelCast(p, "受到傷害，回城詠唱中斷");
         if (d.hp <= 0) {
             plugin.city().onDeath(p);

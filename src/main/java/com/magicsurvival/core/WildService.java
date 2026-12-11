@@ -367,6 +367,8 @@ public final class WildService implements Listener {
         dropItem(at, "low", dr[1]);
         dropItem(at, "mid", dr[2]);
         dropItem(at, "high", dr[3]);
+        ItemStack stoneDrop = plugin.armor().rollStoneDrop(lv.def.tier());
+        if (stoneDrop != null) at.getWorld().dropItemNaturally(at, stoneDrop);
     }
 
     /** 魔法石價值（以低階石為單位）。全伺服器唯一的換算率：低 1、中 10、高 50。 */
