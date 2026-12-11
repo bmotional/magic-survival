@@ -458,11 +458,7 @@ public class DungeonService implements Listener {
                 double dx = near.getLocation().getX() - l.getX(), dz = near.getLocation().getZ() - l.getZ();
                 double dist = Math.sqrt(dx * dx + dz * dz);
                 troll.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), 0f);
-                if (dist < 2.6) {
-                    var v0 = troll.getVelocity();
-                    troll.setVelocity(new org.bukkit.util.Vector(0, v0.getY(), 0));
-                    return;
-                }
+                if (dist < 2.6) return;
                 double base = Math.atan2(dz, dx);
                 double chosen = Double.NaN;
                 if (chaseT > 0) {
@@ -479,13 +475,29 @@ public class DungeonService implements Listener {
                     }
                 }
                 if (Double.isNaN(chosen)) chosen = base;
-                var cur = troll.getVelocity();
-                double vy = cur.getY();
-                if (troll.isOnGround() && stepBlocked(l, chosen)) vy = 0.45;            // 一格高的台階就跳上去
-                troll.setVelocity(new org.bukkit.util.Vector(Math.cos(chosen) * speed, vy, Math.sin(chosen) * speed));
+                groundStep(new org.bukkit.util.Vector(Math.cos(chosen) * speed, 0, Math.sin(chosen) * speed));
             }
         };
         flight.runTaskTimer(plugin, 5L, 1L);
+    }
+
+    /** 地面首領用傳送移動（AI 關閉的生物吃不到速度）：水平走一步，高度貼著地面，一格高的台階直接踩上去。 */
+    private void groundStep(org.bukkit.util.Vector v) {
+        Location l = troll.getLocation();
+        double nx = l.getX() + v.getX(), nz = l.getZ() + v.getZ();
+        double lim = half - 2;
+        nx = Math.max(center.getX() - lim, Math.min(center.getX() + lim, nx));
+        nz = Math.max(center.getZ() - lim, Math.min(center.getZ() + lim, nz));
+        int by = (int) Math.floor(l.getY()) + 2;
+        double floor = l.getY() - 4;
+        for (int y = by; y >= by - 7; y--) {
+            if (l.getWorld().getBlockAt((int) Math.floor(nx), y, (int) Math.floor(nz)).getType().isSolid()) { floor = y + 1; break; }
+        }
+        double ny = l.getY() + Math.max(-0.6, Math.min(0.6, floor - l.getY()));
+        // 目標位置的身體高度（1.2、2.2）若被擋住就不走（避免穿牆、穿柱）
+        Location to = new Location(l.getWorld(), nx, ny, nz, l.getYaw(), l.getPitch());
+        if (solidAt(to, 0, 1.2, 0) || solidAt(to, 0, 2.2, 0)) return;
+        troll.teleport(to, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
     }
 
     private boolean solidAt(Location l, double x, double y, double z) {
@@ -902,7 +914,7 @@ public class DungeonService implements Listener {
                 t++;
                 if (t < 20) return;
                 if (t < 20 + 12) {
-                    troll.setVelocity(d.clone().multiply(1.1).setY(-0.1));
+                    groundStep(d.clone().multiply(1.1));
                     troll.getWorld().spawnParticle(Particle.CLOUD, troll.getLocation(), 6, 0.6, 0.1, 0.6, 0.02);
                     for (Player p : inside()) {
                         if (p.getLocation().distance(troll.getLocation()) < 2.6 && hit.add(p.getUniqueId())) {
