@@ -15,7 +15,8 @@ S = 64
 K = 8                      # 超取樣倍率
 W = S * K
 
-COL = {"fire": (255, 130, 40), "atk": (255, 90, 70), "life": (110, 230, 120), "cast": (90, 170, 255), "move": (190, 130, 255)}
+COL = {"fire": (255, 130, 40), "atk": (255, 90, 70), "life": (110, 230, 120), "cast": (90, 170, 255), "move": (190, 130, 255),
+       "ice": (110, 200, 255), "storm": (255, 225, 90), "earth": (200, 150, 90)}
 
 
 def pt(x, y):
@@ -194,12 +195,107 @@ def i_move(d):
         poly(d, [(x, 16), (x + 14, 32), (x, 48)], 2.4, close=False)
 
 
+# ---- 冰／雷／土 技能圖示（暫定，之後可用 art/skills/<id>.png 覆蓋） ----
+def i_fireball(d):
+    circle(d, (30, 34), 11, 2.4)
+    flame(d, 30, 40, 17, 7)
+    ln(d, [(41, 26), (56, 14)], 2.4); ln(d, [(42, 32), (58, 24)], 2.0); ln(d, [(40, 21), (50, 8)], 2.0)
+
+
+def i_ice_shard(d):
+    poly(d, [(32, 6), (42, 30), (32, 58), (22, 30)], 2.4)
+    ln(d, [(32, 6), (32, 58)], 1.6); ln(d, [(22, 30), (42, 30)], 1.6)
+    ln(d, [(50, 14), (56, 8)], 1.8); ln(d, [(14, 46), (8, 52)], 1.8)
+
+
+def i_frost_nova(d):
+    c = (32, 32)
+    for i in range(6):
+        a = math.pi * i / 3
+        ln(d, [c, (32 + 24 * math.cos(a), 32 + 24 * math.sin(a))], 2.2)
+        for sgn in (-1, 1):
+            b = a + sgn * 0.6
+            ln(d, [(32 + 15 * math.cos(a), 32 + 15 * math.sin(a)), (32 + 21 * math.cos(b), 32 + 21 * math.sin(b))], 1.8)
+    circle(d, c, 6, 1.8)
+
+
+def i_blizzard(d):
+    for i, (x, y) in enumerate([(14, 12), (32, 8), (50, 14), (22, 30), (42, 32), (12, 48), (32, 52), (52, 46)]):
+        ln(d, [(x - 4, y), (x + 4, y)], 1.8); ln(d, [(x, y - 4), (x, y + 4)], 1.8); ln(d, [(x - 3, y - 3), (x + 3, y + 3)], 1.4); ln(d, [(x - 3, y + 3), (x + 3, y - 3)], 1.4)
+    ln(d, [(6, 22), (20, 20), (34, 26), (58, 24)], 1.6)
+
+
+def bolt(d, x, w=2.6):
+    ln(d, [(x + 4, 6), (x - 6, 30), (x + 2, 30), (x - 8, 58)], w)
+
+
+def i_lightning_strike(d):
+    bolt(d, 34)
+    circle(d, (26, 54), 6, 1.6)
+    ln(d, [(48, 40), (54, 34)], 1.8)
+
+
+def i_chain_lightning(d):
+    pts = [(8, 18), (22, 30), (16, 38), (34, 46), (44, 30), (56, 44)]
+    ln(d, pts, 2.4)
+    for q in [(8, 18), (34, 46), (56, 44)]:
+        circle(d, q, 4, 2.0)
+
+
+def i_wind_step(d):
+    ln(d, [(8, 22), (36, 22), (46, 14), (54, 20)], 2.4)
+    ln(d, [(8, 34), (48, 34), (56, 42), (48, 50)], 2.4)
+    ln(d, [(14, 46), (32, 46)], 2.0)
+    ln(d, [(40, 8), (52, 8)], 1.6)
+
+
+def i_hurricane(d):
+    for r in (6, 12, 18, 24):
+        arc(d, (32, 32), r, 200 + r * 4, 200 + r * 4 + 250, 2.2)
+    circle(d, (32, 32), 2, 2.0)
+
+
+def i_wind_blessing(d):
+    arc(d, (32, 34), 20, 200, 340, 2.4)
+    ln(d, [(12, 34), (52, 34)], 2.0)
+    ln(d, [(32, 10), (32, 20)], 2.0); ln(d, [(20, 14), (24, 22)], 1.8); ln(d, [(44, 14), (40, 22)], 1.8)
+    bolt(d, 36, 2.0)
+
+
+def i_granite_shield(d):
+    poly(d, [(14, 10), (50, 10), (52, 34), (32, 58), (12, 34)], 2.6)
+    ln(d, [(32, 10), (32, 56)], 1.6); ln(d, [(14, 28), (50, 28)], 1.6)
+
+
+def i_rock_shot(d):
+    poly(d, [(36, 14), (50, 20), (52, 36), (40, 46), (26, 40), (24, 24)], 2.4)
+    ln(d, [(36, 14), (34, 32), (40, 46)], 1.4)
+    ln(d, [(4, 24), (20, 28)], 2.0); ln(d, [(2, 34), (18, 36)], 2.0); ln(d, [(6, 44), (22, 42)], 2.0)
+
+
+def i_earth_spike(d):
+    for cx, h in ((18, 26), (32, 44), (46, 30)):
+        poly(d, [(cx - 7, 58), (cx, 58 - h), (cx + 7, 58)], 2.4)
+    ln(d, [(6, 58), (58, 58)], 2.2)
+
+
+def i_sandstorm(d):
+    for y, x0 in ((14, 8), (26, 14), (38, 6), (50, 16)):
+        arc(d, (x0 + 22, y), 14, 180, 340, 2.2)
+    for x, y in ((50, 18), (54, 34), (46, 48), (10, 52)):
+        circle(d, (x, y), 1.8, 1.6)
+
+
 ICONS = {
     "ember_pillar": ("fire", i_ember_pillar), "blast": ("fire", i_blast), "meteor": ("fire", i_meteor),
     "meteor_shower": ("fire", i_shower), "fire_dash": ("fire", i_dash), "detonate": ("fire", i_detonate),
     "spell_mastery": ("atk", i_spell), "element_boost": ("atk", i_element), "crit_rate": ("atk", i_crit_rate),
     "crit_damage": ("atk", i_crit_dmg), "vitality": ("life", i_vitality), "guard": ("life", i_guard),
     "cooldown": ("cast", i_cooldown), "mana_cap": ("cast", i_mana_cap), "mana_regen": ("cast", i_mana_regen),
+    "fireball": ("fire", i_fireball), "ice_shard": ("ice", i_ice_shard), "frost_nova": ("ice", i_frost_nova), "blizzard": ("ice", i_blizzard),
+    "lightning_strike": ("storm", i_lightning_strike), "chain_lightning": ("storm", i_chain_lightning), "wind_step": ("storm", i_wind_step),
+    "hurricane": ("storm", i_hurricane), "wind_blessing": ("storm", i_wind_blessing),
+    "granite_shield": ("earth", i_granite_shield), "rock_shot": ("earth", i_rock_shot), "earth_spike": ("earth", i_earth_spike), "sandstorm": ("earth", i_sandstorm),
     "mana_save": ("cast", i_mana_save), "range": ("move", i_range), "move_speed": ("move", i_move),
 }
 

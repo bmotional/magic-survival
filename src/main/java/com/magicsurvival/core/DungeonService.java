@@ -687,6 +687,7 @@ public class DungeonService implements Listener {
                     if (p.getLocation().distance(l.clone().add(0, 0.8, 0)) < 2.8 && hHit.add(p.getUniqueId())) {
                         hurt(p, 5);
                         knock(p, l, 1.2);
+                        Status.stun(plugin, p, 20 + 4 * difficulty, "被俯衝撞暈");   // 暫定
                     }
                 }
                 double dxs = l.getX() - center.getX(), dzs = l.getZ() - center.getZ();
@@ -850,6 +851,7 @@ public class DungeonService implements Listener {
                     if (dx * dx + dz * dz <= 8 * 8) {
                         hurt(p, 2);
                         knock(p, c0, 1.6);
+                        Status.stun(plugin, p, 12 + 3 * difficulty, "被強風吹暈");   // 暫定
                     }
                 }
                 casting = false;

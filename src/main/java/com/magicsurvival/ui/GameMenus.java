@@ -273,31 +273,35 @@ public class GameMenus implements Listener {
 
     /** 【暫定】初階技能寶石售價（金幣）。高階技能的寶石之後靠首領首殺取得。 */
     private static final int GEM_PRICE = 40;
+    /** 【暫定】寶石商人預設庫存：火、冰、雷（風暴）、土各 1 顆入門技能。 */
+    private static final List<String> MERCHANT_STOCK = List.of("fireball", "ice_shard", "lightning_strike", "rock_shot");
 
     public void openMerchant(Player p) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
         List<Component> lines = new ArrayList<>();
-        lines.add(t("寶石商人：用金幣買技能寶石，任何元素都能買。", NamedTextColor.GRAY));
-        lines.add(t("你的金幣：" + d.gold + "　　每顆 " + GEM_PRICE + " 金幣", NamedTextColor.GOLD));
+        lines.add(t("金幣 " + d.gold + "　｜　每顆 " + GEM_PRICE + " 金幣", NamedTextColor.GOLD));
         boolean freeLeft = !d.freeGemUsed && !d.element.isEmpty();
         if (freeLeft) {
-            lines.add(t("新手禮：主修（" + com.magicsurvival.core.Elements.name(d.element) + "系）的第一顆寶石免費。", NamedTextColor.GREEN));
+            lines.add(t("新手禮：主修（" + com.magicsurvival.core.Elements.name(d.element) + "系）第一顆免費", NamedTextColor.GREEN));
         }
-        // 主修元素的寶石排前面
+        lines.add(t("其他技能要靠首領掉落或冒險取得。", NamedTextColor.GRAY));
+        // 【暫定】預設只賣每個元素 1 顆入門技能；主修元素排前面
         List<Skills.Def> defs = new ArrayList<>();
-        for (Skills.Def def : Skills.everything()) {
-            if (def.unlockTier().equals("low") && def.element().equals(d.element)) defs.add(def);
+        for (String sid : MERCHANT_STOCK) {
+            Skills.Def df = Skills.get(sid);
+            if (df != null && df.element().equals(d.element)) defs.add(df);
         }
-        for (Skills.Def def : Skills.everything()) {
-            if (def.unlockTier().equals("low") && !def.element().equals(d.element)) defs.add(def);
+        for (String sid : MERCHANT_STOCK) {
+            Skills.Def df = Skills.get(sid);
+            if (df != null && !df.element().equals(d.element)) defs.add(df);
         }
         List<ActionButton> bs = new ArrayList<>();
         for (Skills.Def def : defs) {
             final String id = def.id();
             final boolean main = def.element().equals(d.element);
             final boolean free = freeLeft && main;
-            String label = def.name() + (main ? "　★主修" : "") + (free ? "　免費" : "");
+            String label = (main ? "★ " : "") + def.name() + "　" + (free ? "免費" : GEM_PRICE + "金");
             bs.add(btn(p, withIcon(p, id, Component.text(label, com.magicsurvival.core.Elements.color(def.element()))), def.desc(), 150, who -> {
                 PlayerData dd = plugin.data().get(who);
                 if (dd == null) return;

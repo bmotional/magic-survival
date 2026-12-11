@@ -67,6 +67,7 @@ public final class Gems {
                 + "|" + g.low() + "|" + g.mid() + "|" + g.high();
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, raw);
         String nm = def == null ? g.skill() : def.name();
+        if (def != null) meta.setItemModel(new NamespacedKey("magicsurvival", "skill_" + g.skill()));   // 背包裡直接顯示技能專屬圖示（暫定）
         meta.displayName(line(nm + "寶石　Lv " + g.level(), NamedTextColor.LIGHT_PURPLE));
         List<Component> lore = new ArrayList<>();
         if (def != null) {
