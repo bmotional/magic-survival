@@ -37,6 +37,11 @@ public final class Elements {
             case "draugr", "sphinx" -> "earth";
             case "centaur" -> "fire";
             case "frost_giant" -> "ice";
+            case "medusa" -> "earth";
+            case "hydra" -> "poison";
+            case "cerberus", "ares" -> "fire";
+            case "hel" -> "summon";
+            case "fenrir" -> "ice";
             default -> "";
         };
     }

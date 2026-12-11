@@ -79,8 +79,14 @@ public final class BossVisual {
     }
 
     private static final class Bone {
-        final String name; final ItemDisplay disp; final Vector3f pivot;
-        Bone(String name, ItemDisplay disp, Vector3f pivot) { this.name = name; this.disp = disp; this.pivot = pivot; }
+        final String name, key; final ItemDisplay disp; final Vector3f pivot, off;
+        final int idx;       // 名稱裡的數字（hd3、head2 → 3），讓多頭首領的每顆頭擺動節奏不同
+        Bone(String name, ItemDisplay disp, Vector3f pivot, Vector3f off) {
+            this.name = name; this.disp = disp; this.pivot = pivot; this.off = off;
+            this.key = name.replaceAll("Z\\d+$", "");      // 大型首領的骨頭被切成 <骨>Z1、<骨>Z2…，動作都跟著原骨
+            String d = key.replaceAll("\\D", "");
+            this.idx = d.isEmpty() ? 0 : Integer.parseInt(d);
+        }
     }
 
     /** scale：模型比例（1.0＝模型 48 像素高＝3 格高）。 */
@@ -104,6 +110,8 @@ public final class BossVisual {
                 String bn = o.get("bone").getAsString();
                 var pv = o.getAsJsonArray("pivot");
                 Vector3f pivot = new Vector3f(pv.get(0).getAsFloat(), pv.get(1).getAsFloat(), pv.get(2).getAsFloat());
+                Vector3f off = new Vector3f();
+                if (o.has("offset")) { var of = o.getAsJsonArray("offset"); off.set(of.get(0).getAsFloat(), of.get(1).getAsFloat(), of.get(2).getAsFloat()); }
                 Location sl0 = mob.getLocation().clone(); sl0.setYaw(0); sl0.setPitch(0);   // 原版怪生成時朝向是隨機的，顯示實體會沿用而讓模型永遠歪一個角度
                 ItemDisplay disp = mob.getWorld().spawn(sl0, ItemDisplay.class, e -> {
                     e.setItemStack(stack("boss_" + bossId + "_" + bn.toLowerCase()));
@@ -119,7 +127,7 @@ public final class BossVisual {
                 });
                 ACTIVE.add(disp.getUniqueId());
                 mob.addPassenger(disp);          // 乘客由遊戲自動跟著本體移動
-                bones.add(new Bone(bn, disp, pivot));
+                bones.add(new Bone(bn, disp, pivot, off));
             }
         } catch (Throwable ex) {
             ERR = "載入骨架失敗：" + ex + " @ " + (ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : "");
@@ -128,7 +136,7 @@ public final class BossVisual {
             return;
         }
         Entry e = new Entry(plugin, mob, bones, s, lift);
-        e.base = bossId.equals("minotaur") ? -0.8 : -0.9;
+        e.base = switch (bossId) { case "minotaur" -> -0.8; case "ares" -> -0.25; case "hel" -> -0.1; case "medusa" -> -0.6; default -> -0.9; };
         e.drop = drop;
         e.flier = byNameHas(bones, "wingL");
         ENTRIES.add(e);
@@ -195,7 +203,7 @@ public final class BossVisual {
 
         Entry(MagicSurvivalPlugin plugin, Mob mob, List<Bone> bones, float s, float lift) {
             this.plugin = plugin; this.mob = mob; this.bones = bones; this.s = s; this.lift = lift; this.last = mob.getLocation();
-            for (Bone b : bones) byName.put(b.name, b);
+            for (Bone b : bones) byName.put(b.key, b);
         }
 
         /** 動作長度（tick）。 */
@@ -250,6 +258,7 @@ public final class BossVisual {
             double bob = Math.abs(Math.sin(phase)) * 0.16 * move * s;
             double legL = legSwing, legR = -legSwing;
             double sway = Math.sin(phase) * 0.05 * move;
+            double strike = 0;    // 出招的力道（0～1）：沒有手臂的野獸用頭、頸、下顎做出撲咬
             Double wpnT = null;   // 武器的整體朝向（模型座標，正值＝刃頭往後、負值＝往前下）；null＝跟著手走並略微反向補償
 
             double wingF = 0;      // 翅膀拍動角（正值＝向上）
@@ -269,6 +278,7 @@ public final class BossVisual {
                 double u = (double) actionT / dur;
                 if (actionT >= dur) { action = null; }
                 else {
+                    strike = Math.sin(Math.PI * Math.min(1, u));
                     switch (action) {
                         case "melee" -> {
                             double a = u < 0.35 ? lerp(0, 2.3, ease(u / 0.35)) : u < 0.55 ? lerp(2.3, 0.15, ease((u - 0.35) / 0.2)) : lerp(0.15, 0, ease((u - 0.55) / 0.45));
@@ -334,12 +344,28 @@ public final class BossVisual {
                         .rotateZ((float) sway)
                         .translate(0, lift, 0)
                         .scale(s * breathe);
-                switch (b.name) {
+                switch (b.key) {
                     case "legL" -> joint(m, b, legL);
                     case "legR" -> joint(m, b, legR);
+                    case "legFL", "legBR" -> joint(m, b, legL * 0.8);       // 四足：對角同時邁步
+                    case "legFR", "legBL" -> joint(m, b, legR * 0.8);
                     case "armL" -> joint(m, b, armL);
                     case "armR" -> joint(m, b, armR);
-                    case "head" -> joint(m, b, headX);
+                    case "head" -> joint(m, b, headX - strike * (byName.containsKey("jaw") ? 0.3 : 0));
+                    case "head1", "head2", "head3" -> {
+                        joint(m, b, headX + Math.sin(t * 0.06 + b.idx * 1.9) * 0.05 - strike * 0.35 * (b.idx == 1 ? 1 : 0.7));
+                        jointY(m, b, Math.sin(t * 0.045 + b.idx * 2.1) * 0.08 + (b.idx == 2 ? 0.12 : b.idx == 3 ? -0.12 : 0) * strike);
+                    }
+                    case "jaw" -> joint(m, b, -(0.16 + Math.sin(t * 0.08) * 0.03 + strike * 0.55));
+                    case "tail" -> jointY(m, b, Math.sin(t * 0.09) * 0.22 + Math.sin(phase) * 0.18 * move);
+                    case "hair" -> { jointZ(m, b, Math.sin(t * 0.11) * 0.05); joint(m, b, Math.sin(t * 0.07 + 1) * 0.04); }
+                    case "chain" -> jointZ(m, b, Math.sin(t * 0.08) * 0.04);
+                    case "wisp" -> jointY(m, b, t * 0.02);
+                    case "hd1", "hd2", "hd3", "hd4", "hd5", "hd6", "hd7", "hd8", "hd9" -> {
+                        double ph = t * 0.05 + b.idx * 1.7;
+                        joint(m, b, Math.sin(ph) * 0.1 - strike * (0.55 + 0.08 * (b.idx % 3)));
+                        jointZ(m, b, Math.sin(t * 0.037 + b.idx * 2.3) * 0.12);
+                    }
                     case "wingL" -> jointZ(m, b, -wingF);
                     case "wingR" -> jointZ(m, b, wingF);
                     case "weapon" -> {
@@ -349,6 +375,7 @@ public final class BossVisual {
                     }
                     default -> { }
                 }
+                if (b.off.x != 0 || b.off.y != 0 || b.off.z != 0) m.translate(-b.off.x, b.off.y, -b.off.z);   // 大型首領切塊骨頭的平移（單位：模型格）
                 b.disp.setInterpolationDelay(0);
                 b.disp.setInterpolationDuration(2);
                 b.disp.setTransformationMatrix(m);
@@ -358,6 +385,11 @@ public final class BossVisual {
         private static void jointZ(Matrix4f m, Bone b, double ang) {
             float px = -b.pivot.x, py = b.pivot.y, pz = -b.pivot.z;
             m.translate(px, py, pz).rotateZ((float) -ang).translate(-px, -py, -pz);
+        }
+
+        private static void jointY(Matrix4f m, Bone b, double ang) {
+            float px = -b.pivot.x, py = b.pivot.y, pz = -b.pivot.z;
+            m.translate(px, py, pz).rotateY((float) ang).translate(-px, -py, -pz);
         }
 
         private static void joint(Matrix4f m, Bone b, double ang) {

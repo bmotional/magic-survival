@@ -665,6 +665,10 @@ def tile_image(rgb, seed, kind="plain"):
                 n += streak[y] // 2
             elif kind == "stone":
                 n += -26 if (x * 5 + y * 3) % 13 == 0 else 0
+            elif kind == "scale":
+                n += -30 if (x + y) % 4 == 0 or (x - y) % 4 == 0 else (8 if (x * 3 + y * 5) % 11 == 0 else 0)   # 菱形鱗片
+            elif kind == "rot":
+                n += -34 if (x * 7 + y * 3) % 10 < 2 else (14 if (x + y * 5) % 9 == 0 else 0)   # 腐朽斑駁
             edge = 0.86 if x in (0, TILE - 1) or y in (0, TILE - 1) else 1.0
             c = [max(0, min(255, int((v + n) * edge))) for v in rgb]
             if kind == "meander":
@@ -698,6 +702,20 @@ FACES = ["north", "east", "south", "west", "up", "down"]
 
 def build(bid, spec):
     colors, parts = spec["colors"], spec["parts"]
+    if spec.get("big"):      # 超過 40 像素的大方塊先切成幾塊（遊戲模型每軸最多 48）
+        np_ = []
+        for p in parts:
+            name, f, t, g = p[:4]
+            nx, ny, nz = [max(1, math.ceil((t[k] - f[k]) / 40)) for k in range(3)]
+            if (nx, ny, nz) == (1, 1, 1):
+                np_.append(p); continue
+            for ix in range(nx):
+                for iy in range(ny):
+                    for iz in range(nz):
+                        ff = (f[0] + (t[0] - f[0]) * ix / nx, f[1] + (t[1] - f[1]) * iy / ny, f[2] + (t[2] - f[2]) * iz / nz)
+                        tt = (f[0] + (t[0] - f[0]) * (ix + 1) / nx, f[1] + (t[1] - f[1]) * (iy + 1) / ny, f[2] + (t[2] - f[2]) * (iz + 1) / nz)
+                        np_.append((f"{name}.{ix}{iy}{iz}", ff, tt, g) + tuple(p[4:]))
+        parts = np_
     img, where = atlas(colors)
     W, H = img.size
     elems = []
@@ -715,8 +733,9 @@ def build(bid, spec):
         }
         if rot:
             e["rotation"] = {"angle": rot[1], "axis": rot[0], "origin": [rot[2][0], rot[2][1] + Y_OFF, rot[2][2]]}
-        for c in e["from"] + e["to"]:
-            assert -16 <= c <= 32, (bid, name, c)
+        if not spec.get("big"):
+            for c in e["from"] + e["to"]:
+                assert -16 <= c <= 32, (bid, name, c)
         elems.append(e)
     model = {
         "texture_size": [W, H],
@@ -728,21 +747,72 @@ def build(bid, spec):
     os.makedirs(os.path.join(PACK, "textures", "item"), exist_ok=True)
     os.makedirs(ART, exist_ok=True)
     game = {**model, "elements": [{k: v for k, v in e.items() if k != "bb_uv"} for e in elems]}
-    json.dump(game, open(os.path.join(PACK, "models", "item", f"boss_{bid}.json"), "w"), indent=1)
-    json.dump({"model": {"type": "minecraft:model", "model": f"magicsurvival:item/boss_{bid}"}},
-              open(os.path.join(PACK, "items", f"boss_{bid}.json"), "w"), indent=1)
-    # 骨架：每根骨頭一個獨立模型，遊戲裡各自擺動
+    big = spec.get("big", False)
+    if not big:
+        json.dump(game, open(os.path.join(PACK, "models", "item", f"boss_{bid}.json"), "w"), indent=1)
+        json.dump({"model": {"type": "minecraft:model", "model": f"magicsurvival:item/boss_{bid}"}},
+                  open(os.path.join(PACK, "items", f"boss_{bid}.json"), "w"), indent=1)
+    # 骨架：每根骨頭一個獨立模型，遊戲裡各自擺動。
+    # 大型首領：超過遊戲模型 −16～32 的限制時，自動把骨頭沿長軸切成 <骨>、<骨>Z1、<骨>Z2…（共用同一個關節），
+    # 每一塊再各自平移回限制範圍內，並把平移量寫進骨架檔（offset，單位：格）。
     bones = {}
     for e in game["elements"]:
         bones.setdefault(e["name"].split("_")[0], []).append(e)
+
+    def extent(els, ax):
+        return max(e["to"][ax] for e in els) - min(e["from"][ax] for e in els)
+
+    def split(els):
+        for ax in (1, 0, 2):
+            if extent(els, ax) > 48:
+                srt = sorted(els, key=lambda e: e["from"][ax] + e["to"][ax])
+                out, cur, lo, hi = [], [], None, None
+                for e in srt:
+                    if cur and max(hi, e["to"][ax]) - min(lo, e["from"][ax]) > 48:
+                        out.append(cur); cur = []; lo = hi = None
+                    cur.append(e)
+                    lo = e["from"][ax] if lo is None else min(lo, e["from"][ax])
+                    hi = e["to"][ax] if hi is None else max(hi, e["to"][ax])
+                out.append(cur)
+                res = []
+                for c in out: res.extend(split(c))
+                return res
+        return [els]
+
+    def shift(els):
+        off = [0, 0, 0]
+        for ax in range(3):
+            lo = min(e["from"][ax] for e in els); hi = max(e["to"][ax] for e in els)
+            if lo < -16 or hi > 32:
+                off[ax] = round((lo + hi) / 2 - 8, 3)
+                assert hi - off[ax] <= 32 and lo - off[ax] >= -16, (bid, ax, lo, hi)
+        return off
+
     rig = []
-    for bone, els in bones.items():
-        m = {**game, "elements": els}
-        json.dump(m, open(os.path.join(PACK, "models", "item", f"boss_{bid}_{bone.lower()}.json"), "w"), indent=1)
-        json.dump({"model": {"type": "minecraft:model", "model": f"magicsurvival:item/boss_{bid}_{bone.lower()}"}},
-                  open(os.path.join(PACK, "items", f"boss_{bid}_{bone.lower()}.json"), "w"), indent=1)
-        pv = spec.get("pivots", {}).get(bone, (8, 8 - Y_OFF, 8))
-        rig.append({"bone": bone, "pivot": [(pv[0] - 8) / 16, (pv[1] + Y_OFF - 8) / 16, (pv[2] - 8) / 16]})
+    for bone, els0 in bones.items():
+        for i, els in enumerate(split(els0)):
+            nm = bone if i == 0 else f"{bone}Z{i}"
+            off = shift(els)
+            sh = []
+            for e in els:
+                e2 = dict(e)
+                e2["from"] = [e["from"][k] - off[k] for k in range(3)]
+                e2["to"] = [e["to"][k] - off[k] for k in range(3)]
+                if "rotation" in e:
+                    r = dict(e["rotation"]); r["origin"] = [r["origin"][k] - off[k] for k in range(3)]
+                    e2["rotation"] = r
+                sh.append(e2)
+            for e in sh:
+                for c in e["from"] + e["to"]:
+                    assert -16 <= c <= 32, (bid, e["name"], c)
+            m = {**game, "elements": sh}
+            json.dump(m, open(os.path.join(PACK, "models", "item", f"boss_{bid}_{nm.lower()}.json"), "w"), indent=1)
+            json.dump({"model": {"type": "minecraft:model", "model": f"magicsurvival:item/boss_{bid}_{nm.lower()}"}},
+                      open(os.path.join(PACK, "items", f"boss_{bid}_{nm.lower()}.json"), "w"), indent=1)
+            pv = spec.get("pivots", {}).get(bone, (8, 8 - Y_OFF, 8))
+            ent = {"bone": nm, "pivot": [(pv[0] - 8) / 16, (pv[1] + Y_OFF - 8) / 16, (pv[2] - 8) / 16]}
+            if any(off): ent["offset"] = [off[0] / 16, off[1] / 16, off[2] / 16]
+            rig.append(ent)
     rd = os.path.join(ROOT, "src", "main", "resources", "bossrig")
     os.makedirs(rd, exist_ok=True)
     json.dump({"bones": rig}, open(os.path.join(rd, f"{bid}.json"), "w"), indent=1)
@@ -774,16 +844,18 @@ def build(bid, spec):
                         "frame_order_type": "loop", "frame_order": "", "frame_interpolate": False, "visible": True,
                         "internal": True, "saved": False, "uuid": tex_uuid,
                         "source": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()}]}
-    json.dump(bb, open(os.path.join(ART, f"boss_{bid}.bbmodel"), "w"), ensure_ascii=False)
-    preview(bid, elems, img)
+    if not big:
+        json.dump(bb, open(os.path.join(ART, f"boss_{bid}.bbmodel"), "w"), ensure_ascii=False)
+    preview(bid, elems, img, spec)
 
 
-def preview(bid, elems, img):
-    """簡易預覽：兩個角度並排（正面偏左、背面偏右），平面著色。"""
-    S = 6.4
-    out = Image.new("RGB", (760, 560), (30, 32, 40))
+def preview(bid, elems, img, spec=None):
+    """預覽：兩個角度並排（正面偏左、背面偏右），平面著色，自動縮放到填滿畫面。"""
+    spec = spec or {}
+    PW, PH = spec.get("psize", (760, 560))
+    out = Image.new("RGB", (PW, PH), (62, 66, 82))
+    views = []
     for k, yaw in enumerate((-35, 145)):
-        d = ImageDraw.Draw(out)
         polys = []
         ya, pa = math.radians(yaw), math.radians(-18)
         for e in elems:
@@ -797,8 +869,8 @@ def preview(bid, elems, img):
             norm = {"north": (0, 0, -1), "south": (0, 0, 1), "west": (-1, 0, 0), "east": (1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0)}
             for fc, q in quads.items():
                 pts = []
-                for a, b, c in q:
-                    x = (xs[a] - 8); y = ys[b] - Y_OFF; z = (zs[c] - 8)
+                for a_, b_, c_ in q:
+                    x = (xs[a_] - 8); y = ys[b_] - Y_OFF; z = (zs[c_] - 8)
                     x2 = x * math.cos(ya) + z * math.sin(ya)
                     z2 = -x * math.sin(ya) + z * math.cos(ya)
                     y2 = y * math.cos(pa) - z2 * math.sin(pa)
@@ -808,13 +880,21 @@ def preview(bid, elems, img):
                 nx = n[0] * math.cos(ya) + n[2] * math.sin(ya)
                 nz = -n[0] * math.sin(ya) + n[2] * math.cos(ya)
                 nz3 = n[1] * math.sin(pa) + nz * math.cos(pa)
-                if nz3 > 0:      # 背向相機（相機在 +z 看向 -z）
+                if nz3 > 0:
                     continue
                 light = 0.55 + 0.45 * max(0, n[1] * 0.8 + nx * -0.3 + nz3 * -0.6)
                 polys.append((sum(p[2] for p in pts) / 4, pts, tuple(int(c * min(1.1, light)) for c in col)))
-        polys.sort(key=lambda a: -a[0])
+        polys.sort(key=lambda a_: -a_[0])
+        views.append(polys)
+    xs_ = [p[0] for v in views for _, pts, _ in v for p in pts]
+    ys_ = [p[1] for v in views for _, pts, _ in v for p in pts]
+    w, h = max(xs_) - min(xs_), max(ys_) - min(ys_)
+    S = min((PW / 2 - 40) / max(w, 1), (PH - 60) / max(h, 1))
+    mx_, my_ = (max(xs_) + min(xs_)) / 2, min(ys_)
+    d = ImageDraw.Draw(out)
+    for k, polys in enumerate(views):
         for _, pts, c in polys:
-            d.polygon([(190 + k * 380 + p[0] * S, 500 - p[1] * S) for p in pts], fill=c, outline=(0, 0, 0))
+            d.polygon([(PW / 4 + k * PW / 2 + (p[0] - mx_) * S, PH - 30 - (p[1] - my_) * S) for p in pts], fill=c, outline=(0, 0, 0))
     out.save(os.path.join(ART, f"boss_{bid}_preview.png"))
 
 

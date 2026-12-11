@@ -31,7 +31,8 @@ import java.util.List;
 /** 測試版首領副本：巨魔競技場（單一實例）。進入、戰鬥、結算、離開。 */
 /** 測試版首領副本：每一組玩家各自一座競技場（最多同時 6 組，在副本世界裡錯開位置）。進入、戰鬥、結算、離開。 */
 public class DungeonService implements Listener {
-    public static final java.util.Set<String> SUPPORTED = java.util.Set.of("troll", "minotaur", "harpy", "satyr", "draugr", "centaur", "sphinx", "frost_giant", "valkyrie");
+    public static final java.util.Set<String> SUPPORTED = java.util.Set.of("troll", "minotaur", "harpy", "satyr", "draugr", "centaur", "sphinx", "frost_giant", "valkyrie",
+            "medusa", "hydra", "cerberus", "ares", "hel", "fenrir");
 
     /**
      * 首領規格表（新增首領只要在這裡加一行、在 ArenaBuilder 加場地、在 gen_boss.py 加模型）。
@@ -44,7 +45,7 @@ public class DungeonService implements Listener {
     private static final java.util.Map<String, Spec> SPECS = new java.util.HashMap<>();
     static {
         SPECS.put("troll", new Spec(EntityType.IRON_GOLEM, 1.3, 400, 1.2, 0, 0.2, false, false, NamedTextColor.DARK_GREEN, BossBar.Color.GREEN, "你踏進了巨魔的巢穴……"));
-        SPECS.put("minotaur", new Spec(EntityType.RAVAGER, 2.1, 600, 1.85, 0, 0.25, false, true, NamedTextColor.DARK_RED, BossBar.Color.RED, "你踏進了彌諾陶洛斯的競技場……"));
+        SPECS.put("minotaur", new Spec(EntityType.RAVAGER, 1.5, 600, 1.0, 0, 0.25, false, true, NamedTextColor.DARK_RED, BossBar.Color.RED, "你踏進了彌諾陶洛斯的競技場……"));
         SPECS.put("harpy", new Spec(EntityType.PHANTOM, 3.2, 320, 1.3, 1.4, 0.2, true, false, NamedTextColor.YELLOW, BossBar.Color.WHITE, "風在競技場裡盤旋，羽毛從天而降……"));
         // 以下為暫定規格（第二批）
         SPECS.put("satyr", new Spec(EntityType.ZOMBIE, 1.3, 360, 0.95, 0, 0.22, false, false, NamedTextColor.GREEN, BossBar.Color.GREEN, "林間空地傳來笛聲與醉意的笑……"));
@@ -52,6 +53,13 @@ public class DungeonService implements Listener {
         SPECS.put("centaur", new Spec(EntityType.RAVAGER, 1.3, 520, 1.25, 0, 0.26, false, true, NamedTextColor.GOLD, BossBar.Color.YELLOW, "草原上蹄聲雷動，半人馬拉開了長弓……"));
         SPECS.put("sphinx", new Spec(EntityType.RAVAGER, 1.3, 560, 1.45, 0, 0.2, false, false, NamedTextColor.GOLD, BossBar.Color.YELLOW, "黃沙之中，斯芬克斯抬起了頭：答不出，就留下來吧。"));
         SPECS.put("frost_giant", new Spec(EntityType.IRON_GOLEM, 2.0, 700, 1.75, 0, 0.18, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "冰廳深處，霜巨人踏碎了冰面……"));
+        // 紅階以上（暫定）：模型以 1 格＝1 公尺的真實比例製作，倍率一律 1.0；判定框倍率依體型換算
+        SPECS.put("medusa", new Spec(EntityType.IRON_GOLEM, 1.25, 800, 1.0, 0, 0.16, false, false, NamedTextColor.GREEN, BossBar.Color.GREEN, "石像群中，蛇髮的低語在你耳邊響起：別看她的眼睛……"));
+        SPECS.put("hydra", new Spec(EntityType.RAVAGER, 3.0, 1200, 1.0, 0, 0.12, false, false, NamedTextColor.DARK_GREEN, BossBar.Color.GREEN, "沼澤翻湧，九顆蛇頭同時從霧中抬起……"));
+        SPECS.put("cerberus", new Spec(EntityType.RAVAGER, 1.8, 1000, 1.0, 0, 0.3, false, true, NamedTextColor.RED, BossBar.Color.RED, "冥府之門前，三雙燃燒的眼睛同時盯上了你……"));
+        SPECS.put("ares", new Spec(EntityType.IRON_GOLEM, 1.9, 1500, 1.0, 0, 0.2, false, false, NamedTextColor.DARK_RED, BossBar.Color.RED, "戰鼓震天，戰神阿瑞斯拔出了他的長矛。"));
+        SPECS.put("hel", new Spec(EntityType.IRON_GOLEM, 1.7, 1600, 1.0, 0, 0.18, false, false, NamedTextColor.DARK_PURPLE, BossBar.Color.PURPLE, "海姆冥界的寒風吹熄了所有的光，亡者女王抬起頭。"));
+        SPECS.put("fenrir", new Spec(EntityType.RAVAGER, 3.6, 2200, 1.0, 0, 0.3, false, true, NamedTextColor.AQUA, BossBar.Color.BLUE, "鎖鏈崩斷的聲音響徹冰原，芬里爾張開了嘴。"));
         SPECS.put("valkyrie", new Spec(EntityType.PHANTOM, 3.2, 480, 1.3, 1.4, 0.2, true, false, NamedTextColor.WHITE, BossBar.Color.PURPLE, "天空神殿的鐘聲響起，女武神振翅而來……"));
     }
 

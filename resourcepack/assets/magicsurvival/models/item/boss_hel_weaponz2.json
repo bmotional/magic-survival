@@ -1,0 +1,81 @@
+{
+ "texture_size": [
+  64,
+  64
+ ],
+ "textures": {
+  "0": "magicsurvival:item/boss_hel",
+  "particle": "magicsurvival:item/boss_hel"
+ },
+ "elements": [
+  {
+   "name": "weapon_flame2",
+   "from": [
+    22.28,
+    6.0,
+    7.159999999999999
+   ],
+   "to": [
+    24.8,
+    10.0,
+    9.26
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4.0,
+      8.0,
+      8.0,
+      12.0
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      4.0,
+      8.0,
+      8.0,
+      12.0
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      4.0,
+      8.0,
+      8.0,
+      12.0
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      4.0,
+      8.0,
+      8.0,
+      12.0
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4.0,
+      8.0,
+      8.0,
+      12.0
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      4.0,
+      8.0,
+      8.0,
+      12.0
+     ],
+     "texture": "#0"
+    }
+   }
+  }
+ ]
+}
