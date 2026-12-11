@@ -88,7 +88,7 @@ public class DungeonService implements Listener {
     /** 每隻首領固定的時間與天氣（只改打副本的人自己的畫面，不動主世界）。{時間(tick), 下雨(1)}；沒列的一律晴天正午。 */
     private static long[] envOf(String id) {
         return switch (id) {
-            case "hydra" -> new long[]{12600, 1};
+            case "hydra" -> new long[]{12900, 1};
             case "fenrir", "hel", "troll", "draugr" -> new long[]{18000, 0};
             case "ares", "medusa" -> new long[]{12500, 0};
             case "cerberus" -> new long[]{14000, 0};
@@ -217,6 +217,21 @@ public class DungeonService implements Listener {
         for (Run r : new ArrayList<>(runs)) {
             if (r.troll != null && e.getEntity().equals(r.troll)) {
                 r.onBossDeath(e);
+                return;
+            }
+        }
+    }
+
+    /** 首領不會被環境傷害弄死：頭伸進牆裡的窒息、擠壓、摔落、岩漿與火都不算。 */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBossEnv(org.bukkit.event.entity.EntityDamageEvent e) {
+        switch (e.getCause()) {
+            case SUFFOCATION, CRAMMING, FALL, FLY_INTO_WALL, LAVA, FIRE, FIRE_TICK, HOT_FLOOR, DROWNING -> { }
+            default -> { return; }
+        }
+        for (Run r : runs) {
+            if (r.troll != null && e.getEntity().equals(r.troll)) {
+                e.setCancelled(true);
                 return;
             }
         }

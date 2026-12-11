@@ -98,7 +98,7 @@ public final class ArenaBuilder {
      *  明亮型最低約 9，昏暗型 6～8，暗夜型約 6；氣氛靠可見的燈火、火盆和苔蘚當焦點。 */
     private static int lightLevel(String boss) {
         return switch (boss) {
-            case "hydra" -> 11;
+            case "hydra" -> 10;
             case "fenrir", "draugr", "troll" -> 12;
             case "hel", "cerberus" -> 13;
             case "ares", "medusa" -> 14;
@@ -502,8 +502,9 @@ public final class ArenaBuilder {
     // ───────────── 九頭蛇：腐沼巢穴（泥地、枯樹、淺水灘；頭太多，所以場地要寬） ─────────────
     private static void hydra(Ctx k, int half, int h) {
         Random r = k.rnd;
-        Material[] floor = {Material.MUD, Material.MUD, Material.PACKED_MUD, Material.MOSS_BLOCK, Material.PODZOL, Material.COARSE_DIRT};
+        Material[] floor = {Material.MUD, Material.MUD, Material.PACKED_MUD, Material.PODZOL, Material.PODZOL, Material.COARSE_DIRT};     // 褐黑泥地為主（不用亮綠的苔蘚，好讓毒的綠光之後能突出）
         shell(k, half, h, floor, Material.MOSSY_COBBLESTONE, Material.MOSSY_COBBLESTONE_SLAB, 12);
+        for (int x = -half; x <= half; x++) for (int z = -half; z <= half; z++) k.set(x, h, z, Material.AIR);      // 頂部不放空氣牆，雨才下得進來（四周的牆仍擋住人）
         for (int i = 0; i < 14; i++) {                       // 淺水灘（只在外圍，中央留給九頭蛇的戰場）
             int wx = r.nextInt(2 * half - 10) - half + 5, wz = r.nextInt(2 * half - 10) - half + 5;
             if (wx * wx + wz * wz < 24 * 24) continue;
@@ -515,14 +516,14 @@ public final class ArenaBuilder {
         // 每加一棵樹，都用「九頭蛇體積」做可達性檢查：首領能從出生點走遍主要通道，而且每個玩家站得到的位置都在首領攻擊範圍內，
         // 不合格的樹就不種。樹都向中央傾斜，樹冠與粗枝延伸到中央空地上方（離地 ≥ 28 格），封閉感來自頭頂而不擋路。
         java.util.List<int[]> trees = planSwampTrees(r, half);
-        for (int[] t : trees) swampTree(k, r, t[0], t[1], Math.atan2(-t[1], -t[0]));
+        for (int[] t : trees) swampTree(k, r, t[0], t[1], Math.atan2(-t[1], -t[0]), t[2] == 1);
         for (int i = 0; i < 16; i++) {                       // 泥沼的小土丘（高 1 格，走得上去）
             int mx = r.nextInt(2 * half - 12) - half + 6, mz = r.nextInt(2 * half - 12) - half + 6;
             if (mx * mx + mz * mz < 18 * 18) continue;
             int rad = 3 + r.nextInt(4);
             for (int x = -rad; x <= rad; x++) for (int z = -rad; z <= rad; z++)
                 if (x * x + z * z <= rad * rad && k.get(mx + x, 0, mz + z) == Material.AIR && k.get(mx + x, -1, mz + z) != Material.WATER)
-                    k.set(mx + x, 0, mz + z, r.nextInt(3) == 0 ? Material.MOSS_BLOCK : Material.MUD);
+                    k.set(mx + x, 0, mz + z, Material.MUD);
         }
         for (int i = 0; i < 9; i++) {                        // 倒下的樹幹
             int lx = r.nextInt(2 * half - 24) - half + 12, lz = r.nextInt(2 * half - 24) - half + 12;
@@ -540,12 +541,10 @@ public final class ArenaBuilder {
             if (bx * bx + bz * bz < 20 * 20) continue;
             for (int j = 0; j < 10; j++) { k.set(bx + j, 0, bz, Material.BONE_BLOCK); if (j % 2 == 0) for (int y = 1; y <= 4; y++) k.set(bx + j, y, bz, Material.BONE_BLOCK); }
         }
-        scatter(k, half, Material.MOSS_BLOCK, new Material[]{Material.MOSS_CARPET, Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM, Material.FERN}, 32);
-        scatter(k, half, Material.PODZOL, new Material[]{Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM}, 22);
-        scatter(k, half, Material.MUD, new Material[]{Material.BROWN_MUSHROOM, Material.FERN}, 8);
+        scatter(k, half, Material.PODZOL, new Material[]{Material.FERN, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM, Material.FERN}, 34);
+        scatter(k, half, Material.MUD, new Material[]{Material.BROWN_MUSHROOM, Material.FERN}, 12);
         for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++)
             if (k.get(x, -1, z) == Material.WATER && k.get(x, 0, z) == Material.AIR && r.nextInt(100) < 30) k.set(x, 0, z, Material.LILY_PAD);
-        lamps(k, half, h, Material.SHROOMLIGHT, 14);
     }
 
     /** 一棵紅樹林型的沼澤巨樹。 */
@@ -556,18 +555,30 @@ public final class ArenaBuilder {
     static java.util.List<int[]> planSwampTrees(Random r, int half) {
         java.util.List<int[]> out = new java.util.ArrayList<>();
         int mid = 0;
+        // 邊緣一圈：貼著四周牆壁的樹，強烈向內傾斜，枝葉越過戰場上方，形成包圍的叢林牆
+        for (int side = 0; side < 4; side++) {
+            for (int pos = -half + 9; pos <= half - 9; pos += 11 + r.nextInt(4)) {
+                int tx = side < 2 ? (side == 0 ? -half + 5 : half - 6) : pos, tz = side < 2 ? pos : (side == 2 ? -half + 5 : half - 6);
+                if (tx * tx + (tz + half - 12) * (tz + half - 12) < 18 * 18 || tx * tx + (tz - half + 3) * (tz - half + 3) < 14 * 14) continue;
+                boolean far = true;
+                for (int[] o : out) if (Math.hypot(o[0] - tx, o[1] - tz) < 11) far = false;
+                if (!far) continue;
+                out.add(new int[]{tx, tz, 1});
+                if (!reachable(out, half)) out.remove(out.size() - 1);
+            }
+        }
         for (int tries = 0; tries < 700 && out.size() < 28; tries++) {
             boolean midZone = mid < 8 && tries < 350;
             double d = midZone ? 19 + r.nextDouble() * 12 : 31 + r.nextDouble() * Math.max(1, half - 10 - 31);
             double ang = r.nextDouble() * Math.PI * 2;
             int tx = (int) Math.round(Math.cos(ang) * d), tz = (int) Math.round(Math.sin(ang) * d);
-            if (Math.abs(tx) > half - 8 || Math.abs(tz) > half - 8) continue;
+            if (Math.abs(tx) > half - 10 || Math.abs(tz) > half - 10) continue;
             if (tx * tx + (tz + half - 12) * (tz + half - 12) < 18 * 18 || tx * tx + (tz - half + 3) * (tz - half + 3) < 14 * 14) continue;
             double gap = midZone ? 20 : 13;
             boolean far = true;
             for (int[] o : out) if (Math.hypot(o[0] - tx, o[1] - tz) < gap) far = false;
             if (!far) continue;
-            out.add(new int[]{tx, tz});
+            out.add(new int[]{tx, tz, 0});
             if (!reachable(out, half)) { out.remove(out.size() - 1); continue; }
             if (midZone) mid++;
         }
@@ -625,12 +636,12 @@ public final class ArenaBuilder {
         return true;
     }
 
-    private static void swampTree(Ctx k, Random r, int tx, int tz, double inward) {
+    private static void swampTree(Ctx k, Random r, int tx, int tz, double inward, boolean rim) {
         org.bukkit.block.data.type.Leaves la = (org.bukkit.block.data.type.Leaves) Material.MANGROVE_LEAVES.createBlockData();
         org.bukkit.block.data.type.Leaves lb = (org.bukkit.block.data.type.Leaves) Material.DARK_OAK_LEAVES.createBlockData();
         la.setPersistent(true); lb.setPersistent(true);
         int H = 30 + r.nextInt(4);
-        double lean = inward + (r.nextDouble() - 0.5) * 0.8, drift = 5 + r.nextInt(4);
+        double lean = inward + (r.nextDouble() - 0.5) * 0.8, drift = (rim ? 9 : 5) + r.nextInt(4);
         int topx = tx, topz = tz;
         for (int y = 0; y <= H; y++) {                       // 彎曲上升的樹幹：下粗上細
             double u = Math.pow(y / (double) H, 1.5);
@@ -652,7 +663,7 @@ public final class ArenaBuilder {
         clumps.add(new int[]{topx, 29, topz, 11});
         for (int i = 0; i < 4; i++) {                        // 橫生的粗枝（高度 ≥ 20），末端長出樹葉團
             double a = i < 3 ? inward + (r.nextDouble() - 0.5) * 1.5 : r.nextDouble() * Math.PI * 2;      // 多數粗枝伸向場地中央
-            int len = 8 + r.nextInt(7), by = 27 + r.nextInt(2);
+            int len = (rim ? 13 : 8) + r.nextInt(7), by = 27 + r.nextInt(2);
             for (int j = 1; j <= len; j++) {
                 int x = topx + (int) Math.round(Math.cos(a) * j), z = topz + (int) Math.round(Math.sin(a) * j), y = by + j / 4;
                 k.set(x, y, z, Material.MANGROVE_LOG); k.set(x + 1, y, z, Material.MANGROVE_LOG);
