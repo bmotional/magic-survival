@@ -100,7 +100,7 @@ public final class BossVisual {
 
     private static final class Entry {
         final MagicSurvivalPlugin plugin; final Mob mob; final ItemDisplay disp; final float s, lift;
-        boolean done = false;
+        boolean done = false, detached = false;
         Location last;
         double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
         int t = 0;
@@ -109,7 +109,8 @@ public final class BossVisual {
         }
         void tick() {
                 TICKS.merge(mob.getUniqueId(), 1, Integer::sum);
-                if (!mob.isValid() || mob.isDead() || !disp.isValid()) {
+                if (!detached && !mob.isDead() && !disp.isDead()) { /* isValid 在競技場會誤報 false，不能拿來判斷 */ }
+                else {
                     END = "結束原因: mob.isValid=" + mob.isValid() + " dead=" + mob.isDead() + " disp.isValid=" + disp.isValid();
                     if (disp.isValid()) disp.remove();
                     ACTIVE.remove(disp.getUniqueId());
@@ -146,6 +147,13 @@ public final class BossVisual {
                 disp.setInterpolationDuration(2);
                 disp.setTransformation(new Transformation(new Vector3f(0, (float) (lift + bob - dyEff), 0), rot, new Vector3f(s, s * breathe, s), new Quaternionf()));
         }
+    }
+
+    /** 副本結束或首領死亡時，由 DungeonService 呼叫，立刻移除模型。 */
+    public static void detach(Mob mob) {
+        for (Entry e : ENTRIES) if (e.mob == mob) { e.detached = true; }
+        ItemDisplay d = LAST.remove(mob.getUniqueId());
+        if (d != null) { ACTIVE.remove(d.getUniqueId()); d.remove(); }
     }
 
     private static void tickAll(MagicSurvivalPlugin plugin) {

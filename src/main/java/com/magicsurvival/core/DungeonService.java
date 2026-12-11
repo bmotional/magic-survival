@@ -696,6 +696,7 @@ public class DungeonService implements Listener {
         if (bar != null) {
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         }
+        if (troll != null) BossVisual.detach(troll);
         if (troll != null && !troll.isDead()) troll.remove();
         troll = null;
         casting = false;
@@ -709,6 +710,7 @@ public class DungeonService implements Listener {
             List<Player> in = inside();
             if (ai != null) ai.cancel();
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
+            if (troll != null) BossVisual.detach(troll);
             troll = null;
             consumeFort();
             // 不在競技場裡的參加者也有獎勵：復活室裡的人全額，死亡機會用完留在休息區的人減半
