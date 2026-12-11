@@ -20,7 +20,7 @@ import java.util.List;
 
 /**
  * 防具（白色底子）與耐久、工藝石頭道具。
- * 護甲值換成獨立減傷乘區：減傷 = 全身護甲 ÷ 400，上限 25%。耐久歸零只鎖定、不會毀掉；鎖定的裝備不提供任何效果。
+ * 護甲值換成獨立減傷乘區：減傷 = 全身護甲 ÷ 400，上限 30%（詞綴的減傷比例也併進這個乘區）。耐久歸零只鎖定、不會毀掉；鎖定的裝備不提供任何效果。
  */
 public final class ArmorService {
     public static final String[] SERIES = {"學徒", "行者", "賢者"};
@@ -32,7 +32,7 @@ public final class ArmorService {
     private static final String[] PART_NAME = {"頭冠", "法袍", "護腿", "長靴"};
     private static final int[] BASE_ARMOR = {6, 14, 12, 8};     // 一套 40
     private static final int[] BASE_PRICE = {160, 360, 300, 200};
-    public static final double MAX_REDUCTION = 0.25;
+    public static final double MAX_REDUCTION = 0.30;
     private static final double REPAIR_RATE = 0.08;             // 全部修滿＝買價的 8%
     /** 工藝石頭：id, 名稱, 外觀, 商人售價（0＝不賣）, 野外掉落權重（0＝不從野外掉）。 */
     public record Stone(String id, String name, Material icon, int price, double weight) {}

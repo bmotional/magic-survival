@@ -103,7 +103,16 @@ public class PlayerData {
     public double critChance() { return Math.min(1.0, 0.05 + 0.15 * tl("crit_rate")); }
     public double critMult() { return 1.5 + 0.50 * tl("crit_damage"); }
     /** 受傷乘區（有下限 0.2）。 */
-    public double takenMult() { return Math.max(0.2, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult()); }
+    /** 受到傷害的總下限：最多減到只剩 15%。 */
+    public static final double TAKEN_FLOOR = 0.15;
+    /** 抗性：上限 75%，可被詛咒壓到負值（最低 −100%）。鍵：fire ice lightning poison physical。詞綴會寫進這裡（尚未實作）。 */
+    public final java.util.Map<String, Double> resists = new java.util.HashMap<>();
+    public double resist(String type) {
+        return Math.max(-1.0, Math.min(0.75, resists.getOrDefault(type, 0.0)));
+    }
+    /** 抗性乘區：和減傷不同乘區，相乘計算。 */
+    public double resistMult(String type) { return 1.0 - resist(type); }
+    public double takenMult() { return Math.max(TAKEN_FLOOR, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult()); }
     public double cooldownMult() { return 1.0 - Math.min(0.6, 0.10 * tl("cooldown")); }
     /** 施放速度倍率（裝備、天賦、輔助寶石之後會加進來）。 */
     public double castSpeed() { return 1.0 + com.magicsurvival.core.Auras.castBonus(this); }

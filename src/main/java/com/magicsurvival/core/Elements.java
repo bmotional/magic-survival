@@ -71,6 +71,14 @@ public final class Elements {
     }
 
     /** 首領（元素 bossEl）打到玩家（主修 playerEl）的傷害倍率：互剋時雙方對彼此都加成。 */
+    /** 傷害類型（給抗性用）：火、冰、雷（風暴的電）、毒各有抗性；風、地、召喚、無屬性都算物理。 */
+    public static String damageType(String el) {
+        return switch (el == null ? "" : el) {
+            case "fire", "ice", "lightning", "poison" -> el;
+            default -> "physical";
+        };
+    }
+
     public static double incoming(String bossEl, String playerEl) {
         return opposed(bossEl, playerEl) ? OPPOSED : 1.0;
     }

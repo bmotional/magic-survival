@@ -305,7 +305,7 @@ public final class WildService implements Listener {
                 if (p.getLocation().distanceSquared(c) > radius * radius) continue;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit) continue;
-                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * Elements.incoming("fire", pd.element);
+                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * Elements.incoming("fire", pd.element) * pd.resistMult("fire");
                 plugin.stats().damage(p, dmg);
                 p.setFireTicks(60);
             }
@@ -321,7 +321,7 @@ public final class WildService implements Listener {
         Double dmg = damageOf(src);
         if (dmg == null) return -1;
         String el = plugin.damage().elementOf(src);
-        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element));
+        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el));
         if (plugin.damage().isBlurred(src)) v *= 0.6;       // 模糊：傷害 -40%
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);

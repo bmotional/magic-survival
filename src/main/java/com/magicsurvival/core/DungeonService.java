@@ -262,7 +262,7 @@ public class DungeonService implements Listener {
     /** 首領傷害玩家：首領元素與玩家主修元素互剋時 ×1.25（雙向，你打它也 ×1.25）。 */
     private void hurt(Player p, double amount) {
         PlayerData pd = plugin.data().get(p);
-        double mult = pd == null ? 1.0 : Elements.incoming(Elements.ofBoss(bossId), pd.element);
+        double mult = pd == null ? 1.0 : Elements.incoming(Elements.ofBoss(bossId), pd.element) * pd.resistMult(Elements.damageType(Elements.ofBoss(bossId)));
         plugin.stats().damage(p, amount * mult);
     }
 
