@@ -74,13 +74,31 @@ public final class ArenaBuilder {
             default -> troll(k, half, h);
         }
         baseLight(k, half, boss);
+        applyBiome(c, boss, half, h);
+    }
+
+    /** 競技場的生態域（在玩家被傳送進來之前設好）：九頭蛇＝紅樹林沼澤，會有真正的雨、雨聲與沼澤色調。 */
+    private static void applyBiome(Location c, String boss, int half, int h) {
+        org.bukkit.block.Biome biome = boss.equals("hydra") ? org.bukkit.block.Biome.MANGROVE_SWAMP : null;
+        if (biome == null) return;
+        World w = c.getWorld();
+        int cx = c.getBlockX(), cy = c.getBlockY(), cz = c.getBlockZ();
+        for (int x = cx - half - 4; x <= cx + half + 4; x += 4)
+            for (int z = cz - half - 4; z <= cz + half + 4; z += 4)
+                for (int y = cy - 8; y <= cy + h + 8; y += 4) w.setBiome(x, y, z, biome);
+        // 保險：叫伺服器把這些區塊重新傳給在場的玩家（各版本不一定有這個方法，沒有就略過）
+        try {
+            java.lang.reflect.Method m = World.class.getMethod("refreshChunk", int.class, int.class);
+            for (int x = (cx - half - 4) >> 4; x <= (cx + half + 4) >> 4; x++) for (int z = (cz - half - 4) >> 4; z <= (cz + half + 4) >> 4; z++) m.invoke(w, x, z);
+        } catch (Throwable ignored) {
+        }
     }
 
     /** 基礎照明等級：地面每 6 格放一顆看不見的光源，保證整個場地至少有「最低亮度」（等級 − 6）。
      *  明亮型最低約 9，昏暗型 6～8，暗夜型約 6；氣氛靠可見的燈火、火盆和苔蘚當焦點。 */
     private static int lightLevel(String boss) {
         return switch (boss) {
-            case "hydra" -> 10;
+            case "hydra" -> 11;
             case "fenrir", "draugr", "troll" -> 12;
             case "hel", "cerberus" -> 13;
             case "ares", "medusa" -> 14;
