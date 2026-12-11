@@ -331,7 +331,7 @@ public class DungeonService implements Listener {
         plugin.damage().setElement(g, bossEl);
         troll = g;
         BossVisual.attach(plugin, g, bossId, mino ? 1.85 : harpy ? 1.3 : 1.2, harpy ? 1.4 : 0);
-        if (harpy) startFlight();
+        if (harpy) startFlight(); else { troll.setAI(false); startChase(); }
         bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : harpy ? BossBar.Color.WHITE : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
         maxChances = START_CHANCES - difficulty;
         chancesOf.clear();
@@ -417,6 +417,81 @@ public class DungeonService implements Listener {
                 }
             }
         }
+    }
+
+    // ───────────── 地面首領的追擊：自己走位並繞開障礙（原生尋路會在石柱間原地打轉） ─────────────
+    private int chaseOff = 0;
+    private int chaseT = 0;
+
+    private void startChase() {
+        if (flight != null) flight.cancel();
+        chaseOff = 0;
+        chaseT = 0;
+        final double speed = bossId.equals("minotaur") ? 0.25 : 0.2;
+        flight = new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    cancel();
+                    return;
+                }
+                if (casting) return;
+                Player near = nearestIn();
+                if (near == null) return;
+                Location l = troll.getLocation();
+                double dx = near.getLocation().getX() - l.getX(), dz = near.getLocation().getZ() - l.getZ();
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                troll.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), 0f);
+                if (dist < 2.6) {
+                    var v0 = troll.getVelocity();
+                    troll.setVelocity(new org.bukkit.util.Vector(0, v0.getY(), 0));
+                    return;
+                }
+                double base = Math.atan2(dz, dx);
+                double chosen = Double.NaN;
+                if (chaseT > 0) {
+                    chaseT--;
+                    if (!blockedAt(l, base + Math.toRadians(chaseOff))) chosen = base + Math.toRadians(chaseOff);
+                }
+                if (Double.isNaN(chosen)) {
+                    for (int off : new int[]{0, 35, -35, 70, -70, 105, -105, 140, -140}) {
+                        if (!blockedAt(l, base + Math.toRadians(off))) {
+                            chosen = base + Math.toRadians(off);
+                            if (off != 0) { chaseOff = off; chaseT = 24; }
+                            break;
+                        }
+                    }
+                }
+                if (Double.isNaN(chosen)) chosen = base;
+                var cur = troll.getVelocity();
+                double vy = cur.getY();
+                if (troll.isOnGround() && stepBlocked(l, chosen)) vy = 0.45;            // 一格高的台階就跳上去
+                troll.setVelocity(new org.bukkit.util.Vector(Math.cos(chosen) * speed, vy, Math.sin(chosen) * speed));
+            }
+        };
+        flight.runTaskTimer(plugin, 5L, 1L);
+    }
+
+    private boolean solidAt(Location l, double x, double y, double z) {
+        return l.getWorld().getBlockAt((int) Math.floor(l.getX() + x), (int) Math.floor(l.getY() + y), (int) Math.floor(l.getZ() + z)).getType().isSolid();
+    }
+
+    /** 這個方向走 1.6～3.2 格內會不會撞到實心方塊（身體寬，左右各再探一點）。 */
+    private boolean blockedAt(Location l, double ang) {
+        double cx = Math.cos(ang), cz = Math.sin(ang);
+        double px = -cz, pz = cx;
+        for (double d : new double[]{1.6, 3.2}) {
+            for (double side : new double[]{0, 1.3, -1.3}) {
+                double x = cx * d + px * side, z = cz * d + pz * side;
+                if (solidAt(l, x, 1.2, z) || solidAt(l, x, 2.2, z)) return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean stepBlocked(Location l, double ang) {
+        double x = Math.cos(ang) * 1.6, z = Math.sin(ang) * 1.6;
+        return solidAt(l, x, 0.3, z) && !solidAt(l, x, 1.3, z) && !solidAt(l, x, 2.3, z);
     }
 
     // ───────────── 哈耳庇厄（風暴）：空中盤旋；羽刃連射、俯衝、陣風 ─────────────
@@ -776,7 +851,6 @@ public class DungeonService implements Listener {
                         Status.stun(plugin, p, 24 + 6 * difficulty, "被重擊震暈");
                     }
                 }
-                troll.setAI(true);
                 casting = false;
                 cancel();
             }
@@ -828,7 +902,6 @@ public class DungeonService implements Listener {
                     }
                     return;
                 }
-                troll.setAI(true);
                 casting = false;
                 cancel();
             }
