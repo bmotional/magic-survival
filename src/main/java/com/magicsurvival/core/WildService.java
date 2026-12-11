@@ -322,6 +322,7 @@ public final class WildService implements Listener {
         if (dmg == null) return -1;
         String el = plugin.damage().elementOf(src);
         double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element));
+        if (plugin.damage().isBlurred(src)) v *= 0.6;       // 模糊：傷害 -40%
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
         if ("frost_walker".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true, true));

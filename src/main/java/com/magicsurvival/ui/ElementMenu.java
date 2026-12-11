@@ -69,6 +69,7 @@ public final class ElementMenu {
         return switch (el) {
             case "fire" -> "爆發與範圍傷害，附帶燃燒";
             case "ice" -> "控場與緩速，穩定輸出";
+            case "earth" -> "防禦、重擊與地形，搭配光環";
             default -> "";
         };
     }

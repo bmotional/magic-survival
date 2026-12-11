@@ -60,7 +60,7 @@ public class SidebarService {
         set(sb, 1, Component.text("生命：", NamedTextColor.GRAY)
                 .append(Component.text((int) Math.ceil(d.hp) + "/" + (int) d.maxHp(), NamedTextColor.RED)));
         set(sb, 2, Component.text("魔力：", NamedTextColor.GRAY)
-                .append(Component.text((int) d.mana + "/" + (int) d.maxMana(), NamedTextColor.AQUA)));
+                .append(Component.text((int) d.mana + "/" + (int) d.maxMana() + (d.reserveFrac() > 0 ? "（保留 " + (int) (d.totalMana() - d.maxMana()) + "）" : ""), NamedTextColor.AQUA)));
         set(sb, 3, Component.text("修為：", NamedTextColor.GRAY)
                 .append(Component.text(d.xpAvailable() + "（累計 " + d.xpTotal + "/" + PlayerData.XP_CAP + "）",
                         NamedTextColor.YELLOW)));

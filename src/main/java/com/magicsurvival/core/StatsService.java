@@ -159,11 +159,14 @@ public class StatsService {
     }
 
     private Component manaBar(Player p, PlayerData d) {
-        int filled = (int) Math.round(BAR_LEN * d.mana / d.maxMana());
+        double total = d.totalMana();
+        int reservedBars = (int) Math.round(BAR_LEN * (total - d.maxMana()) / total);
+        int filled = (int) Math.round(BAR_LEN * d.mana / total);
         filled = Math.max(0, Math.min(BAR_LEN, filled));
         Component bar = Component.text("魔力 ", NamedTextColor.AQUA)
                 .append(Component.text("█".repeat(filled), NamedTextColor.AQUA))
-                .append(Component.text("█".repeat(BAR_LEN - filled), NamedTextColor.DARK_GRAY))
+                .append(Component.text("█".repeat(Math.max(0, BAR_LEN - filled - reservedBars)), NamedTextColor.DARK_GRAY))
+                .append(Component.text("█".repeat(reservedBars), NamedTextColor.GRAY))
                 .append(Component.text(" " + (int) d.mana + "/" + (int) d.maxMana(), NamedTextColor.WHITE));
         Long until = extraUntil.get(p.getUniqueId());
         if (until != null) {

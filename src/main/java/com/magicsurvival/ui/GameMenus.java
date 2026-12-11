@@ -426,6 +426,14 @@ public class GameMenus implements Listener {
         lines.add(t(sup.toString(), NamedTextColor.AQUA));
         lines.add(t("魔法石　初階 " + d.stoneLow + "　中階 " + d.stoneMid + "　高階 " + d.stoneHigh, NamedTextColor.YELLOW));
         List<ActionButton> bs = new ArrayList<>();
+        if (def.has("aura")) {
+            boolean on = d.auras.containsKey(def.id());
+            bs.add(btn(p, on ? "● 光環運作中（點擊關閉）" : "○ 光環已關閉（點擊開啟）", on ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                    com.magicsurvival.core.Auras.describe(def.id(), g.level()), 190, who -> {
+                        com.magicsurvival.core.Auras.toggle(plugin, who, def, g.level());
+                        openGem(who, uid);
+                    }));
+        }
         if (g.level() < Skills.MAX_LEVEL) {
             String tier = Skills.upgradeTier(g.level() + 1);
             int amt = Skills.upgradeAmount(g.level() + 1);

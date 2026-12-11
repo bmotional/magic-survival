@@ -160,6 +160,7 @@ public final class DeathService implements Listener {
     }
 
     private void down(Player p, PlayerData d) {
+        Auras.setSuspended(p, d, true);
         Down st = new Down();
         st.until = System.currentTimeMillis() + downMs();
         st.bar = BossBar.bossBar(Component.text("倒地中", NamedTextColor.RED), 1f, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
@@ -251,6 +252,7 @@ public final class DeathService implements Listener {
         clearDown(p);
         PlayerData d = plugin.data().get(p);
         if (d != null) {
+            Auras.setSuspended(p, d, false);
             d.hp = Math.max(d.hp, d.maxHp() * 0.4);
             d.mana = d.maxMana() * 0.3;
             d.invulnUntilMs = System.currentTimeMillis() + 3000;
@@ -267,6 +269,7 @@ public final class DeathService implements Listener {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
         clearDown(p);
+        Auras.setSuspended(p, d, true);
         Location at = p.getLocation().clone();
         Location safe = lastSafe.get(p.getUniqueId());
         if (at.getY() < p.getWorld().getMinHeight() + 2 && safe != null) at = safe.clone();
@@ -468,6 +471,7 @@ public final class DeathService implements Listener {
     }
 
     private void endSpirit(Player p, PlayerData d) {
+        Auras.setSuspended(p, d, false);
         d.spirit = false;
         d.spiritLeft = 0;
         d.spiritTotal = 0;
@@ -775,6 +779,7 @@ public final class DeathService implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
             if (d.spirit) {
+                d.auraSuspended = true;
                 if (!binFile(p.getUniqueId()).exists()) {
                     // 保險：沒有保管檔卻在靈界，不要讓人卡死
                     endSpirit(p, d);

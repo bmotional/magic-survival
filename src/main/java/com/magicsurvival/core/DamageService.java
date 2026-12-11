@@ -82,6 +82,20 @@ public class DamageService {
         return v == null ? "" : v;
     }
 
+    private final Map<UUID, Long> blurUntil = new HashMap<>();
+
+    /** 模糊：目標打玩家的傷害降低（野外魔物使用）。 */
+    public void blur(Entity e, long ms) {
+        blurUntil.put(e.getUniqueId(), System.currentTimeMillis() + ms);
+    }
+
+    public boolean isBlurred(Entity e) {
+        Long u = blurUntil.get(e.getUniqueId());
+        if (u == null) return false;
+        if (System.currentTimeMillis() > u) { blurUntil.remove(e.getUniqueId()); return false; }
+        return true;
+    }
+
     public void markTarget(Entity e) {
         e.getPersistentDataContainer().set(targetKey, PersistentDataType.BYTE, (byte) 1);
     }

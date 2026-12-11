@@ -126,6 +126,8 @@ public class CombatService {
             case "meteor_shower" -> { at = aim(p, 25); diameter = 2 * (8 + range) * am; }
             case "blast", "frost_nova" -> { at = p.getLocation(); diameter = 2 * (4 + range) * am; }
             case "blizzard" -> { at = aim(p, 25); diameter = 2 * (4 + range) * am; }
+            case "earth_spike" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
+            case "sandstorm" -> { at = p.getLocation(); diameter = 2 * (4.5 + range) * am; }
             case "detonate" -> { at = p.getLocation(); diameter = 2 * (8 + range) * am; }
             case "fire_dash" -> {
                 Vector dir = flat(p);
@@ -310,6 +312,10 @@ public class CombatService {
         PlayerData d = plugin.data().get(p);
         if (d == null) return false;
         final int lv = lvOverride > 0 ? lvOverride : d.skillLevel(def.id());
+        if (def.has("aura")) {            // 光環：左鍵只切換開關，不扣魔力、不進冷卻
+            Auras.toggle(plugin, p, def, lv);
+            return false;
+        }
         if (lv <= 0) {
             hint(p, "尚未解鎖「" + def.name() + "」", NamedTextColor.RED);
             return false;
@@ -413,6 +419,9 @@ public class CombatService {
             case "ice_shard" -> shoot(p, d, coef, am, 1 + m.projectiles(), "ice");
             case "frost_nova" -> nova(p, d, coef, am);
             case "blizzard" -> blizzard(p, d, coef, am);
+            case "rock_shot" -> shoot(p, d, coef, am, 1 + m.projectiles(), "earth");
+            case "earth_spike" -> spike(p, d, coef, am);
+            case "sandstorm" -> sandstorm(p, d, coef, am);
             default -> { }
         }
     }
@@ -420,10 +429,11 @@ public class CombatService {
     /** 投射物技能（火球、冰錐）：朝準心射出 n 顆（多重投射時左右展開），命中或撞牆時小範圍爆炸。 */
     private void shoot(Player p, PlayerData d, double coef, double am, int n, String el) {
         final boolean ice = el.equals("ice");
+        final boolean earth = el.equals("earth");
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
-        w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
-        double blastR = 1.5 * am + d.rangeBonus() * 0.3;
+        w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : earth ? Sound.BLOCK_STONE_BREAK : Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
+        double blastR = (earth ? 1.0 : 1.5) * am + d.rangeBonus() * 0.3;
         double spread = Math.min(70.0, 9.0 * (n - 1));
         // 第一人稱視角的起點偏移與近距離無粒子範圍（可在 config.yml 的 fireball 底下調整）
         final double offR = plugin.getConfig().getDouble("fireball.offset-right", 0.35);
@@ -460,8 +470,9 @@ public class CombatService {
                         double dist2 = pos.distanceSquared(eye);
                         if (dist2 > clearD * clearD) {
                             int cnt = dist2 > (clearD + 1.8) * (clearD + 1.8) ? 3 : 1;
-                            w.spawnParticle(ice ? Particle.SNOWFLAKE : Particle.FLAME, pos, cnt, 0.05, 0.05, 0.05, 0.01);
-                            if (cnt > 1) w.spawnParticle(ice ? Particle.CLOUD : Particle.SMOKE, pos, 1, 0.04, 0.04, 0.04, 0.0);
+                            if (earth) w.spawnParticle(Particle.BLOCK, pos, cnt, 0.06, 0.06, 0.06, org.bukkit.Material.STONE.createBlockData());
+                            else w.spawnParticle(ice ? Particle.SNOWFLAKE : Particle.FLAME, pos, cnt, 0.05, 0.05, 0.05, 0.01);
+                            if (cnt > 1) w.spawnParticle(ice ? Particle.CLOUD : earth ? Particle.CRIT : Particle.SMOKE, pos, 1, 0.04, 0.04, 0.04, 0.0);
                         }
                         LivingEntity hit = null;
                         for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.9)) {
@@ -471,7 +482,10 @@ public class CombatService {
                             }
                         }
                         if (hit != null || !pos.getBlock().isPassable()) {
-                            if (ice) {
+                            if (earth) {
+                                w.spawnParticle(Particle.BLOCK, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, org.bukkit.Material.COBBLESTONE.createBlockData());
+                                w.playSound(pos, Sound.BLOCK_STONE_BREAK, 1f, 0.7f);
+                            } else if (ice) {
                                 w.spawnParticle(Particle.SNOWFLAKE, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
                                 w.spawnParticle(Particle.BLOCK, pos, 18, blastR * 0.3, blastR * 0.3, blastR * 0.3, org.bukkit.Material.ICE.createBlockData());
                                 w.playSound(pos, Sound.BLOCK_GLASS_BREAK, 0.8f, 1.2f);
@@ -482,8 +496,12 @@ public class CombatService {
                             }
                             for (LivingEntity e : targets(pos, blastR)) {
                                 if (!hitOnce.add(e.getUniqueId())) continue;       // 已被這次施放命中過
-                                strike(p, d, e, e == hit ? coef : coef * 0.6, !ice, el);
+                                strike(p, d, e, e == hit ? coef : coef * (earth ? 0.3 : 0.6), el.equals("fire"), el);
                                 if (ice) chill(e, 50);
+                                if (earth && e == hit) {
+                                    Vector kb = shot.clone().setY(0);
+                                    if (kb.lengthSquared() > 1e-6) e.setVelocity(e.getVelocity().add(kb.normalize().multiply(0.7).setY(0.25)));
+                                }
                             }
                             cancel();
                             return;
@@ -709,6 +727,53 @@ public class CombatService {
                 for (LivingEntity e : targets(c, r)) {
                     strike(p, d, e, coef / pulses, false, "ice");
                     chill(e, 40);
+                }
+                if (++t >= pulses) cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 10L);
+    }
+
+    /** 地刺：瞄準處先預警，稍後石刺升起，範圍傷害並定身 1.5 秒。 */
+    private void spike(Player p, PlayerData d, double coef, double am) {
+        Location c = aim(p, 25);
+        double r = (2.5 + d.rangeBonus()) * am;
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 14);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            World w = c.getWorld();
+            for (int k = 0; k < 14; k++) {
+                double a = Math.random() * Math.PI * 2, rr = Math.random() * r;
+                Location at = c.clone().add(Math.cos(a) * rr, 0, Math.sin(a) * rr);
+                for (double h = 0; h < 1.6; h += 0.4) w.spawnParticle(Particle.BLOCK, at.clone().add(0, h, 0), 4, 0.1, 0.1, 0.1, org.bukkit.Material.STONE.createBlockData());
+            }
+            w.playSound(c, Sound.BLOCK_STONE_BREAK, 1f, 0.6f);
+            w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.4f, 1.6f);
+            for (LivingEntity e : targets(c, r)) {
+                strike(p, d, e, coef, false, "earth");
+                e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 30, 6, false, true));
+            }
+        }, 10L);
+    }
+
+    /** 沙塵暴：原地 3 秒、每 0.5 秒一次傷害（總傷害＝coef），並讓敵人「模糊」。 */
+    private void sandstorm(Player p, PlayerData d, double coef, double am) {
+        Location c = p.getLocation().clone();
+        double r = (4.5 + d.rangeBonus()) * am;
+        World w = c.getWorld();
+        w.playSound(c, Sound.ITEM_ELYTRA_FLYING, 1f, 0.6f);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
+        final int pulses = 6;
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline()) { cancel(); return; }
+                w.spawnParticle(Particle.BLOCK, c.clone().add(0, 1.2, 0), 50, r * 0.5, 0.8, r * 0.5, org.bukkit.Material.SAND.createBlockData());
+                w.spawnParticle(Particle.CLOUD, c.clone().add(0, 0.8, 0), 5, r * 0.4, 0.4, r * 0.4, 0.02);
+                for (LivingEntity e : targets(c, r)) {
+                    strike(p, d, e, coef / pulses, false, "earth");
+                    dmg().blur(e, 4000);
                 }
                 if (++t >= pulses) cancel();
             }

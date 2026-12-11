@@ -21,7 +21,7 @@ public final class Talents {
         add("crit_rate", "暴擊率", "技能傷害", "暴擊機率 +15%", Material.GOLD_NUGGET);
         add("crit_damage", "暴擊傷害", "技能傷害", "暴擊傷害 +50%", Material.REDSTONE);
         add("vitality", "體魄", "防禦面", "最大生命 +10", Material.APPLE);
-        add("guard", "護體", "防禦面", "受到傷害 -10%（最低剩 20%）", Material.SHIELD);
+        add("guard", "護體", "防禦面", "受到傷害 -5%（最低剩 20%）", Material.SHIELD);
         add("cooldown", "冷卻縮減", "技能冷卻", "技能冷卻 -10%（總上限 60%）", Material.CLOCK);
         add("mana_cap", "魔力容量", "魔力", "最大魔力 +50", Material.LAPIS_LAZULI);
         add("mana_regen", "魔力回復", "魔力", "魔力回復 +1／秒", Material.AMETHYST_SHARD);

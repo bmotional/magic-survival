@@ -39,6 +39,14 @@ public final class Skills {
                 "朝準心射出一枚冰錐，命中時小範圍冰爆，並讓敵人緩速。", "爆炸半徑 1.5 格", java.util.Set.of("projectile", "area", "ice", "spell")));
         add(new Def("frost_nova", "霜凍新星", "ice", 0, 0.5, 8, 4.2, "low", 20, Material.PACKED_ICE,
                 "以自己為中心的冰爆，敵人緩速 3 秒，不擊退。", "半徑 4 格", java.util.Set.of("area", "ice", "spell")));
+        add(new Def("granite_shield", "花崗岩護盾", "earth", 0, 0, 0, 0, "low", 10, Material.GRANITE,
+                "光環：保留 20% 魔力，受到的傷害降低 10%（1 級）到 30%（20 級）。左鍵寶石開關；倒地、死亡後自動暫停，復活後恢復。", "保留 20% 魔力", java.util.Set.of("aura", "earth")));
+        add(new Def("rock_shot", "碎石彈", "earth", 0, 0.35, 4, 2.6, "low", 5, Material.COBBLESTONE,
+                "朝準心射出一塊岩石，單體高傷害並擊退。", "單體", java.util.Set.of("projectile", "earth", "spell")));
+        add(new Def("earth_spike", "地刺", "earth", 0, 0.5, 8, 3.6, "low", 20, Material.POINTED_DRIPSTONE,
+                "瞄準處的地面升起石刺，範圍傷害並定身 1.5 秒。", "半徑 2.5 格", java.util.Set.of("area", "earth", "spell")));
+        add(new Def("sandstorm", "沙塵暴", "earth", 8, 0.7, 20, 8.4, "mid", 5, Material.SAND,
+                "原地捲起 3 秒的沙塵暴，持續傷害，並讓敵人「模糊」（攻擊玩家的傷害降低 40%）。", "半徑 4.5 格", java.util.Set.of("area", "earth", "spell")));
         add(new Def("blizzard", "暴風雪", "ice", 8, 0.7, 20, 9.8, "mid", 5, Material.BLUE_ICE,
                 "在瞄準處降下 3 秒的暴風雪，持續傷害並讓敵人緩速。", "半徑 4 格", java.util.Set.of("area", "ice", "spell")));
     }

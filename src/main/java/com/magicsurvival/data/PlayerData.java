@@ -25,6 +25,9 @@ public class PlayerData {
     public int xpTotal = 0;
     /** 靈界狀態（死亡的瞬間就存檔，下線再上線會回到靈界）。 */
     public boolean spirit = false;
+    /** 開啟中的光環：技能代號 → 寶石等級。倒地、死亡、靈界時暫停（auraSuspended）。 */
+    public final java.util.Map<String, Integer> auras = new java.util.LinkedHashMap<>();
+    public boolean auraSuspended = false;
     public int spiritLeft = 0;
     public int spiritTotal = 0;
     public int xpSpent = 0;
@@ -69,7 +72,23 @@ public class PlayerData {
     public int skillLevel(String id) { return skills.getOrDefault(id, 0); }
 
     public double maxHp() { return 20.0 + 10.0 * tl("vitality"); }
-    public double maxMana() { return 100.0 + 50.0 * tl("mana_cap"); }
+    /** 沒扣掉光環保留之前的最大魔力。 */
+    public double totalMana() { return 100.0 + 50.0 * tl("mana_cap"); }
+    /** 光環保留的魔力比例（暫停時為 0）。 */
+    public double reserveFrac() {
+        if (auraSuspended) return 0.0;
+        double r = 0;
+        for (String id : auras.keySet()) r += com.magicsurvival.core.Auras.reserve(id);
+        return Math.min(0.95, r);
+    }
+    /** 可使用的最大魔力＝總魔力扣掉光環保留。 */
+    public double maxMana() { return totalMana() * (1.0 - reserveFrac()); }
+    public double auraTakenMult() {
+        if (auraSuspended) return 1.0;
+        double m = 1.0;
+        for (var e : auras.entrySet()) m *= 1.0 - com.magicsurvival.core.Auras.reduction(e.getKey(), e.getValue());
+        return m;
+    }
     public double manaRegen() { return 1.0 + 1.0 * tl("mana_regen"); }
     /** 平 A 基礎傷害。 */
     public double baseAttack() { return 1.0 + 0.5 * tl("spell_mastery"); }
@@ -82,7 +101,7 @@ public class PlayerData {
     public double critChance() { return Math.min(1.0, 0.05 + 0.15 * tl("crit_rate")); }
     public double critMult() { return 1.5 + 0.50 * tl("crit_damage"); }
     /** 受傷乘區（有下限 0.2）。 */
-    public double takenMult() { return Math.max(0.2, 1.0 - 0.10 * tl("guard")); }
+    public double takenMult() { return Math.max(0.2, (1.0 - 0.05 * tl("guard")) * auraTakenMult()); }
     public double cooldownMult() { return 1.0 - Math.min(0.6, 0.10 * tl("cooldown")); }
     /** 施放速度倍率（裝備、天賦、輔助寶石之後會加進來）。 */
     public double castSpeed() { return 1.0; }
@@ -154,6 +173,11 @@ public class PlayerData {
         spirit = c.getBoolean("spirit.on", false);
         spiritLeft = c.getInt("spirit.left", 0);
         spiritTotal = c.getInt("spirit.total", 0);
+        auras.clear();
+        for (String s : c.getStringList("aura.on")) {
+            String[] a = s.split(":");
+            if (a.length == 2) { try { auras.put(a[0], Integer.parseInt(a[1])); } catch (NumberFormatException ignored) { } }
+        }
         xpSpent = c.getInt("xp.spent", 0);
         stoneLow = c.getInt("stones.low", 0);
         stoneMid = c.getInt("stones.mid", 0);
@@ -191,6 +215,9 @@ public class PlayerData {
         c.set("spirit.on", spirit);
         c.set("spirit.left", spiritLeft);
         c.set("spirit.total", spiritTotal);
+        java.util.List<String> al = new java.util.ArrayList<>();
+        for (var e : auras.entrySet()) al.add(e.getKey() + ":" + e.getValue());
+        c.set("aura.on", al);
         c.set("xp.spent", xpSpent);
         c.set("stones.low", stoneLow);
         c.set("stones.mid", stoneMid);

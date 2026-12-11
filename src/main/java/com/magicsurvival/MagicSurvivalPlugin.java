@@ -78,6 +78,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         }
 
         Bukkit.getScheduler().runTaskTimer(this, stats::tick, 5L, 5L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> com.magicsurvival.core.Auras.tick(this), 100L, 100L);
         Bukkit.getScheduler().runTaskTimer(this, sidebar::updateAll, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, data::saveAll, 6000L, 6000L);
         // 保險：魔法陣不見（被其他模組或操作弄丟）時自動補一個。連續兩次檢查（約 6 秒）都沒有才補，
