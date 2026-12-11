@@ -355,7 +355,7 @@ public class GameMenus implements Listener {
         show(p, Component.text("我的技能寶石", NamedTextColor.GOLD), lines, bs, 1, null);
     }
 
-    /** 右鍵寶石：升級、購買輔助、移除輔助。 */
+    /** 右鍵寶石：升級、購買輔助、啟用／停用輔助。 */
     public void openGem(Player p, String uid) {
         PlayerData d = plugin.data().get(p);
         int slot = slotOfGem(p, uid);
@@ -414,7 +414,6 @@ public class GameMenus implements Listener {
             bs.add(btn(p, (off ? "○ 已停用 " : "● 啟用中 ") + nm, off ? NamedTextColor.GRAY : NamedTextColor.GREEN,
                     (sd == null ? "" : sd.desc()) + (sd != null && !sd.group().isEmpty() ? "（同類輔助只能啟用一個，啟用它會自動停用另一個）" : ""),
                     190, who -> gemToggle(who, uid, idx)));
-            bs.add(btn(p, "✖ 移除 " + nm + "（不退還）", NamedTextColor.GRAY, null, 190, who -> gemRemove(who, uid, idx)));
         }
         show(p, Component.text(def.name() + "寶石", NamedTextColor.GOLD), lines, bs, 2, null);
     }
@@ -489,24 +488,6 @@ public class GameMenus implements Listener {
             }
         }
         gemWrite(p, slot, new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level(), sup, g.low(), g.mid(), g.high()));
-        openGem(p, uid);
-    }
-
-    /** 移除輔助：不退還，累計花費也一併扣掉（之後提煉只退還還在寶石上的部分）。 */
-    private void gemRemove(Player p, String uid, int idx) {
-        int slot = slotOfGem(p, uid);
-        if (slot < 0) return;
-        var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
-        if (g == null || idx < 0 || idx >= g.supports().size()) return;
-        List<String> sup = new ArrayList<>(g.supports());
-        String entry = sup.remove(idx);
-        var sd = com.magicsurvival.core.Supports.get(com.magicsurvival.core.Supports.idOf(entry));
-        int paid = com.magicsurvival.core.Supports.paidOf(entry);
-        String tier = sd == null ? "low" : sd.tier();
-        var ng = new com.magicsurvival.core.Gems.Gem(g.uid(), g.skill(), g.level(), sup,
-                Math.max(0, g.low() - (tier.equals("low") ? paid : 0)), Math.max(0, g.mid() - (tier.equals("mid") ? paid : 0)),
-                Math.max(0, g.high() - (tier.equals("high") ? paid : 0)));
-        gemWrite(p, slot, ng);
         openGem(p, uid);
     }
 
