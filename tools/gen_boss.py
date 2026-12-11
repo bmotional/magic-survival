@@ -88,66 +88,123 @@ BOSSES["troll"] = dict(
 
 BOSSES["minotaur"] = dict(
     colors={
-        "fur": (122, 78, 48), "fur_dark": (82, 52, 34), "skin": (168, 118, 84), "loin": (110, 36, 34),
-        "horn": (232, 224, 200), "hoof": (44, 34, 30), "eye": (255, 60, 40), "gold": (230, 190, 70),
-        "wood": (104, 76, 48), "stone": (126, 126, 132), "bronze": (170, 118, 56), "leather": (70, 48, 36),
-        "steel": (205, 210, 222), "skin_dark": (128, 86, 60),
+        "fur": ((126, 80, 50), "fur"), "fur_dark": ((78, 50, 34), "fur"), "skin": ((176, 124, 90), "vein"),
+        "skin_dark": ((132, 88, 62), "vein"), "loin": ((124, 34, 32), "plain"),
+        "horn": ((236, 228, 204), "plain"), "hoof": ((40, 32, 28), "plain"), "eye": ((255, 70, 40), "plain"),
+        "gold": ((236, 196, 76), "metal"), "wood": ((104, 76, 48), "metal"), "stone": ((122, 124, 132), "stone"),
+        "bronze": ((176, 122, 58), "metal"), "leather": ((66, 44, 34), "fur"), "steel": ((210, 215, 228), "metal"),
+        "meander": ((226, 184, 66), "meander"), "scar": ((196, 150, 128), "scar"),
     },
-    pivots={"legL": (5, 19, 8), "legR": (11, 19, 8), "armL": (-3.5, 39, 7), "armR": (19.5, 39, 7), "head": (8, 39, 2), "weapon": (21, 17, 7)},
+    pivots={"legL": (4.7, 19.5, 8), "legR": (11.3, 19.5, 8), "armL": (-4.3, 40, 7), "armR": (20.3, 40, 7),
+            "head": (8, 39, 2), "weapon": (21, 17, 7)},
     parts=flat(
-        L("leg", "thigh", (2.5, 10, 4.5), (7.5, 19, 11.5), "fur_dark"),
-        L("leg", "shin", (3, 4, 5.5), (7, 10, 10.5), "fur"),
-        L("leg", "tuft", (2.5, 3, 5), (7.5, 5, 11), "fur_dark"),
-        L("leg", "hoof_a", (2.5, 0, 3.5), (5, 3.5, 11.5), "hoof"),
-        L("leg", "hoof_b", (5, 0, 3.5), (7.5, 3.5, 11.5), "hoof"),
-        L("leg", "knee", (2, 9, 3.5), (8, 13, 5.5), "bronze"),
-        [("body_hips", (1.5, 19, 4), (14.5, 24, 12), "loin"),
-         ("body_belt", (1, 22, 3.5), (15, 25, 12.5), "leather"), ("body_buckle", (6, 22, 3), (10, 25, 3.5), "gold"),
-         ("body_skull", (7.2, 23, 2.6), (8.8, 24.6, 3), "horn"),
-         ("body_flap_f", (4.5, 12, 3), (11.5, 22, 3.8), "loin"), ("body_flap_b", (4.5, 12, 12.2), (11.5, 22, 13), "loin"),
-         ("body_tail", (7.3, 10, 13.2), (8.7, 20, 14.8), "fur_dark"), ("body_tail_tuft", (6.8, 7, 13), (9.2, 11, 15.4), "fur"),
-         ("body_core", (1, 25, 3), (15, 40, 13), "fur"),
-         ("body_pec_l", (1.5, 32, 1.8), (7.7, 38, 3), "skin"), ("body_pec_r", (8.3, 32, 1.8), (14.5, 38, 3), "skin"),
-         ("body_ab1", (5.5, 26, 2.4), (10.5, 28.6, 3), "skin_dark"), ("body_ab2", (5.5, 29, 2.4), (10.5, 31.6, 3), "skin_dark"),
-         ("body_mane", (4, 32, 12.8), (12, 42, 15), "fur_dark"), ("body_mane2", (5.5, 40, 12), (10.5, 45, 14.5), "fur_dark"),
-         ("body_neck", (5, 38, 4), (11, 43, 11), "fur"),
-         ("body_collar", (4, 37.5, 3.5), (12, 39, 11.5), "bronze")],
-        [("head_head", (3.5, 39, -5), (12.5, 48, 4), "fur"),
-         ("head_snout", (5, 39, -10), (11, 44, -5), "skin"), ("head_jaw", (5.5, 38, -8), (10.5, 40, -4), "skin_dark"),
-         ("head_nostril_l", (5.6, 41, -10.4), (6.9, 42.4, -10), "hoof"), ("head_nostril_r", (9.1, 41, -10.4), (10.4, 42.4, -10), "hoof"),
-         ("head_ring", (7.2, 38.4, -10.6), (8.8, 40, -9.8), "gold"),
-         ("head_eye_l", (4.5, 44, -5.4), (6.5, 45.5, -5), "eye"), ("head_eye_r", (9.5, 44, -5.4), (11.5, 45.5, -5), "eye"),
-         ("head_brow_l", (4, 45.5, -5.6), (7, 46.8, -4.4), "fur_dark"), ("head_brow_r", (9, 45.5, -5.6), (12, 46.8, -4.4), "fur_dark"),
-         ("head_ear_l", (1.2, 43, 0.5), (3.5, 45, 3), "fur_dark"), ("head_ear_r", (12.5, 43, 0.5), (14.8, 45, 3), "fur_dark"),
-         ("head_horn_l1", (2, 45, -0.2), (4, 47.5, 2.8), "horn"), ("head_horn_l2", (-0.3, 46, 0.2), (2, 48, 2.4), "horn"),
-         ("head_horn_l3", (-2.2, 44.5, 0.4), (-0.2, 47, 2.2), "horn"), ("head_horn_l4", (-3.2, 42.5, 0.7), (-1.4, 45, 2), "horn"),
-         ("head_horn_r1", (12, 45, -0.2), (14, 47.5, 2.8), "horn"), ("head_horn_r2", (14, 46, 0.2), (16.3, 48, 2.4), "horn"),
-         ("head_horn_r3", (16.2, 44.5, 0.4), (18.2, 47, 2.2), "horn"), ("head_horn_r4", (17.4, 42.5, 0.7), (19.2, 45, 2), "horn")],
-        L("arm", "pauldron", (-5.5, 36, 2), (0.5, 42, 14), "fur_dark"),
-        L("arm", "spike1", (-4.5, 42, 5.5), (-2.5, 47.5, 7.5), "horn"),
-        L("arm", "spike2", (-6.5, 39, 10), (-4.5, 43, 12), "horn"),
-        L("arm", "upper", (-6.5, 29, 3.5), (-1, 36.5, 11.5), "skin"),
-        L("arm", "lower", (-7.5, 19, 3), (-1.5, 29, 11), "skin"),
-        L("arm", "bracer", (-8, 21, 2.5), (-1, 26.5, 11.5), "bronze"),
-        L("arm", "stud1", (-8.4, 22, 4.5), (-7.9, 23.6, 6), "gold"), L("arm", "stud2", (-8.4, 22, 8), (-7.9, 23.6, 9.5), "gold"),
-        L("arm", "fist", (-8, 14, 2.5), (-1, 19.5, 11.5), "skin"),
-        [("weapon_haft", (19.5, 1, 5.5), (22.5, 46, 8.5), "wood"), ("weapon_wrap", (19.2, 19, 5.2), (22.8, 24, 8.8), "leather"),
-         ("weapon_blade_f", (20, 34, -6), (22, 46, 5.5), "stone"), ("weapon_blade_b", (20, 34, 8.5), (22, 46, 20), "stone"),
-         ("weapon_edge_f", (20.2, 35, -7.4), (21.8, 45, -6), "steel"), ("weapon_edge_b", (20.2, 35, 20), (21.8, 45, 21.4), "steel"),
-         ("weapon_cap", (19.5, 45.5, 5.5), (22.5, 48, 8.5), "bronze"), ("weapon_butt", (19.5, 0, 5.5), (22.5, 2, 8.5), "bronze")],
+        # 腿：粗壯的大腿、護膝、分趾蹄
+        L("leg", "thigh", (1.5, 10, 3.5), (7.8, 19.5, 12.5), "fur_dark"),
+        L("leg", "thigh_fur", (1.1, 13, 4.5), (1.8, 19, 11.5), "fur"),
+        L("leg", "shin", (2.2, 4, 5), (7.2, 10, 11), "fur"),
+        L("leg", "knee", (1, 9, 3), (8, 13.5, 5.2), "bronze"),
+        L("leg", "knee_spike", (3.6, 10.2, 1.8), (5.4, 12.4, 3), "horn"),
+        L("leg", "anklet", (1.8, 5, 4.6), (7.6, 6.4, 11.4), "bronze"),
+        L("leg", "tuft", (1.8, 3.4, 5), (7.8, 5, 11.5), "fur_dark"),
+        L("leg", "hoof_a", (1.8, 0, 3), (4.8, 4, 12), "hoof"),
+        L("leg", "hoof_b", (4.8, 0, 3), (7.8, 4, 12), "hoof"),
+        [   # 軀幹：寬厚的胸膛、六塊腹肌、回紋腰帶、骷髏項鍊
+            ("body_hips", (0.5, 19, 3.5), (15.5, 25, 12.5), "loin"),
+            ("body_belt", (0, 23, 3), (16, 26, 13), "leather"),
+            ("body_belt_m1", (0.6, 23.4, 2.6), (5.4, 25.6, 3), "meander"), ("body_belt_m2", (10.6, 23.4, 2.6), (15.4, 25.6, 3), "meander"),
+            ("body_buckle", (5.5, 22.6, 2.4), (10.5, 26.4, 3), "gold"), ("body_gem", (7.2, 23.8, 2, ), (8.8, 25.2, 2.4), "eye"),
+            ("body_flap_f", (4, 10, 2.6), (12, 22.6, 3.4), "loin"), ("body_flap_m", (4, 10, 2.2), (12, 12.4, 2.6), "meander"),
+            ("body_flap_b", (4, 10, 12.2), (12, 22.6, 13), "loin"),
+            ("body_tail", (7.2, 9, 13.2), (8.8, 20, 15), "fur_dark"), ("body_tail_tuft", (6.4, 5.5, 13), (9.6, 10, 16), "fur"),
+            ("body_core", (-1, 25, 2.5), (17, 42, 13.5), "fur"),
+            ("body_pec_l", (0, 33, 1), (7.9, 40.5, 2.6), "skin"), ("body_pec_r", (8.1, 33, 1), (16, 40.5, 2.6), "skin"),
+            ("body_scar", (9.5, 33.4, 0.6), (13, 34.6, 1.1), "scar"),
+            ("body_ab1", (4, 26, 1.8), (7.8, 28.6, 2.6), "skin_dark"), ("body_ab2", (8.2, 26, 1.8), (12, 28.6, 2.6), "skin_dark"),
+            ("body_ab3", (4, 29, 1.8), (7.8, 31.6, 2.6), "skin_dark"), ("body_ab4", (8.2, 29, 1.8), (12, 31.6, 2.6), "skin_dark"),
+            ("body_lat_l", (-2.2, 30, 4), (-0.6, 40, 12), "skin_dark"), ("body_lat_r", (16.6, 30, 4), (18.2, 40, 12), "skin_dark"),
+            ("body_mane", (3, 30, 13.2), (13, 44, 16.5), "fur_dark"), ("body_mane2", (4.5, 41, 12), (11.5, 47, 15.5), "fur"),
+            ("body_neck", (4, 39, 3.5), (12, 44, 12), "fur"),
+            ("body_torc", (3.4, 38.4, 2.8), (12.6, 40.4, 12.6), "bronze"), ("body_torc_m", (5, 38.6, 2.4), (11, 40.2, 2.8), "meander"),
+            ("body_chain", (4, 36.8, 1.1), (12, 37.8, 1.8), "steel"),
+            ("body_skull", (7, 34.4, 0.2), (9, 37.4, 1.3), "horn"), ("body_skull_eye", (7.3, 35.6, 0), (8.7, 36.4, 0.3), "hoof"),
+        ],
+        [   # 頭：粗眉、獠牙、鼻環、五節彎角、戰紋
+            ("head_head", (2.5, 38.5, -6), (13.5, 48, 4.5), "fur"),
+            ("head_mane", (3, 38, 3), (13, 46, 7), "fur_dark"),
+            ("head_snout", (4.5, 38.5, -11.5), (11.5, 44.5, -5.5), "skin"), ("head_bridge", (6, 44, -10), (10, 46.2, -5), "fur_dark"),
+            ("head_jaw", (5, 36.8, -9.5), (11, 39.4, -4), "skin_dark"),
+            ("head_fang_l", (5.4, 36, -9.2), (6.4, 38.6, -8.4), "horn"), ("head_fang_r", (9.6, 36, -9.2), (10.6, 38.6, -8.4), "horn"),
+            ("head_nostril_l", (5.4, 40.4, -11.9), (6.9, 42, -11.4), "hoof"), ("head_nostril_r", (9.1, 40.4, -11.9), (10.6, 42, -11.4), "hoof"),
+            ("head_ring_t", (7.3, 40.2, -12.2), (8.7, 41.2, -11.5), "gold"),
+            ("head_ring_l", (6.6, 38, -12.2), (7.4, 40.6, -11.5), "gold"), ("head_ring_r", (8.6, 38, -12.2), (9.4, 40.6, -11.5), "gold"),
+            ("head_ring_b", (7.3, 37.6, -12.2), (8.7, 38.4, -11.5), "gold"),
+            ("head_sock_l", (3.8, 43.4, -6.3), (7.2, 46.2, -5.6), "hoof"), ("head_sock_r", (8.8, 43.4, -6.3), (12.2, 46.2, -5.6), "hoof"),
+            ("head_eye_l", (4.6, 44, -6.8), (6.4, 45.5, -6.2), "eye"), ("head_eye_r", (9.6, 44, -6.8), (11.4, 45.5, -6.2), "eye"),
+            ("head_brow_l", (3.4, 45.9, -6.8), (7.6, 47.6, -4.6), "fur_dark"), ("head_brow_r", (8.4, 45.9, -6.8), (12.6, 47.6, -4.6), "fur_dark"),
+            ("head_paint_l", (2.2, 40.5, -4), (2.5, 43.5, 1.5), "loin"), ("head_paint_r", (13.5, 40.5, -4), (13.8, 43.5, 1.5), "loin"),
+            ("head_ear_l", (0.4, 42.5, 0.5), (2.6, 45, 3.5), "fur_dark"), ("head_ear_r", (13.4, 42.5, 0.5), (15.6, 45, 3.5), "fur_dark"),
+            ("head_horn_l1", (1.4, 44.5, -0.5), (3.8, 47.6, 3.5), "horn"), ("head_horn_l2", (-0.8, 45.4, 0), (1.5, 48, 3), "horn"),
+            ("head_horn_l3", (-3.2, 44.4, 0.3), (-0.8, 47, 2.8), "horn"), ("head_horn_l4", (-5, 42.4, 0.6), (-3, 45.4, 2.5), "horn"),
+            ("head_horn_l5", (-5.8, 40, 1), (-4.2, 43.2, 2.2), "horn"),
+            ("head_horn_r1", (12.2, 44.5, -0.5), (14.6, 47.6, 3.5), "horn"), ("head_horn_r2", (14.5, 45.4, 0), (16.8, 48, 3), "horn"),
+            ("head_horn_r3", (16.8, 44.4, 0.3), (19.2, 47, 2.8), "horn"), ("head_horn_r4", (19, 42.4, 0.6), (21, 45.4, 2.5), "horn"),
+            ("head_horn_r5", (20.2, 40, 1), (21.8, 43.2, 2.2), "horn"),
+        ],
+        # 手臂：巨大的肩甲與尖刺、回紋護腕、粗壯前臂
+        L("arm", "pauldron", (-7.5, 35.5, 1), (1, 43, 15), "fur_dark"),
+        L("arm", "plate", (-7, 41.5, 2), (0, 43.5, 14), "bronze"),
+        L("arm", "plate_m", (-6, 43.4, 4), (-1, 43.9, 12), "meander"),
+        L("arm", "spike1", (-5.5, 43.5, 5), (-3, 48, 7.5), "horn"),
+        L("arm", "spike2", (-8.5, 39, 9), (-6, 44, 11.5), "horn"),
+        L("arm", "spike3", (-8.5, 37, 2.5), (-6, 41.5, 5), "horn"),
+        L("arm", "upper", (-8, 28, 2.5), (-0.5, 37, 12.5), "skin"),
+        L("arm", "bicep", (-9, 31, 4.5), (-8, 36, 10.5), "skin_dark"),
+        L("arm", "lower", (-9, 18, 2), (-1.5, 28.5, 12), "skin"),
+        L("arm", "bracer", (-9.7, 20, 1.5), (-0.8, 26.5, 12.5), "bronze"),
+        L("arm", "bracer_m", (-9.95, 21.4, 3), (-9.7, 25, 10.5), "meander"),
+        L("arm", "stud1", (-10.3, 26.6, 3.6), (-9.7, 27.6, 4.8), "gold"), L("arm", "stud2", (-10.3, 26.6, 9.2), (-9.7, 27.6, 10.4), "gold"),
+        L("arm", "fist", (-9.5, 13, 2), (-0.5, 19.5, 12), "skin"),
+        L("arm", "knuckle", (-9, 17.4, 0.6), (-1, 19.2, 2), "skin_dark"),
+        # 武器：雙刃戰斧（拉布里斯），石刃鑲金紋
+        [("weapon_haft", (19.5, 0, 5.5), (22.5, 48, 8.5), "wood"),
+         ("weapon_wrap1", (19.2, 15, 5.2), (22.8, 20, 8.8), "leather"), ("weapon_wrap2", (19.2, 26, 5.2), (22.8, 30, 8.8), "leather"),
+         ("weapon_blade_fa", (20, 33, -6), (22, 47, 5.5), "stone"), ("weapon_blade_fb", (20, 35, -9), (22, 45, -6), "stone"),
+         ("weapon_edge_f", (20.2, 36, -10.4), (21.8, 44, -9), "steel"), ("weapon_inlay_f", (22, 36, -5), (22.4, 44, 3), "meander"),
+         ("weapon_blade_ba", (20, 33, 8.5), (22, 47, 20), "stone"), ("weapon_blade_bb", (20, 35, 20), (22, 45, 23), "stone"),
+         ("weapon_edge_b", (20.2, 36, 23), (21.8, 44, 24.4), "steel"), ("weapon_inlay_b", (22, 36, 11), (22.4, 44, 19), "meander"),
+         ("weapon_boss", (19.4, 38, 5.4), (22.6, 42, 8.6), "gold"),
+         ("weapon_butt", (19.3, 0, 5.3), (22.7, 3, 8.7), "bronze")],
     ))
 
 
-def tile_image(rgb, seed):
-    """一個色塊：底色加細緻雜訊，邊緣略暗，看起來比純色有質感。"""
+MEANDER = ["11111110", "10000010", "10111010", "10101010", "10100010", "10111110", "10000000", "11111111"]
+
+
+def tile_image(rgb, seed, kind="plain"):
+    """一個色塊：底色加細緻雜訊；kind 可加紋路（fur 毛流、vein 血管肌理、meander 希臘回紋、scar 傷疤、stone 裂紋、metal 金屬刷紋）。"""
     rnd = random.Random(seed)
     img = Image.new("RGB", (TILE, TILE))
     px = img.load()
+    streak = [rnd.randint(-22, 22) for _ in range(TILE)]
     for y in range(TILE):
         for x in range(TILE):
             n = rnd.randint(-10, 10)
+            if kind == "fur":
+                n += streak[x] + (8 if (x * 3 + y) % 7 == 0 else 0)      # 直向毛流
+            elif kind == "vein":
+                n += 14 if (x + y * 2) % 9 == 0 else (-12 if (x * 2 - y) % 11 == 0 else 0)
+            elif kind == "metal":
+                n += streak[y] // 2
+            elif kind == "stone":
+                n += -26 if (x * 5 + y * 3) % 13 == 0 else 0
             edge = 0.86 if x in (0, TILE - 1) or y in (0, TILE - 1) else 1.0
-            px[x, y] = tuple(max(0, min(255, int((c + n) * edge))) for c in rgb)
+            c = [max(0, min(255, int((v + n) * edge))) for v in rgb]
+            if kind == "meander":
+                on = MEANDER[y % 8][x % 8] == "1"
+                c = [int(v * (1.0 if on else 0.42)) for v in rgb]
+            elif kind == "scar" and 5 <= y <= 9 and abs(x - y - 2) <= 1:
+                c = [min(255, int(v * 1.5) + 40) for v in rgb]
+            px[x, y] = tuple(c)
     return img
 
 
@@ -159,7 +216,11 @@ def atlas(colors):
     where = {}
     for i, n in enumerate(names):
         tx, ty = i % cols, i // cols
-        img.paste(tile_image(colors[n], i * 7 + 3), (tx * TILE, ty * TILE))
+        col = colors[n]
+        kind = "plain"
+        if len(col) == 2 and isinstance(col[1], str):
+            col, kind = col
+        img.paste(tile_image(col, i * 7 + 3, kind), (tx * TILE, ty * TILE))
         where[n] = (tx * TILE, ty * TILE)
     return img, where
 

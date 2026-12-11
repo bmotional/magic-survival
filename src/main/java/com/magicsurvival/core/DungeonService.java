@@ -327,7 +327,7 @@ public class DungeonService implements Listener {
         double hp = (mino ? 600 : 400) * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
         Mob g = (Mob) w.spawnEntity(center.clone().add(0, 0.2, -HALF + 6), mino ? EntityType.RAVAGER : EntityType.IRON_GOLEM);
         if (g instanceof IronGolem ig) ig.setPlayerCreated(false);
-        g.getAttribute(Attribute.SCALE).setBaseValue(mino ? 2.0 : 1.3);
+        g.getAttribute(Attribute.SCALE).setBaseValue(mino ? 2.1 : 1.3);
         g.getAttribute(Attribute.MAX_HEALTH).setBaseValue(hp);
         g.setHealth(hp);
         g.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(mino ? 0.28 : 0.22);
@@ -341,7 +341,7 @@ public class DungeonService implements Listener {
         plugin.damage().markTarget(g);
         plugin.damage().setElement(g, bossEl);
         troll = g;
-        BossVisual.attach(plugin, g, bossId, mino ? 1.7 : 1.2);
+        BossVisual.attach(plugin, g, bossId, mino ? 1.85 : 1.2);
         bar = BossBar.bossBar(Component.text(shownName, nc), 1f, mino ? BossBar.Color.RED : BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
         maxChances = START_CHANCES - difficulty;
         chancesOf.clear();
