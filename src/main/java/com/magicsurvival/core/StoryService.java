@@ -31,10 +31,12 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityPortalEnterEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -96,6 +98,7 @@ public final class StoryService implements Listener {
     private final Map<UUID, Run> runs = new HashMap<>();
     private final Set<UUID> tries = new HashSet<>();
     private final Map<UUID, Long> portalMsg = new HashMap<>();
+    private final Set<UUID> pendingPortal = new HashSet<>();
     private final File tryDir;
 
     private final class Run {
@@ -447,6 +450,41 @@ public final class StoryService implements Listener {
         }
     }
 
+    /** 站進傳送門方塊：原版每 tick 都會觸發，比 5 tick 一次的位置檢查可靠。 */
+    @EventHandler
+    public void onPortalTouch(EntityPortalEnterEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        if (!plugin.cityBuilder().isCity(e.getLocation().getWorld()) || !portalBlock(e.getLocation())) return;
+        if (runs.containsKey(p.getUniqueId()) || !pendingPortal.add(p.getUniqueId())) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            pendingPortal.remove(p.getUniqueId());
+            if (p.isOnline()) enterPortal(p);
+        });
+    }
+
+    /** 跑步穿過傳送門時，兩次位置檢查之間可能整個跨過去：用移動的起點終點補判斷。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onPortalWalk(PlayerMoveEvent e) {
+        Location f = e.getFrom(), t = e.getTo();
+        if (f.getBlockZ() == t.getBlockZ() && t.getBlockZ() != PORTAL_Z) return;
+        if (!plugin.cityBuilder().isCity(t.getWorld())) return;
+        double z0 = Math.min(f.getZ(), t.getZ()), z1 = Math.max(f.getZ(), t.getZ());
+        if (z1 < PORTAL_Z || z0 >= PORTAL_Z + 1) return;
+        if (t.getX() < PORTAL_X0 - 0.3 || t.getX() >= PORTAL_X1 + 1.3) return;
+        if (t.getY() < PORTAL_Y0 - 0.5 || t.getY() >= PORTAL_Y1 + 1) return;
+        Player p = e.getPlayer();
+        if (runs.containsKey(p.getUniqueId()) || !pendingPortal.add(p.getUniqueId())) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            pendingPortal.remove(p.getUniqueId());
+            if (p.isOnline()) enterPortal(p);
+        });
+    }
+
+    private static boolean portalBlock(Location l) {
+        return l.getBlockZ() == PORTAL_Z && l.getBlockY() >= PORTAL_Y0 - 1 && l.getBlockY() <= PORTAL_Y1
+                && l.getBlockX() >= PORTAL_X0 && l.getBlockX() <= PORTAL_X1;
+    }
+
     private void enterPortal(Player p) {
         PlayerData d = plugin.data().get(p);
         if (d == null || runs.containsKey(p.getUniqueId())) return;
@@ -460,7 +498,30 @@ public final class StoryService implements Listener {
             return;
         }
         if (plugin.death().blocked(p)) return;
-        start(p);
+        plugin.getLogger().info("[劇情] " + p.getName() + " 走進主城傳送門，開始第一章" + (trying(p) ? "（試玩）" : ""));
+        if (!safeStart(p) && !runs.containsKey(p.getUniqueId())) {
+            Long last = portalMsg.get(p.getUniqueId());
+            long now = System.currentTimeMillis();
+            if (last == null || now - last > 5000) {
+                portalMsg.put(p.getUniqueId(), now);
+                p.sendMessage(Component.text("第一章現在打不開。", NamedTextColor.RED));
+            }
+        }
+    }
+
+    /** 開副本時出錯：清乾淨、告訴玩家，錯誤寫進後台紀錄，不會把試玩角色還原掉。 */
+    public boolean safeStart(Player p) {
+        try {
+            return start(p);
+        } catch (Throwable ex) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "[劇情] 開第一章時出錯（" + p.getName() + "）", ex);
+            Run r = runs.get(p.getUniqueId());
+            if (r != null) {
+                try { end(r); } catch (Throwable ignored) { runs.remove(p.getUniqueId()); }
+            }
+            p.sendMessage(Component.text("第一章開啟時出錯了，錯誤已寫進伺服器後台紀錄（logs/latest.log，搜尋「劇情」）。", NamedTextColor.RED));
+            return false;
+        }
     }
 
     private void tickRun(Player p, Run r) {

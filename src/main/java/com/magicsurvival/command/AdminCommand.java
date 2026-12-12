@@ -241,6 +241,14 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                         if (n == null) return true;
                         if (!st.jump(p, n)) msg(s, "你要先在第一章裡，步驟是 1 到 12。", NamedTextColor.RED);
                     }
+                    case "enter" -> {
+                        if (!(s instanceof Player p)) return true;
+                        if (st.inRun(p)) {
+                            msg(s, "你已經在第一章裡了。", NamedTextColor.YELLOW);
+                        } else if (!st.safeStart(p) && !st.inRun(p)) {
+                            msg(s, "沒能開始第一章（倒地、靈界中不行；有錯誤的話已寫進後台紀錄）。", NamedTextColor.RED);
+                        }
+                    }
                     case "try" -> {
                         if (!(s instanceof Player p)) return true;
                         if (a.length > 2 && a[2].equalsIgnoreCase("exit")) {
@@ -737,7 +745,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms dungeon [all] <首領代號> [簡單|中等|困難|夢魘]（進入副本；all＝全體在線玩家）　/ms dungeon stop", NamedTextColor.GRAY);
         msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]", NamedTextColor.GRAY);
-        msg(s, "/ms story（看狀態）　/ms story pass <玩家> [章節]　/ms story reset <玩家>　/ms story step <1-12>（自己在第一章裡跳步）　/ms story try｜try exit（全新角色試玩第一章，結束還原）", NamedTextColor.GRAY);
+        msg(s, "/ms story（看狀態）　/ms story pass <玩家> [章節]　/ms story reset <玩家>　/ms story step <1-12>（自己在第一章裡跳步）　/ms story try｜try exit（全新角色試玩第一章，結束還原）　/ms story enter（不走傳送門，直接進第一章）", NamedTextColor.GRAY);
         msg(s, "/ms zone（目前所在元素生態域）　/ms landmark <temple|outpost|lab|camp> [元素]　/ms wonder <island|cave|crater> [元素]　/ms landmark list|reset", NamedTextColor.GRAY);
     }
 
@@ -802,7 +810,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         } else if (a.length == 3 && (a[0].equalsIgnoreCase("landmark") || a[0].equalsIgnoreCase("wonder"))) {
             out.addAll(List.of("fire", "ice", "lightning", "earth", "poison", "summon", "none"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("story")) {
-            out.addAll(List.of("pass", "reset", "step", "try"));
+            out.addAll(List.of("pass", "reset", "step", "try", "enter"));
         } else if (a.length == 3 && a[0].equalsIgnoreCase("story") && a[1].equalsIgnoreCase("try")) {
             out.add("exit");
         } else if (a.length == 3 && a[0].equalsIgnoreCase("story") && (a[1].equalsIgnoreCase("pass") || a[1].equalsIgnoreCase("reset"))) {
