@@ -745,10 +745,10 @@ public class DungeonService implements Listener {
             troll.swingMainHand();
             BossVisual.act(troll, "melee");
             Player tgt = null;                                   // 重敲：單體
-            double best = 3.6;
+            double bestD = 3.6;
             for (Player p : in) {
                 double dd = p.getLocation().distance(troll.getLocation());
-                if (dd < best) { best = dd; tgt = p; }
+                if (dd < bestD) { bestD = dd; tgt = p; }
             }
             if (tgt != null) {
                 hurt(tgt, 2.5, "重敲");
