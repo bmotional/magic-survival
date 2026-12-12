@@ -17,6 +17,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -72,6 +73,10 @@ public class FortressService implements Listener {
         String id;
         Location base;                // 講台下方的地板中心
         String boss = "troll";
+        /** 階級（白／藍／紅／金）與元素（生成時抽定，海拉算毒區）。 */
+        String tier = "白";
+        String element = "";
+        /** false＝已消耗（變成一般建築，紀錄保留給間距判斷）。 */
         boolean active = true;
         // 面板狀態（不存檔）
         UUID leader;
@@ -86,6 +91,8 @@ public class FortressService implements Listener {
 
     private final MagicSurvivalPlugin plugin;
     private final Map<String, Fort> forts = new LinkedHashMap<>();
+    /** 已經判斷過的區域格（不論有沒有放要塞），key＝世界:格x:格z。 */
+    private final Set<String> regions = new java.util.HashSet<>();
     private final File file;
 
     public FortressService(MagicSurvivalPlugin plugin) {
@@ -108,8 +115,12 @@ public class FortressService implements Listener {
             f.id = id;
             f.base = new Location(w, c.getDouble(k + "x"), c.getDouble(k + "y"), c.getDouble(k + "z"));
             f.boss = c.getString(k + "boss", "troll");
+            f.tier = c.getString(k + "tier", tierOf(f.boss));
+            f.element = c.getString(k + "element", poolElement(f.boss));
+            f.active = c.getBoolean(k + "active", true);
             forts.put(id, f);
         }
+        regions.addAll(c.getStringList("regions"));
     }
 
     private void save() {
@@ -121,7 +132,11 @@ public class FortressService implements Listener {
             c.set(k + "y", f.base.getY());
             c.set(k + "z", f.base.getZ());
             c.set(k + "boss", f.boss);
+            c.set(k + "tier", f.tier);
+            c.set(k + "element", f.element);
+            c.set(k + "active", f.active);
         }
+        c.set("regions", new ArrayList<>(regions));
         try {
             plugin.getDataFolder().mkdirs();
             c.save(file);
@@ -134,10 +149,22 @@ public class FortressService implements Listener {
 
     /** 在 at 位置（腳下）蓋一間 9×9 小木屋，門朝玩家面對方向的反側。回傳 id。 */
     public String place(Location at, String boss) {
+        String b = DungeonService.SUPPORTED.contains(boss.toLowerCase()) ? boss.toLowerCase() : "troll";
+        return place(at, b, tierOf(b), poolElement(b), null);
+    }
+
+    /** 蓋木屋並登記要塞。id 為 null 時自動取號。 */
+    private String place(Location at, String boss, String tier, String element, String wantId) {
         World w = at.getWorld();
         int cx = at.getBlockX(), cy = at.getBlockY() - 1, cz = at.getBlockZ();
         for (int x = -4; x <= 4; x++) {
             for (int z = -4; z <= 4; z++) {
+                // 地基：往下補到實心地面（最多 8 格），避免木屋浮在斜坡或水面上
+                for (int d = 1; d <= 8; d++) {
+                    Block under = w.getBlockAt(cx + x, cy - d, cz + z);
+                    if (under.getType().isSolid() && !Tag.LEAVES.isTagged(under.getType())) break;
+                    under.setType(Material.COBBLESTONE, false);
+                }
                 w.getBlockAt(cx + x, cy, cz + z).setType(Material.STONE_BRICKS, false);
                 for (int h = 1; h <= 5; h++) w.getBlockAt(cx + x, cy + h, cz + z).setType(Material.AIR, false);
                 boolean edge = Math.abs(x) == 4 || Math.abs(z) == 4;
@@ -169,10 +196,25 @@ public class FortressService implements Listener {
         }
         w.getBlockAt(cx - 3, cy + 1, cz - 3).setType(Material.BARREL, false);
         w.getBlockAt(cx + 3, cy + 1, cz - 3).setType(Material.CAMPFIRE, false);
-        String id = "f" + (System.currentTimeMillis() % 100000000L);
+        // 門前的台階與旗幟：顏色＝階級，圖案＝元素
+        for (int x = -1; x <= 1; x++) {
+            Block step = w.getBlockAt(cx + x, cy, cz + 5);
+            if (!step.getType().isSolid()) step.setType(Material.STONE_BRICKS, false);
+            for (int h = 1; h <= 2; h++) w.getBlockAt(cx + x, cy + h, cz + 5).setType(Material.AIR, false);
+        }
+        banner(w.getBlockAt(cx + 2, cy + 1, cz + 5), tier, element);
+        banner(w.getBlockAt(cx - 2, cy + 1, cz + 5), tier, element);
+        String id = wantId;
+        if (id == null || forts.containsKey(id)) {
+            long n = System.currentTimeMillis() % 100000000L;
+            while (forts.containsKey("f" + n)) n++;
+            id = "f" + n;
+        }
         Fort f = new Fort();
         f.id = id;
-        f.boss = DungeonService.SUPPORTED.contains(boss.toLowerCase()) ? boss.toLowerCase() : "troll";
+        f.boss = boss;
+        f.tier = tier;
+        f.element = element;
         f.base = new Location(w, cx + 0.5, cy + 1, cz + 0.5);
         forts.put(id, f);
         save();
@@ -180,14 +222,223 @@ public class FortressService implements Listener {
         return id;
     }
 
+    private static Material bannerOf(String tier) {
+        return switch (tier) {
+            case "藍" -> Material.LIGHT_BLUE_BANNER;
+            case "紅" -> Material.RED_BANNER;
+            case "金" -> Material.YELLOW_BANNER;
+            default -> Material.WHITE_BANNER;
+        };
+    }
+
+    private static org.bukkit.block.banner.PatternType patternOf(String el) {
+        return switch (el == null ? "" : el) {
+            case "fire" -> org.bukkit.block.banner.PatternType.FLOWER;      // 太陽／火焰
+            case "ice" -> org.bukkit.block.banner.PatternType.CROSS;        // 雪花
+            case "lightning" -> org.bukkit.block.banner.PatternType.GUSTER;  // 旋風
+            case "earth" -> org.bukkit.block.banner.PatternType.BRICKS;     // 岩層
+            case "poison" -> org.bukkit.block.banner.PatternType.SKULL;
+            default -> org.bukkit.block.banner.PatternType.CIRCLE;
+        };
+    }
+
+    private void banner(Block b, String tier, String element) {
+        b.setType(bannerOf(tier), false);
+        if (b.getBlockData() instanceof org.bukkit.block.data.Rotatable r) {
+            r.setRotation(BlockFace.SOUTH);
+            b.setBlockData(r, false);
+        }
+        if (b.getState() instanceof org.bukkit.block.Banner st) {
+            st.addPattern(new org.bukkit.block.banner.Pattern(org.bukkit.DyeColor.BLACK, patternOf(element)));
+            st.update(true, false);
+        }
+    }
+
+    // ------------------------------------------------------------ 世界生成（設計書第四部分【草稿】）
+
+    private static final int CELL = 256;
+    private static final double MIN_CITY = 250, MIN_GAP = 128;
+    /** 距離帶：上限、出現機率、白藍紅金權重。 */
+    private static final double[][] BANDS = {
+            {600, 0.60, 80, 20, 0, 0},
+            {1200, 0.50, 50, 35, 15, 0},
+            {2000, 0.45, 40, 30, 20, 10},
+            {Double.MAX_VALUE, 0.40, 34, 28, 22, 16}};
+
+    private static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    /** 每格的亂數種子：只由世界種子與格子座標決定，不必先生成區塊就知道結果。 */
+    static long cellSeed(long worldSeed, int gx, int gz, long salt) {
+        return mix(worldSeed ^ salt ^ mix(gx * 0x9E3779B97F4A7C15L + gz));
+    }
+
+    /** 這一格的候選區塊（避開格子最外圈的區塊）；木屋蓋在區塊正中央，整間落在同一個區塊裡。 */
+    static int[] candidateChunk(long worldSeed, int gx, int gz, int cellChunks, long salt) {
+        java.util.Random r = new java.util.Random(cellSeed(worldSeed, gx, gz, salt));
+        return new int[]{gx * cellChunks + 1 + r.nextInt(cellChunks - 2), gz * cellChunks + 1 + r.nextInt(cellChunks - 2)};
+    }
+
+    private static final long SALT_POS = 0x4F52545F504F53L, SALT_ROLL = 0x4F52545F524F4CL;
+
+    private boolean genWorld(World w) {
+        if (!plugin.getConfig().getBoolean("forts.generate", true)) return false;
+        return w.getEnvironment() == World.Environment.NORMAL && w.equals(plugin.city().city().getWorld());
+    }
+
+    private static String regionKey(World w, int gx, int gz) {
+        return w.getName() + ":" + gx + ":" + gz;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChunkLoad(org.bukkit.event.world.ChunkLoadEvent e) {
+        if (!e.isNewChunk()) return;      // 只在新生成的地形上蓋，不動玩家已經走過的地方
+        World w = e.getWorld();
+        if (!genWorld(w)) return;
+        int cx = e.getChunk().getX(), cz = e.getChunk().getZ();
+        int gx = Math.floorDiv(cx, CELL / 16), gz = Math.floorDiv(cz, CELL / 16);
+        int[] c = candidateChunk(w.getSeed(), gx, gz, CELL / 16, SALT_POS);
+        if (c[0] != cx || c[1] != cz || regions.contains(regionKey(w, gx, gz))) return;
+        Bukkit.getScheduler().runTask(plugin, () -> decide(w, gx, gz));
+    }
+
+    /** 判斷這一格要不要放要塞、放哪一隻。每格只判斷一次，結果寫進 forts.yml。回傳放下的要塞代號或 null。 */
+    private String decide(World w, int gx, int gz) {
+        String key = regionKey(w, gx, gz);
+        if (!regions.add(key)) return null;
+        try {
+            int[] c = candidateChunk(w.getSeed(), gx, gz, CELL / 16, SALT_POS);
+            if (!w.isChunkLoaded(c[0], c[1])) { regions.remove(key); return null; }
+            int bx = c[0] * 16 + 8, bz = c[1] * 16 + 8;
+            Location city = plugin.city().city();
+            double dist = Math.hypot(bx - city.getX(), bz - city.getZ());
+            if (dist < MIN_CITY) return null;
+            for (Fort f : forts.values()) {
+                if (f.base.getWorld().equals(w) && Math.hypot(f.base.getX() - bx, f.base.getZ() - bz) < MIN_GAP) return null;
+            }
+            double[] band = BANDS[BANDS.length - 1];
+            for (double[] b : BANDS) if (dist < b[0]) { band = b; break; }
+            java.util.Random r = new java.util.Random(cellSeed(w.getSeed(), gx, gz, SALT_ROLL));
+            if (r.nextDouble() >= band[1]) return null;
+            int y = w.getHighestBlockYAt(bx, bz, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            Block top = w.getBlockAt(bx, y, bz);
+            while (y > w.getMinHeight() + 1 && (Tag.LOGS.isTagged(top.getType()) || Tag.LEAVES.isTagged(top.getType())
+                    || (!top.getType().isSolid() && !top.isLiquid()))) top = w.getBlockAt(bx, --y, bz);     // 樹幹、草不算地面
+            if (top.isLiquid() || top.getType() == Material.ICE) return null;      // 海、河、湖面不蓋
+            Location at = new Location(w, bx, y + 1, bz);
+            String boss = drawBoss(WildService.zoneOf(at).keySet(), band, r);
+            if (boss == null) return null;
+            String id = place(at, boss, tierOf(boss), poolElement(boss), "f" + gx + "_" + gz);
+            plugin.getLogger().info("生成要塞 " + id + "：" + tierOf(boss) + "階 " + boss + " @ " + bx + "," + (y + 1) + "," + bz);
+            return id;
+        } finally {
+            save();
+        }
+    }
+
+    /** 依元素與距離帶抽首領：該元素沒有的階級不參與，照同一帶的權重重新分配（第 6 步）。 */
+    static String drawBoss(java.util.Collection<String> zoneElements, double[] band, java.util.Random r) {
+        java.util.Collection<String> els = zoneElements.isEmpty()
+                ? List.of("fire", "ice", "lightning", "earth", "poison") : zoneElements;
+        List<List<String>> pools = new ArrayList<>();
+        double sum = 0;
+        for (int i = 0; i < 4; i++) {
+            List<String> pl = pool(els, BossRegistry.TIERS.get(i));
+            pools.add(pl);
+            if (!pl.isEmpty()) sum += band[2 + i];
+        }
+        if (sum <= 0) {      // 這一帶的權重全落在沒有首領的階級：退回到這個元素最低的有首領階級
+            for (List<String> pl : pools) if (!pl.isEmpty()) return pl.get(r.nextInt(pl.size()));
+            return null;
+        }
+        double x = r.nextDouble() * sum;
+        for (int i = 0; i < 4; i++) {
+            List<String> pl = pools.get(i);
+            if (pl.isEmpty() || band[2 + i] <= 0) continue;
+            x -= band[2 + i];
+            if (x <= 0) return pl.get(r.nextInt(pl.size()));
+        }
+        for (int i = 3; i >= 0; i--) if (!pools.get(i).isEmpty() && band[2 + i] > 0) return pools.get(i).get(r.nextInt(pools.get(i).size()));
+        return null;
+    }
+
+    /** 管理指令：檢查主城 radius 格內、候選區塊已經生成但還沒判斷過的格子（例如裝外掛前就預先生成的地圖）。 */
+    public int scan(double radius) {
+        Location city = plugin.city().city();
+        World w = city.getWorld();
+        if (w == null || !genWorld(w)) return -1;
+        int n = CELL / 16, queued = 0;
+        int g0x = (int) Math.floor((city.getX() - radius) / CELL), g1x = (int) Math.floor((city.getX() + radius) / CELL);
+        int g0z = (int) Math.floor((city.getZ() - radius) / CELL), g1z = (int) Math.floor((city.getZ() + radius) / CELL);
+        for (int gx = g0x; gx <= g1x; gx++) {
+            for (int gz = g0z; gz <= g1z; gz++) {
+                if (regions.contains(regionKey(w, gx, gz))) continue;
+                int[] c = candidateChunk(w.getSeed(), gx, gz, n, SALT_POS);
+                if (Math.hypot(c[0] * 16 + 8 - city.getX(), c[1] * 16 + 8 - city.getZ()) > radius) continue;
+                if (!w.isChunkGenerated(c[0], c[1])) continue;
+                final int fx = gx, fz = gz;
+                w.getChunkAtAsync(c[0], c[1]).thenAccept(ch -> decide(w, fx, fz));
+                queued++;
+            }
+        }
+        return queued;
+    }
+
+    /** 統計：可挑戰的要塞依階級、元素分組。 */
+    public List<String> stats() {
+        Map<String, Integer> byTier = new LinkedHashMap<>(), byEl = new LinkedHashMap<>();
+        for (String t : BossRegistry.TIERS) byTier.put(t, 0);
+        for (Fort f : forts.values()) {
+            if (!f.active) continue;
+            byTier.merge(f.tier, 1, Integer::sum);
+            byEl.merge(Elements.name(f.element), 1, Integer::sum);
+        }
+        return List.of("階級：" + byTier, "元素：" + byEl, "已判斷的格子：" + regions.size());
+    }
+
+    // ------------------------------------------------------------ 首領池（設計書第四部分：生成時就抽定首領）
+
+    /** 要塞抽選用的元素：海拉沒有召喚生態區，放進毒區金階池。 */
+    public static String poolElement(String boss) {
+        String el = Elements.ofBoss(boss);
+        return el.equals("summon") ? "poison" : el;
+    }
+
+    public static String tierOf(String boss) {
+        var b = BossRegistry.find(boss);
+        return b == null ? "白" : b.tier();
+    }
+
+    /** 元素 × 階級 的首領池（只收做好場地的首領）。 */
+    static List<String> pool(java.util.Collection<String> elements, String tier) {
+        List<String> out = new ArrayList<>();
+        for (var b : BossRegistry.ALL) {
+            if (!DungeonService.SUPPORTED.contains(b.id()) || !b.tier().equals(tier)) continue;
+            if (elements.contains(poolElement(b.id()))) out.add(b.id());
+        }
+        return out;
+    }
+
     private void label(Fort f) {
         Location l = f.base.clone().add(0, 2.6, -1.5);
         TextDisplay td = f.base.getWorld().spawn(l, TextDisplay.class, e -> {
-            e.text(Component.text(name(f) + "要塞（" + Elements.name(Elements.ofBoss(f.boss)) + "）\n右鍵講台開啟面板", NamedTextColor.GOLD));
+            e.text(Component.text(f.tier + "階要塞（" + Elements.name(f.element) + "）\n右鍵講台開啟面板", tierColor(f.tier)));
             e.setBillboard(Display.Billboard.CENTER);
             e.setPersistent(true);
             e.addScoreboardTag("ms_fort_label_" + f.id);
         });
+    }
+
+    static NamedTextColor tierColor(String tier) {
+        return switch (tier) {
+            case "藍" -> NamedTextColor.AQUA;
+            case "紅" -> NamedTextColor.RED;
+            case "金" -> NamedTextColor.GOLD;
+            default -> NamedTextColor.WHITE;
+        };
     }
 
     private static String name(Fort f) {
@@ -203,24 +454,38 @@ public class FortressService implements Listener {
 
     /** 副本結束：木屋變一般建築——移除安全區、機關與標示。 */
     public void consume(String id) {
-        Fort f = forts.remove(id);
-        if (f == null) return;
+        Fort f = forts.get(id);
+        if (f == null || !f.active) return;
+        f.active = false;
+        f.party.clear();
+        f.ready.clear();
+        f.leader = null;
         removeLabel(f);
-        Block lec = f.base.getWorld().getBlockAt(f.base.getBlockX(), f.base.getBlockY(), f.base.getBlockZ() - 2);
+        World w = f.base.getWorld();
+        int x = f.base.getBlockX(), y = f.base.getBlockY(), z = f.base.getBlockZ();
+        Block lec = w.getBlockAt(x, y, z - 2);
         if (lec.getType() == Material.LECTERN) lec.setType(Material.AIR);
+        for (int dx : new int[]{-2, 2}) {
+            Block bn = w.getBlockAt(x + dx, y, z + 4 + 1);
+            if (Tag.BANNERS.isTagged(bn.getType())) bn.setType(Material.AIR);
+        }
         save();
     }
 
     public List<String> list() {
         List<String> out = new ArrayList<>();
+        int used = 0;
         for (Fort f : forts.values()) {
-            out.add(f.id + "（" + f.base.getBlockX() + "," + f.base.getBlockY() + "," + f.base.getBlockZ() + "）");
+            if (!f.active) { used++; continue; }
+            out.add(f.id + "：" + f.tier + "階" + Elements.name(f.element) + "・" + name(f) + "（" + f.base.getBlockX() + "," + f.base.getBlockY() + "," + f.base.getBlockZ() + "）");
         }
+        if (used > 0) out.add("另有 " + used + " 座已消耗");
         return out;
     }
 
     public boolean remove(String id) {
-        if (!forts.containsKey(id)) return false;
+        Fort ff = forts.get(id);
+        if (ff == null || !ff.active) return false;
         consume(id);
         return true;
     }
@@ -230,7 +495,7 @@ public class FortressService implements Listener {
     private Fort zone(Location l) {
         if (l == null || l.getWorld() == null) return null;
         for (Fort f : forts.values()) {
-            if (!f.base.getWorld().equals(l.getWorld())) continue;
+            if (!f.active || !f.base.getWorld().equals(l.getWorld())) continue;
             if (Math.abs(l.getX() - f.base.getX()) <= RADIUS && Math.abs(l.getZ() - f.base.getZ()) <= RADIUS
                     && l.getY() >= f.base.getY() - 4 && l.getY() <= f.base.getY() + 10) return f;
         }
@@ -344,30 +609,65 @@ public class FortressService implements Listener {
     }
 
     private static String bossTier(Fort f) {
-        var b = BossRegistry.find(f.boss);
-        return b == null ? "白" : b.tier();
+        return f.tier;
     }
 
     private List<Component> infoLines(Fort f) {
-        String el = Elements.ofBoss(f.boss);
+        String el = f.element;
         List<Component> lines = new ArrayList<>();
         lines.add(t("首領：" + name(f) + "【" + Elements.name(el) + "】　階級：" + bossTier(f), Elements.color(el)));
         lines.add(t("難度：" + DungeonService.DIFF_NAME[f.difficulty] + "　每人死亡機會：" + (6 - f.difficulty)
                 + "　首領血量每多一人 +50%", NamedTextColor.GRAY));
-        lines.add(t("隊伍（" + f.party.size() + "／" + MAX_PARTY + "）", NamedTextColor.YELLOW));
+        int sum = 0, cnt = 0;
+        for (UUID u : f.party) {
+            Player m = Bukkit.getPlayer(u);
+            var d = m == null ? null : plugin.data().get(m);
+            if (d != null) { sum += d.xpTotal; cnt++; }
+        }
+        if (cnt > 0) {
+            int sug = suggest(sum / (double) cnt, f.tier);
+            lines.add(t("建議難度：" + (sug < 0 ? "簡單（這一階對目前隊伍偏難）" : DungeonService.DIFF_NAME[sug])
+                    + "　（隊伍平均修為 " + Math.round(sum / (double) cnt) + "）", NamedTextColor.AQUA));
+        }
+        lines.add(t("隊伍（" + f.party.size() + "／" + MAX_PARTY + "）　首殺：簡／中／困／夢（✔ 已拿過修為）", NamedTextColor.YELLOW));
         for (UUID u : f.party) {
             Player m = Bukkit.getPlayer(u);
             String nm = m == null ? "（離線）" : m.getName();
-            if (u.equals(f.leader)) lines.add(t("　★ " + nm + "（隊長）", NamedTextColor.GOLD));
-            else if (f.ready.contains(u)) lines.add(t("　✔ " + nm + "　已準備", NamedTextColor.GREEN));
-            else lines.add(t("　✘ " + nm + "　尚未準備", NamedTextColor.RED));
+            String fk = clears(m, f.boss);
+            if (u.equals(f.leader)) lines.add(t("　★ " + nm + "（隊長）　" + fk, NamedTextColor.GOLD));
+            else if (f.ready.contains(u)) lines.add(t("　✔ " + nm + "　已準備　" + fk, NamedTextColor.GREEN));
+            else lines.add(t("　✘ " + nm + "　尚未準備　" + fk, NamedTextColor.RED));
         }
         return lines;
     }
 
+    /** 這位玩家在這隻首領四個難度的首殺狀態，例如「✔✔··」。 */
+    private String clears(Player m, String boss) {
+        var d = m == null ? null : plugin.data().get(m);
+        if (d == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 4; i++) sb.append(d.bossClears.contains(boss + ":" + i) ? "✔" : "·");
+        return sb.toString();
+    }
+
+    /**
+     * 建議難度【暫定】：把平均修為換成「適合的首領強度點」（一般副本草案的階段表：修為 0～6 對 0～1 點、6～18 對 2～3、18～34 對 4～5、34 以上 6～7），
+     * 再扣掉階級的基礎強度（白 0、藍 2、紅 4、金 6）。回傳 −1 代表連簡單都偏難。
+     */
+    static int suggest(double xp, String tier) {
+        double sp;
+        if (xp < 6) sp = xp / 6.0;
+        else if (xp < 18) sp = 1 + (xp - 6) / 12.0 * 2;
+        else if (xp < 34) sp = 3 + (xp - 18) / 16.0 * 2;
+        else sp = Math.min(9, 5 + (xp - 34) / 13.0 * 2);
+        int base = switch (tier) { case "藍" -> 2; case "紅" -> 4; case "金" -> 6; default -> 0; };
+        int d = (int) Math.floor(sp + 0.5) - base;
+        return d < 0 ? -1 : Math.min(3, d);
+    }
+
     /** 隊長的面板。 */
     private void openPanel(Fort f, Player p) {
-        if (!forts.containsKey(f.id) || f.started || !p.getUniqueId().equals(f.leader)) return;
+        if (!f.active || f.started || !p.getUniqueId().equals(f.leader)) return;
         f.lockUntil = System.currentTimeMillis() + LOCK_IDLE_MS;
         boolean confirming = System.currentTimeMillis() < f.confirmUntil;
         List<ActionButton> bs = new ArrayList<>();
@@ -399,7 +699,7 @@ public class FortressService implements Listener {
 
     /** 隊員的面板：準備、離開隊伍。 */
     private void openMember(Fort f, Player p) {
-        if (!forts.containsKey(f.id) || f.started || !f.party.contains(p.getUniqueId())) return;
+        if (!f.active || f.started || !f.party.contains(p.getUniqueId())) return;
         boolean rd = f.ready.contains(p.getUniqueId());
         List<ActionButton> bs = new ArrayList<>();
         bs.add(btn(rd ? "取消準備" : "準備", rd ? NamedTextColor.YELLOW : NamedTextColor.GREEN, null, 200, who -> {
@@ -552,7 +852,7 @@ public class FortressService implements Listener {
     }
 
     private void join(Fort f, Player p) {
-        if (!forts.containsKey(f.id) || f.started || f.leader == null) {
+        if (!f.active || f.started || f.leader == null) {
             p.sendMessage(Component.text("邀請已失效。", NamedTextColor.RED));
             return;
         }
@@ -571,7 +871,7 @@ public class FortressService implements Listener {
     }
 
     private void toggleReady(Fort f, Player p) {
-        if (!forts.containsKey(f.id) || f.started || !f.party.contains(p.getUniqueId()) || p.getUniqueId().equals(f.leader)) {
+        if (!f.active || f.started || !f.party.contains(p.getUniqueId()) || p.getUniqueId().equals(f.leader)) {
             p.sendMessage(Component.text("現在不能準備。", NamedTextColor.RED));
             return;
         }

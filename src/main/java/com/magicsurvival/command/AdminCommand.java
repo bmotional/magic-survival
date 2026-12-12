@@ -326,6 +326,13 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 if (sub.equals("list")) {
                     var l = plugin.fort().list();
                     msg(s, l.isEmpty() ? "沒有要塞。" : String.join("、", l), NamedTextColor.YELLOW);
+                } else if (sub.equals("scan")) {
+                    double r = 2000;
+                    try { if (a.length > 2) r = Double.parseDouble(a[2]); } catch (NumberFormatException ex) { msg(s, "半徑要是數字。", NamedTextColor.RED); return true; }
+                    int n = plugin.fort().scan(r);
+                    msg(s, n < 0 ? "主城所在的世界沒有開啟要塞生成。" : "已排入 " + n + " 格檢查（只看已生成的地形），稍後用 /ms fort stats 看結果。", NamedTextColor.YELLOW);
+                } else if (sub.equals("stats")) {
+                    for (String line : plugin.fort().stats()) msg(s, line, NamedTextColor.YELLOW);
                 } else if (sub.equals("remove") && a.length > 2) {
                     msg(s, plugin.fort().remove(a[2]) ? "已移除（木屋保留為一般建築）。" : "找不到這個要塞代號。", NamedTextColor.YELLOW);
                 } else if (s instanceof Player p) {
@@ -596,7 +603,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms element <fire|ice|lightning|earth|none> [玩家]　/ms xp <數量> [玩家]　/ms reselect [玩家]（重選元素並送回主城）", NamedTextColor.GRAY);
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
         msg(s, "/ms dummy [元素] [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
-        msg(s, "/ms fort [place] [troll|minotaur|harpy]、/ms fort list、/ms fort remove 代號（放置要塞小木屋）", NamedTextColor.GRAY);
+        msg(s, "/ms fort [place] [首領代號]、/ms fort list、/ms fort remove 代號、/ms fort scan [半徑]、/ms fort stats（要塞）", NamedTextColor.GRAY);
         msg(s, "/ms dungeon [all] <首領代號> [簡單|中等|困難|夢魘]（進入副本；all＝全體在線玩家）　/ms dungeon stop", NamedTextColor.GRAY);
         msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
