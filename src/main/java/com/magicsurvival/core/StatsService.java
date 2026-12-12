@@ -65,7 +65,7 @@ public class StatsService {
         PlayerData d = plugin.data().get(p);
         if (d == null || amount <= 0) return;
         if (plugin.death() != null && plugin.death().isDowned(p)) return;   // 倒地者只能被拉起
-        d.hp = Math.min(d.maxHp(), d.hp + amount * d.beltHealMult);
+        d.hp = Math.min(d.maxHp(), d.hp + amount * d.beltHealMult * d.bossHealMult);
         sync(p, d);
     }
 

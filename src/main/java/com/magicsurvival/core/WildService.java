@@ -489,7 +489,7 @@ public final class WildService implements Listener {
     public LivingEntity spawn(Def d, Location at, double factor) { return spawn(d, at, factor, 0); }
 
     /**
-     * 詛咒（玩家端，每級，12/12 改為 84 級制）：數值見 PlayerData.CURSE_*；怪物本身不受詛咒影響。
+     * 詛咒（玩家端，每級，12/12 改為 88 級制）：數值見 PlayerData.CURSE_*；怪物本身不受詛咒影響。
      * 金幣 +35%、魔法石 +45%。怪物本身不受詛咒影響。
      */
     public static double curseOutput(int c) { return 1.0 / (1.0 + PlayerData.CURSE_OUT * c); }

@@ -34,8 +34,8 @@ public class PlayerData {
     public int bossXp = 0;
     public int curseLevel = 0;
     public int curseLast = 1;
-    /** 詛咒最高級數＝全部首領首殺數（21 隻 × 4 難度，12/12 決定）。 */
-    public static final int CURSE_MAX = 84;
+    /** 詛咒最高級數＝全部首領首殺數（22 隻 × 4 難度）。 */
+    public static final int CURSE_MAX = 88;
     /** 稱號：原本 8 級的名字，攤到 60 級（每 7.5 級換一個），60 級以上都是「終焉」。 */
     public static final String[] CURSE_NAMES = {"（無）", "冥影", "蝕心", "噬魂", "厄夜", "冥河", "塔爾塔羅斯", "諸神黃昏", "終焉"};
     public static String curseName(int lv) {
@@ -43,7 +43,7 @@ public class PlayerData {
         return CURSE_NAMES[Math.min(8, Math.max(1, (int) Math.ceil(lv / 7.5)))];
     }
     /**
-     * 每級效果（12/12 決定）：把原本 8 級的總效果切成 60 份，61～84 級照同樣每級數值延伸。
+     * 每級效果（12/12 決定）：把原本 8 級的總效果切成 60 份，61～88 級照同樣每級數值延伸。
      * 你對野外怪的輸出 ÷(1+0.8/60×級)、受到的傷害 +0.96/60×級、抗性每 3 級 −2 點、金幣 +2.8/60×級、魔法石 +3.6/60×級。
      */
     public static final double CURSE_OUT = 0.8 / 60, CURSE_TAKEN = 0.96 / 60, CURSE_RESIST = 0.40 / 60,
@@ -64,6 +64,8 @@ public class PlayerData {
     /** 傳奇腰帶的即時效果（GearService 重算，不存檔）。 */
     public double beltHp, beltHpPct, beltSpell, beltCdr, beltCdrCap, beltMove, beltTakenMult = 1.0, beltRootDr,
             beltHealMult = 1.0, beltGeneral, beltWildTaken = 1.0, beltLoot, beltBasicMult = 1.0;
+    /** 首領戰暫時效果（尼德霍格的腐蝕）：受到治療倍率、最大生命扣減比例。不存檔，戰鬥結束歸零。 */
+    public transient double bossHealMult = 1.0, bossHpCut = 0;
     public boolean beltNoHregen, beltBurn;
     /** 盾女之誓的減免、世界樹根帶正在生效的每秒回復、緩速時間倍率、赫爾墨斯二段跳冷卻（秒，0＝沒有）。 */
     public double beltShield, beltRootRegen, beltSlowMult = 1.0, beltJumpCd;
@@ -123,7 +125,7 @@ public class PlayerData {
     public int tl(String id) { return talents.getOrDefault(id, 0); }
     public int skillLevel(String id) { return skills.getOrDefault(id, 0); }
 
-    public double maxHp() { return Math.max(1.0, (20.0 + 10.0 * tl("vitality") + eqHp + beltHp) * (1.0 - beltHpPct)); }
+    public double maxHp() { return Math.max(1.0, (20.0 + 10.0 * tl("vitality") + eqHp + beltHp) * (1.0 - beltHpPct) * (1.0 - bossHpCut)); }
     /** 沒扣掉光環保留之前的最大魔力。 */
     public double totalMana() { return 100.0 + 50.0 * tl("mana_cap") + eqMana; }
     /** 光環保留的魔力比例（暫停時為 0）。 */

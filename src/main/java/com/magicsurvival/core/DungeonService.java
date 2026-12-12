@@ -32,7 +32,8 @@ import java.util.List;
 /** 測試版首領副本：每一組玩家各自一座競技場（最多同時 6 組，在副本世界裡錯開位置）。進入、戰鬥、結算、離開。 */
 public class DungeonService implements Listener {
     public static final java.util.Set<String> SUPPORTED = java.util.Set.of("troll", "minotaur", "harpy", "satyr", "draugr", "centaur", "sphinx", "frost_giant", "valkyrie",
-            "medusa", "hydra", "cerberus", "ares", "hel", "fenrir");
+            "medusa", "hydra", "cerberus", "ares", "hel", "fenrir",
+            "cacus", "arachne", "skadi", "siren", "jormungandr", "typhon", "nidhogg");
 
     /**
      * 首領規格表（新增首領只要在這裡加一行、在 ArenaBuilder 加場地、在 gen_boss.py 加模型）。
@@ -60,6 +61,14 @@ public class DungeonService implements Listener {
         SPECS.put("ares", new Spec(EntityType.IRON_GOLEM, 2.65, 1500, 1.0, 0, 0.2, false, false, NamedTextColor.DARK_RED, BossBar.Color.RED, "戰鼓震天，戰神阿瑞斯拔出了他的長矛。"));
         SPECS.put("hel", new Spec(EntityType.IRON_GOLEM, 1.7, 1600, 1.0, 0, 0.18, false, false, NamedTextColor.DARK_PURPLE, BossBar.Color.PURPLE, "海姆冥界的寒風吹熄了所有的光，亡者女王抬起頭。"));
         SPECS.put("fenrir", new Spec(EntityType.RAVAGER, 4.5, 2200, 1.0, 0, 0.3, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "鎖鏈崩斷的聲音響徹冰原，芬里爾張開了嘴。"));
+        // 第三批（12/13）：還沒有專屬模型，先用原版身體顯示（見 hasRig）
+        SPECS.put("cacus", new Spec(EntityType.HUSK, 1.5, 420, 1.0, 0, 0.21, false, false, NamedTextColor.GOLD, BossBar.Color.RED, "濃煙從洞口湧出，卡庫斯拖著燒紅的手走了出來……"));
+        SPECS.put("arachne", new Spec(EntityType.SPIDER, 2.2, 560, 1.0, 0, 0.24, false, false, NamedTextColor.DARK_GREEN, BossBar.Color.GREEN, "石柱間掛滿了蛛網，織女阿拉克涅從暗處垂了下來……"));
+        SPECS.put("skadi", new Spec(EntityType.STRAY, 2.8, 900, 1.0, 0, 0.24, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "山口的風雪停了一瞬，斯卡蒂踩著雪板從北坡滑下。"));
+        SPECS.put("siren", new Spec(EntityType.DROWNED, 1.75, 850, 1.0, 0, 0.22, false, false, NamedTextColor.DARK_AQUA, BossBar.Color.BLUE, "礁島上傳來歌聲……別聽得太入神。"));
+        SPECS.put("jormungandr", new Spec(EntityType.ELDER_GUARDIAN, 3.0, 2300, 1.0, 0, 0.22, false, false, NamedTextColor.DARK_AQUA, BossBar.Color.BLUE, "海面下的巨大身軀圍成了一個環——你已經在環裡了。"));
+        SPECS.put("typhon", new Spec(EntityType.GIANT, 1.0, 2400, 1.0, 0, 0.16, false, false, NamedTextColor.DARK_RED, BossBar.Color.RED, "火山口裡站起一個比山還高的身影：堤豐。"));
+        SPECS.put("nidhogg", new Spec(EntityType.RAVAGER, 3.2, 2300, 1.0, 0, 0.24, false, false, NamedTextColor.DARK_GREEN, BossBar.Color.GREEN, "世界樹的根下傳來啃咬聲，黑龍尼德霍格抬起了頭。"));
         SPECS.put("valkyrie", new Spec(EntityType.PHANTOM, 3.2, 480, 1.3, 1.4, 0.2, true, false, NamedTextColor.WHITE, BossBar.Color.PURPLE, "天空神殿的鐘聲響起，女武神振翅而來……"));
     }
 
@@ -92,9 +101,18 @@ public class DungeonService implements Listener {
             case "fenrir", "hel", "troll", "draugr" -> new long[]{18000, 0};
             case "ares", "medusa" -> new long[]{12500, 0};
             case "cerberus" -> new long[]{14000, 0};
-            case "harpy" -> new long[]{8000, 1};
+            case "harpy", "siren" -> new long[]{8000, 1};
+            case "cacus", "arachne", "nidhogg" -> new long[]{18000, 0};
+            case "skadi" -> new long[]{10000, 0};
+            case "jormungandr" -> new long[]{13000, 1};
+            case "typhon" -> new long[]{14000, 0};
             default -> new long[]{6000, 0};
         };
+    }
+
+    /** 有沒有專屬模型（沒有就直接顯示原版身體，不去載入骨架）。 */
+    private boolean hasRig(String rig) {
+        try (var in = plugin.getResource("bossrig/" + rig + ".json")) { return in != null; } catch (java.io.IOException e) { return false; }
     }
 
     private void applyEnv(Player p, String id) {
@@ -588,7 +606,10 @@ public class DungeonService implements Listener {
         final boolean harpy = sp.flier();
         double hp = sp.hp() * (1 + 0.5 * (n - 1)) * DIFF_HP[difficulty];
         final double cap = Math.min(hp, 1000.0), hpScale = hp / cap;       // 原版生命值上限 1024：超過的用傷害縮放補足
-        final int sOff = Math.max(6, (int) Math.round(sp.scale() * 3));       // 大型首領離牆遠一點出生
+        final int sOff = switch (bossId) {     // 出生點在北牆邊會壓到地形的首領：往場內移
+            case "skadi" -> 20; case "siren" -> 22; case "typhon" -> 26;
+            default -> Math.max(6, (int) Math.round(sp.scale() * 3));       // 大型首領離牆遠一點出生
+        };
         Location spawnAt = center.clone().add(0, harpy ? 3.2 : 0.2, -half + sOff);
         {   // 出生點周圍清空：避免首領生在柱子、樹或石頭裡被卡住
             int rr = (int) Math.ceil(sp.scale() * 1.3) + 1, hh = (int) Math.ceil(sp.scale() * 3.2) + 2;
@@ -618,7 +639,8 @@ public class DungeonService implements Listener {
         plugin.damage().markTarget(g);
         plugin.damage().setElement(g, bossEl);
         troll = g;
-        BossVisual.attach(plugin, g, bossId.replace("_", ""), sp.vis(), sp.drop());
+        if (hasRig(bossId.replace("_", ""))) BossVisual.attach(plugin, g, bossId.replace("_", ""), sp.vis(), sp.drop());
+        else { if (g instanceof org.bukkit.entity.AbstractSkeleton sk) sk.setShouldBurnInDay(false); if (g.getEquipment() != null) g.getEquipment().clear(); }
         if (harpy) startFlight(); else { troll.setAI(false); startChase(); }
         bar = BossBar.bossBar(Component.text(shownName, nc), 1f, sp.bar(), BossBar.Overlay.PROGRESS);
         for (Player pp : party) pp.showBossBar(bar);        // 一進場就看得到血條，不用等第一次檢查

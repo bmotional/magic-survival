@@ -19,6 +19,13 @@ public final class Kits {
             case "hel" -> new HelKit(a);
             case "fenrir" -> new FenrirKit(a);
             case "hydra" -> new HydraKit(a);
+            case "cacus" -> new CacusKit(a);
+            case "arachne" -> new ArachneKit(a);
+            case "skadi" -> new SkadiKit(a);
+            case "siren" -> new SirenKit(a);
+            case "jormungandr" -> new JormungandrKit(a);
+            case "typhon" -> new TyphonKit(a);
+            case "nidhogg" -> new NidhoggKit(a);
             default -> null;
         };
     }

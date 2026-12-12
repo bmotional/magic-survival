@@ -463,6 +463,37 @@ public abstract class BossKit {
         return c.clone();
     }
 
+    /** 地面區域（毒池、腐地、火區…）：ticks 內每 10 tick 畫一次粒子，並對範圍內的玩家執行 each。 */
+    protected void zone(Location c, double r, int ticks, Color col, java.util.function.Consumer<Player> each) {
+        loop(0, 10, Math.max(1, ticks / 10), k -> {
+            int n = (int) Math.max(6, r * r * 1.5);
+            for (int i = 0; i < n; i++) {
+                double ang = rnd.nextDouble() * Math.PI * 2, d = Math.sqrt(rnd.nextDouble()) * r;
+                c.getWorld().spawnParticle(Particle.DUST, c.getX() + Math.cos(ang) * d, c.getY() + 0.15, c.getZ() + Math.sin(ang) * d, 1, 0, 0, 0, 0,
+                        new Particle.DustOptions(col, 1.4f));
+            }
+            for (Player p : a.near(c, r)) each.accept(p);
+        });
+    }
+
+    /** 同 meleeCone，命中的人再執行 extra（中毒、減速…）。 */
+    protected void meleeCone(String move, double base, double r, double halfDeg, double knock, int windup, java.util.function.Consumer<Player> extra) {
+        cast(windup + 6);
+        act("melee");
+        Location o = bossLoc().clone();
+        Player t = a.nearest();
+        Vector f = t == null ? facing() : dirTo(o, t.getLocation());
+        a.face(o.clone().add(f));
+        cone(o, f, r + a.bodyRadius(), halfDeg, windup);
+        later(windup, () -> {
+            for (Player p : inCone(a.inside(), bossLoc(), f, r + a.bodyRadius(), halfDeg)) {
+                hit(p, base, move);
+                if (knock > 0) a.knock(p, bossLoc(), knock);
+                extra.accept(p);
+            }
+        });
+    }
+
     /** 本體在面前的近戰：扇形 r、角度 halfDeg（短預警 0.5 秒，紅色扇形）。 */
     protected void meleeCone(String move, double base, double r, double halfDeg, double knock, int windup) {
         cast(windup + 6);

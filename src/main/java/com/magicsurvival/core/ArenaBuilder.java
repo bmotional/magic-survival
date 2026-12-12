@@ -18,12 +18,14 @@ public final class ArenaBuilder {
     /** 各首領的場地半徑與天花板高度。 */
     public static int halfOf(String boss) {
         return switch (boss) { case "minotaur" -> 34; case "centaur" -> 22; case "harpy", "draugr", "valkyrie" -> 18; case "sphinx", "frost_giant" -> 20;
-            case "medusa" -> 26; case "cerberus", "ares" -> 46; case "hydra" -> 54; case "hel" -> 40; case "fenrir" -> 58; default -> 16; };
+            case "medusa" -> 26; case "cerberus", "ares" -> 46; case "hydra" -> 54; case "hel" -> 40; case "fenrir" -> 58;
+            case "arachne" -> 24; case "skadi" -> 34; case "siren" -> 30; case "jormungandr" -> 56; case "typhon" -> 54; case "nidhogg" -> 48; default -> 16; };
     }
 
     public static int heightOf(String boss) {
         return switch (boss) { case "harpy", "valkyrie" -> 13; case "minotaur" -> 20; case "centaur" -> 10; case "frost_giant" -> 12;
-            case "medusa" -> 16; case "cerberus" -> 30; case "hydra" -> 46; case "ares" -> 32; case "hel" -> 28; case "fenrir" -> 44; default -> 9; };
+            case "medusa" -> 16; case "cerberus" -> 30; case "hydra" -> 46; case "ares" -> 32; case "hel" -> 28; case "fenrir" -> 44;
+            case "arachne" -> 14; case "skadi" -> 22; case "siren" -> 18; case "jormungandr" -> 24; case "typhon" -> 40; case "nidhogg" -> 24; default -> 9; };
     }
 
     private static final java.util.Map<String, int[]> LAST = new java.util.HashMap<>();
@@ -71,6 +73,13 @@ public final class ArenaBuilder {
             case "ares" -> ares(k, half, h);
             case "hel" -> hel(k, half, h);
             case "fenrir" -> fenrir(k, half, h);
+            case "cacus" -> cacus(k, half, h);
+            case "arachne" -> arachne(k, half, h);
+            case "skadi" -> skadi(k, half, h);
+            case "siren" -> siren(k, half, h);
+            case "jormungandr" -> jormungandr(k, half, h);
+            case "typhon" -> typhon(k, half, h);
+            case "nidhogg" -> nidhogg(k, half, h);
             default -> troll(k, half, h);
         }
         baseLight(k, half, boss);
@@ -98,7 +107,10 @@ public final class ArenaBuilder {
      *  明亮型最低約 9，昏暗型 6～8，暗夜型約 6；氣氛靠可見的燈火、火盆和苔蘚當焦點。 */
     private static int lightLevel(String boss) {
         return switch (boss) {
-            case "hydra" -> 10;
+            case "hydra", "arachne" -> 10;
+            case "cacus", "nidhogg" -> 11;
+            case "typhon" -> 13;
+            case "jormungandr" -> 14;
             case "fenrir", "draugr", "troll" -> 12;
             case "hel", "cerberus" -> 13;
             case "ares", "medusa" -> 14;
@@ -966,5 +978,146 @@ public final class ArenaBuilder {
             }
         }
         lamps(k, half, h, Material.SEA_LANTERN, 16);
+    }
+
+    // ───────────── 第三批首領（12/13）：招式會用到的位置在 boss.Layouts ─────────────
+
+    /** 卡庫斯：煙燻洞穴（低矮的洞頂、焦黑的地面、牆邊冒煙的營火）。 */
+    private static void cacus(Ctx k, int half, int h) {
+        Random r = k.rnd;
+        box(k, half, h, new Material[]{Material.BLACKSTONE, Material.BASALT, Material.BLACKSTONE, Material.COAL_BLOCK, Material.TUFF}, Material.DEEPSLATE, Material.POLISHED_BLACKSTONE, Material.BLACKSTONE, false);
+        for (int i = 0; i < 14; i++) {                     // 洞頂垂下的石筍（高處，不擋路）
+            int x = r.nextInt(2 * half - 3) - half + 2, z = r.nextInt(2 * half - 3) - half + 2;
+            k.set(x, h - 1, z, Material.POINTED_DRIPSTONE);
+        }
+        for (int i = 0; i < 8; i++) {                      // 牆邊的營火：煙往上飄
+            double a = i * Math.PI / 4;
+            int x = (int) Math.round(Math.cos(a) * (half - 2)), z = (int) Math.round(Math.sin(a) * (half - 2));
+            if (z > half - 6) continue;
+            k.set(x, 0, z, Material.CAMPFIRE);
+        }
+        for (int i = 0; i < 10; i++) {                     // 散落的骨頭與牛頭（卡庫斯偷來的牛）
+            int x = r.nextInt(2 * half - 7) - half + 4, z = r.nextInt(2 * half - 7) - half + 4;
+            if (x * x + z * z < 16 || z > half - 6) continue;
+            k.set(x, 0, z, r.nextBoolean() ? Material.BONE_BLOCK : Material.SKELETON_SKULL);
+        }
+        lamps(k, half, h, Material.SHROOMLIGHT, 5);
+    }
+
+    /** 阿拉克涅：織網洞（6 根撐到洞頂的石柱；高處掛滿蛛網，地面乾淨）。 */
+    private static void arachne(Ctx k, int half, int h) {
+        Random r = k.rnd;
+        box(k, half, h, new Material[]{Material.DEEPSLATE, Material.TUFF, Material.COBBLED_DEEPSLATE, Material.DEEPSLATE, Material.MOSS_BLOCK}, Material.DEEPSLATE_BRICKS, Material.DEEPSLATE_TILES, Material.DEEPSLATE, false);
+        for (int[] p : com.magicsurvival.core.boss.Layouts.ARACHNE_PILLARS) {
+            thick(k, p[0], p[1], 3, 0, h - 1, Material.DEEPSLATE_TILES);
+            for (int y = h - 5; y < h; y++) for (int dx = -1; dx <= 3; dx++) for (int dz = -1; dz <= 3; dz++)
+                if ((dx < 0 || dx > 2 || dz < 0 || dz > 2) && r.nextInt(100) < 40) k.set(p[0] + dx, y, p[1] + dz, Material.COBWEB);
+        }
+        for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++)
+            if (r.nextInt(100) < 3 && k.get(x, h - 1, z) == Material.AIR) k.set(x, h - 1, z, Material.COBWEB);
+        for (int i = 0; i < 8; i++) {                      // 被裹住的獵物（牆邊）
+            int x = r.nextInt(2 * half - 5) - half + 3;
+            int z = r.nextBoolean() ? -half + 2 : (r.nextBoolean() ? half - 8 : 0);
+            if (Math.abs(x) < 6 && z == 0) continue;
+            k.set(x, 0, z, Material.COBWEB); k.set(x, 1, z, Material.WHITE_WOOL);
+        }
+        lamps(k, half, h, Material.SHROOMLIGHT, 6);
+    }
+
+    /** 斯卡蒂：雪山山口（北側一面高坡、場中一排石柱；雪崩來時躲柱子後面）。 */
+    private static void skadi(Ctx k, int half, int h) {
+        Random r = k.rnd;
+        box(k, half, h, new Material[]{Material.SNOW_BLOCK, Material.SNOW_BLOCK, Material.PACKED_ICE, Material.STONE, Material.SNOW_BLOCK}, Material.STONE, Material.SNOW_BLOCK, Material.BARRIER, true);
+        int sz = com.magicsurvival.core.boss.Layouts.SKADI_SLOPE_Z;
+        for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < sz; z++) {
+            int hh = (int) Math.round((sz - z) * 0.55);
+            for (int y = 0; y < hh; y++) k.set(x, y, z, y == hh - 1 ? Material.SNOW_BLOCK : (r.nextInt(4) == 0 ? Material.STONE : Material.SNOW_BLOCK));
+        }
+        int pz = com.magicsurvival.core.boss.Layouts.SKADI_PILLAR_Z;
+        for (int px : com.magicsurvival.core.boss.Layouts.SKADI_PILLAR_X) {
+            thick(k, px, pz, 3, 0, 6, Material.ANDESITE);
+            thick(k, px, pz, 3, 7, 7, Material.SNOW_BLOCK);
+        }
+        for (int i = 0; i < 12; i++) {                     // 兩側的雲杉
+            int x = (i % 2 == 0 ? -1 : 1) * (half - 2 - r.nextInt(3)), z = r.nextInt(2 * half - 30) - half + 22;
+            if (z > half - 6) continue;
+            for (int y = 0; y < 6; y++) k.set(x, y, z, Material.SPRUCE_LOG);
+            for (int y = 3; y < 8; y++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                if ((dx != 0 || dz != 0) && y < 7 && Math.abs(x + dx) < half) k.set(x + dx, y, z + dz, Material.SPRUCE_LEAVES);
+            k.set(x, 7, z, Material.SPRUCE_LEAVES);
+        }
+    }
+
+    /** 塞壬：礁島（中央斷桅、三座礁岩棲台；外圈是淺海）。 */
+    private static void siren(Ctx k, int half, int h) {
+        Random r = k.rnd;
+        box(k, half, h, new Material[]{Material.SAND, Material.SAND, Material.SANDSTONE, Material.GRAVEL}, Material.PRISMARINE_BRICKS, Material.DARK_PRISMARINE, Material.BARRIER, true);
+        for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {
+            double d = Math.sqrt(x * x + z * z);
+            if (d > 18 + r.nextInt(2)) { k.set(x, -1, z, r.nextInt(5) == 0 ? Material.PRISMARINE : Material.SAND); k.set(x, 0, z, Material.WATER); }
+        }
+        k.col(-1, -1, 0, 9, Material.SPRUCE_LOG); k.col(0, -1, 0, 7, Material.SPRUCE_LOG); k.col(-1, 0, 0, 6, Material.SPRUCE_LOG); k.col(0, 0, 0, 10, Material.SPRUCE_LOG);
+        for (int x = -4; x <= 2; x++) k.set(x, 7, -1, Material.STRIPPED_SPRUCE_LOG);
+        k.set(3, 6, -1, Material.WHITE_WOOL); k.set(-5, 6, -1, Material.WHITE_WOOL);
+        k.set(1, 0, 1, Material.LANTERN);
+        for (int[] p : com.magicsurvival.core.boss.Layouts.SIREN_PERCHES) {
+            thick(k, p[0], p[1], 3, 0, 3, Material.PRISMARINE);
+            k.set(p[0] + 1, 3, p[1] + 1, Material.DARK_PRISMARINE);
+        }
+        for (int i = 0; i < 30; i++) {                     // 珊瑚與海草
+            int x = r.nextInt(2 * half - 3) - half + 2, z = r.nextInt(2 * half - 3) - half + 2;
+            if (k.get(x, 0, z) != Material.WATER) continue;
+            if (r.nextBoolean()) { k.set(x, -1, z, Material.BRAIN_CORAL_BLOCK); }
+            else { k.set(x, -1, z, Material.SEA_LANTERN); }
+        }
+    }
+
+    /** 耶夢加得：海岸礁環（大片淺灘；巨蛇的身體在招式裡畫成環）。 */
+    private static void jormungandr(Ctx k, int half, int h) {
+        Random r = k.rnd;
+        box(k, half, h, new Material[]{Material.SAND, Material.SAND, Material.GRAVEL, Material.SANDSTONE, Material.PRISMARINE}, Material.DARK_PRISMARINE, Material.PRISMARINE_BRICKS, Material.BARRIER, true);
+        double R = com.magicsurvival.core.boss.Layouts.JORM_RING[0];
+        for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {
+            double d = Math.sqrt(x * x + z * z);
+            if (d > R + 1) { k.set(x, -1, z, Material.PRISMARINE); k.set(x, 0, z, Material.WATER); }
+            else if (d > R - 2) k.set(x, -1, z, Material.DARK_PRISMARINE);
+            else if (r.nextInt(100) < 6) k.set(x, -1, z, Material.SEA_LANTERN);
+        }
+        disc(k, 0, 0, 5, -1, Material.CHISELED_SANDSTONE);
+        k.set(0, -1, 0, Material.SEA_LANTERN);
+    }
+
+    /** 堤豐：埃特納火山口（玄武岩地面、環形矮牆、牆外岩漿溝；南側一座石橋通往出生點）。 */
+    private static void typhon(Ctx k, int half, int h) {
+        Random r = k.rnd;
+        shell(k, half, h, new Material[]{Material.BASALT, Material.BLACKSTONE, Material.SMOOTH_BASALT, Material.COBBLED_DEEPSLATE, Material.BASALT}, Material.BLACKSTONE, Material.POLISHED_BLACKSTONE, 10);
+        int wall = com.magicsurvival.core.boss.Layouts.TYPHON_WALL, tin = com.magicsurvival.core.boss.Layouts.TYPHON_TRENCH_IN, tout = com.magicsurvival.core.boss.Layouts.TYPHON_TRENCH_OUT;
+        for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {
+            double d = Math.sqrt(x * x + z * z);
+            boolean bridge = z > 0 && Math.abs(x) <= 2;
+            if (d >= wall && d < wall + 1.5 && !bridge) { k.set(x, 0, z, Material.POLISHED_BLACKSTONE_BRICKS); k.set(x, 1, z, Material.BLACKSTONE_WALL); }
+            else if (d >= tin && d <= tout) { if (bridge) k.set(x, -1, z, Material.POLISHED_BLACKSTONE_BRICKS); else { k.set(x, -2, z, Material.BASALT); k.set(x, -1, z, Material.LAVA); } }
+            else if (d > tout + 1 && z < half - 6) { int hh = 1 + r.nextInt(3) + (int) ((d - tout) * 0.6); for (int y = 0; y < hh; y++) k.set(x, y, z, r.nextInt(5) == 0 ? Material.MAGMA_BLOCK : Material.BASALT); }
+            else if (d < wall - 2 && r.nextInt(100) < 2) k.set(x, -1, z, Material.GILDED_BLACKSTONE);
+        }
+        disc(k, 0, 0, 6, -1, Material.SMOOTH_BASALT);
+    }
+
+    /** 尼德霍格：世界樹根下的腐爛洞窟（三條巨根橫過地面，可以從缺口穿過）。 */
+    private static void nidhogg(Ctx k, int half, int h) {
+        Random r = k.rnd;
+        box(k, half, h, new Material[]{Material.ROOTED_DIRT, Material.MUD, Material.PODZOL, Material.COARSE_DIRT, Material.MUDDY_MANGROVE_ROOTS}, Material.DEEPSLATE, Material.MUD_BRICKS, Material.DEEPSLATE, false);
+        for (int[] root : com.magicsurvival.core.boss.Layouts.NIDHOGG_ROOTS)
+            for (int[] c : com.magicsurvival.core.boss.Layouts.rootCells(root)) k.set(c[0], c[1], c[2], Material.MANGROVE_LOG);
+        for (int x = -half + 1; x < half; x++) for (int z = -half + 1; z < half; z++) {
+            if (r.nextInt(100) < 4) k.set(x, h - 1, z, Material.HANGING_ROOTS);
+            if (r.nextInt(100) < 2) k.set(x, h - 1, z, Material.GLOW_LICHEN);
+        }
+        for (int i = 0; i < 16; i++) {                     // 腐爛的骨堆
+            int x = r.nextInt(2 * half - 9) - half + 5, z = r.nextInt(2 * half - 9) - half + 5;
+            if (k.get(x, 0, z) != Material.AIR || z > half - 6) continue;
+            k.set(x, 0, z, Material.BONE_BLOCK);
+        }
+        lamps(k, half, h, Material.SHROOMLIGHT, 10);
     }
 }

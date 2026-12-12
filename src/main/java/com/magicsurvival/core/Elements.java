@@ -42,6 +42,11 @@ public final class Elements {
             case "cerberus", "ares" -> "fire";
             case "hel" -> "summon";
             case "fenrir" -> "ice";
+            case "cacus" -> "fire";
+            case "arachne", "nidhogg" -> "poison";
+            case "skadi" -> "ice";
+            case "siren", "jormungandr" -> "lightning";
+            case "typhon" -> "earth";
             default -> "";
         };
     }
