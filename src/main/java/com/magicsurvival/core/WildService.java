@@ -76,13 +76,37 @@ public final class WildService implements Listener {
         add(new Def("quake_colossus", "碎地巨像", Tier.RARE, "earth", EntityType.IRON_GOLEM, 1.3, 150, 4.5, "震地環（擊退並暈眩）", "quakecolossus", 1.25));
         add(new Def("snake_mother", "蛇母", Tier.RARE, "poison", EntityType.ZOMBIE, 1.5, 100, 3.8, "毒環（中毒）", "snakemother", 0.9));
         add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.2, 110, 4.0, "火焰環、血量一半時召喚炎蜥", "ashking", 1.15));
+        // 封測前草稿（12/12）：離出生點 600 格外才出現的第二隻藍怪與第二隻稀有怪（強度約 1.2 倍，掉落 1.2 倍），先借原版外觀
+        add(new Def("scorch_scorpion", "焦岩蠍", Tier.BLUE, "fire", EntityType.SPIDER, 1.15, 38, 3.2, "鉗夾後接尾刺燃燒；被冰傷打中岩殼碎裂"));
+        add(new Def("snow_mane", "雪鬃獸", Tier.BLUE, "ice", EntityType.POLAR_BEAR, 1.2, 42, 3.0, "丟雪球緩速、近身拍擊；低血量凍成冰繭回血"));
+        add(new Def("thunder_goat", "雷角山羊", Tier.BLUE, "lightning", EntityType.GOAT, 1.3, 36, 3.4, "低頭頂撞擊退；站高處時電擊會跳人"));
+        add(new Def("gravel_worm", "礫行蠕蟲", Tier.BLUE, "earth", EntityType.SILVERFISH, 2.6, 40, 3.2, "鑽進土裡，從腳下鑽出咬擊"));
+        add(new Def("spore_shroom", "孢子菇人", Tier.BLUE, "poison", EntityType.ZOMBIE, 1.1, 34, 2.8, "孢子雲模糊視線；死亡爆出毒孢子圈"));
+        add(new Def("muspel_guard", "穆斯貝爾火衛", Tier.RARE, "fire", EntityType.PIGLIN_BRUTE, 1.6, 140, 5.0, "炎劍橫掃留下火地；每掉 25% 血更快"));
+        add(new Def("ice_bear_king", "冰甲熊王", Tier.RARE, "ice", EntityType.POLAR_BEAR, 1.9, 150, 5.0, "冰甲吸收傷害；火系一擊擊碎"));
+        add(new Def("thunder_cyclops", "雷霆獨眼", Tier.RARE, "lightning", EntityType.ZOMBIE, 2.1, 160, 5.0, "直線雷霆留下電場；正面打眼睛傷害提高"));
+        add(new Def("stone_jotun", "石心約頓", Tier.RARE, "earth", EntityType.IRON_GOLEM, 1.7, 180, 5.0, "磨石投擲；投完石心露出是弱點"));
+        add(new Def("nidhogg_whelp", "尼德霍格幼龍", Tier.RARE, "poison", EntityType.RAVAGER, 0.9, 150, 4.8, "腐蝕吐息與毒灘"));
     }
+
+    /** 600 格外才出現、掉落 1.2 倍的第二批。 */
+    static final java.util.Set<String> FAR = java.util.Set.of("scorch_scorpion", "snow_mane", "thunder_goat", "gravel_worm", "spore_shroom",
+            "muspel_guard", "ice_bear_king", "thunder_cyclops", "stone_jotun", "nidhogg_whelp");
+    static final double FAR_DIST = 600, FAR_BUDGET = 1.2;
+    /** 蛇母孵出的小毒蛇（召喚小怪，不在隨機池裡）。 */
+    static final Def HATCHLING = new Def("hatchling", "小毒蛇", Tier.WHITE, "poison", EntityType.SILVERFISH, 1.3, 6, 1.2, "蛇母孵出的小蛇");
 
     public static Def get(String id) { return DEFS.get(id); }
     public static java.util.Set<String> ids() { return DEFS.keySet(); }
 
-    private static final class Live {
+    static final class Live {
         Def def;
+        /** 召喚出的小怪：不給回魔、不給獎勵。 */
+        boolean minion;
+        long restUntil, crackUntil, coreUntil, cocoonUntil, shieldUntil;
+        double cocoonTaken, shield;
+        boolean cocoonUsed, busy;
+        int stage, hits;
         double factor;
         final java.util.Map<UUID, Double> dealt = new java.util.HashMap<>();
         /** 最後一下是技能（不是平 A）打的玩家；最後一下是平 A 時為 null。 */
@@ -95,6 +119,7 @@ public final class WildService implements Listener {
     private final NamespacedKey idKey, dmgKey, dropKey;
     private final Map<UUID, Live> live = new HashMap<>();
     private final Random rng = new Random();
+    private final WildAbilities abilities;
     private int tickCount = 0;
 
     public WildService(MagicSurvivalPlugin plugin) {
@@ -102,6 +127,30 @@ public final class WildService implements Listener {
         this.idKey = new NamespacedKey(plugin, "wild_id");
         this.dmgKey = new NamespacedKey(plugin, "wild_dmg");
         this.dropKey = new NamespacedKey(plugin, "wild_drop");
+        this.abilities = new WildAbilities(plugin, this);
+    }
+
+    void markMinion(Entity e) {
+        Live lv = live.get(e.getUniqueId());
+        if (lv != null) lv.minion = true;
+    }
+
+    /** DamageService 呼叫：玩家打到野外魔物時的弱點、護甲修正。 */
+    public double modifyHit(Player src, LivingEntity target, double amount, String element) {
+        Live lv = live.get(target.getUniqueId());
+        return lv == null ? amount : abilities.onHit(src, target, lv, amount, element);
+    }
+
+    /** 技能傷害（套用元素相剋、抗性、詛咒），回傳實際傷害；倒地、靈界中回傳 0。 */
+    double skillDamage(Live lv, Player p, double mult) {
+        PlayerData pd = plugin.data().get(p);
+        if (pd == null || pd.spirit || p.isDead() || plugin.death().isDowned(p)) return 0;
+        String el = lv.def.element();
+        double dmg = lv.def.dmg() * mult * dmgFactor(lv.factor) * curseTaken(pd.curseSel())
+                * (el.isEmpty() ? 1.0 : Elements.incoming(el, pd.element))
+                * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(pd.curseSel()));
+        plugin.stats().damage(p, dmg);
+        return dmg;
     }
 
     public void start() {
@@ -189,23 +238,24 @@ public final class WildService implements Listener {
         return Tier.RARE;
     }
 
-    private Def pick(Tier t) { return pick(t, java.util.Map.of()); }
+    private Def pick(Tier t) { return pick(t, java.util.Map.of(), 0); }
 
     /**
      * 依生態區挑魔物。zone＝屬性→權重（空＝沒有屬性區，任何屬性都可能）。
      * 白怪不分區；該區沒有這個階級的魔物時往下降一階（稀有→藍→白）。
      */
-    private Def pick(Tier t, java.util.Map<String, Double> zone) {
+    private Def pick(Tier t, java.util.Map<String, Double> zone, double dist) {
         java.util.List<Def> l = new java.util.ArrayList<>();
         java.util.List<Double> w = new java.util.ArrayList<>();
         double sum = 0;
         for (Def d : DEFS.values()) {
             if (d.tier() != t) continue;
+            if (dist < FAR_DIST && FAR.contains(d.id())) continue;
             double wt = t == Tier.WHITE || zone.isEmpty() ? 1.0 : zone.getOrDefault(d.element(), 0.0);
             if (wt <= 0) continue;
             l.add(d); w.add(wt); sum += wt;
         }
-        if (l.isEmpty()) return t == Tier.RARE ? pick(Tier.BLUE, zone) : pick(Tier.WHITE, zone);
+        if (l.isEmpty()) return t == Tier.RARE ? pick(Tier.BLUE, zone, dist) : pick(Tier.WHITE, zone, dist);
         double r = rng.nextDouble() * sum;
         for (int i = 0; i < l.size(); i++) { r -= w.get(i); if (r <= 0) return l.get(i); }
         return l.get(l.size() - 1);
@@ -274,6 +324,7 @@ public final class WildService implements Listener {
         lv.factor = factor;
         lv.nextRing = System.currentTimeMillis() + 5000;
         live.put(e.getUniqueId(), lv);
+        abilities.onSpawn(le, lv);
         return le;
     }
 
@@ -302,7 +353,7 @@ public final class WildService implements Listener {
             }
             java.util.Map<String, Double> zone = zoneOf(at);
             if (zone.isEmpty() && t != Tier.WHITE && fromSpawn < 300) t = Tier.WHITE;     // 沒有屬性區：新手範圍只出白怪
-            Def d = pick(t, zone);
+            Def d = pick(t, zone, fromSpawn);
             if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
             int pack = d.id().equals("stone_wolf") || d.id().equals("ice_wolf") ? 2 : 1;
             for (int i = 0; i < pack; i++) {
@@ -351,7 +402,7 @@ public final class WildService implements Listener {
                 if (m.getTarget() == null && nearest != null) m.setTarget(nearest);
                 else if (m.getTarget() instanceof Player tp && (plugin.death().isDowned(tp) || plugin.death().inSpirit(tp))) m.setTarget(nearest);
             }
-            if (lv.def.tier() == Tier.RARE) kingTick(le, lv, nearest, now);
+            if (!abilities.tick(le, lv, nearest, best, now) && lv.def.tier() == Tier.RARE) kingTick(le, lv, nearest, now);
         }
     }
 
@@ -362,7 +413,8 @@ public final class WildService implements Listener {
             lv.summoned = true;
             Def lizard = get("ember_lizard");
             for (int i = 0; i < 2; i++) {
-                spawn(lizard, k.getLocation().add(rng.nextDouble() * 4 - 2, 2, rng.nextDouble() * 4 - 2), lv.factor);
+                LivingEntity m = spawn(lizard, k.getLocation().add(rng.nextDouble() * 4 - 2, 2, rng.nextDouble() * 4 - 2), lv.factor);
+                if (m != null) markMinion(m);
             }
             k.getWorld().playSound(k.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1.5f, 0.7f);
         }
@@ -429,11 +481,13 @@ public final class WildService implements Listener {
         if ("bog_toad".equals(id) || "marsh_scorpion".equals(id)) poison(vp, v * 0.4);
         if ("lava_salamander".equals(id)) vp.setFireTicks(40);
         if ("ice_wolf".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0, false, true, true));
+        Live slv = live.get(src.getUniqueId());
+        if (slv != null) v = abilities.onMelee(slv, vp, v);
         return v;
     }
 
     /** 毒：每秒一次、共 4 次的持續傷害（每次 = 單次命中的 40%，另有命中當下的基礎傷害）；中毒期間再被咬不會疊加。 */
-    private void poison(Player p, double perTick) {
+    void poison(Player p, double perTick) {
         if (p.hasPotionEffect(PotionEffectType.POISON)) return;
         p.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 90, 0, false, true, true));
         p.sendActionBar(Component.text("中毒！", NamedTextColor.DARK_GREEN));
@@ -479,9 +533,14 @@ public final class WildService implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onDeath(EntityDeathEvent e) {
         Live lv = live.remove(e.getEntity().getUniqueId());
-        if (lv == null) return;
+        if (lv == null) {
+            if (abilities.isEgg(e.getEntity())) { e.getDrops().clear(); e.setDroppedExp(0); }
+            return;
+        }
         e.getDrops().clear();
         e.setDroppedExp(0);
+        abilities.onDeath(e.getEntity(), lv);
+        if (lv.minion) return;          // 召喚出的小怪不給獎勵
         Location at = e.getEntity().getLocation();
         // 貢獻者：金幣依傷害占比、各乘自己的詛咒倍率，直接進帳號；魔法石掉地上共用，數量看貢獻者中詛咒最高的人。
         double total = 0;
@@ -492,7 +551,7 @@ public final class WildService implements Listener {
             PlayerData pd = pl == null ? null : plugin.data().get(pl);
             if (pd != null) maxCurse = Math.max(maxCurse, pd.curseSel());
         }
-        int[] dr = rollDrops(lv.def.tier(), lv.factor, maxCurse);
+        int[] dr = rollDrops(lv.def.tier(), lv.factor * (FAR.contains(lv.def.id()) ? FAR_BUDGET : 1.0), maxCurse);
         if (total > 0) {
             for (var en : lv.dealt.entrySet()) {
                 Player pl = Bukkit.getPlayer(en.getKey());

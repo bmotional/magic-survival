@@ -139,6 +139,11 @@ public class DamageService {
         double rel = Elements.attack(element, elementOf(target));
         amount *= rel;
         if (plugin.wild() != null && plugin.wild().isWild(target)) {
+            amount = plugin.wild().modifyHit(src, target, amount, burnTick ? "fire" : element);
+            if (amount <= 0.01) {       // 被冰甲之類完全吸收
+                target.getWorld().spawnParticle(org.bukkit.Particle.SNOWFLAKE, target.getLocation().add(0, target.getHeight() * 0.6, 0), 6, 0.3, 0.3, 0.3, 0);
+                return true;
+            }
             PlayerData cd = plugin.data().get(src);
             if (cd != null) amount *= com.magicsurvival.core.WildService.curseOutput(cd.curseSel());   // 詛咒：對野外怪的輸出降低
             plugin.wild().noteDamage(src, target, amount, !basicHit);
