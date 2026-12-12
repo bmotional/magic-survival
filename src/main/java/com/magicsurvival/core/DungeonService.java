@@ -50,16 +50,16 @@ public class DungeonService implements Listener {
         // 以下為暫定規格（第二批）
         SPECS.put("satyr", new Spec(EntityType.ZOMBIE, 1.3, 360, 0.95, 0, 0.22, false, false, NamedTextColor.GREEN, BossBar.Color.GREEN, "林間空地傳來笛聲與醉意的笑……"));
         SPECS.put("draugr", new Spec(EntityType.ZOMBIE, 1.4, 420, 1.0, 0, 0.2, false, false, NamedTextColor.DARK_GRAY, BossBar.Color.WHITE, "古塚的石門在你身後關上，亡者緩緩睜眼……"));
-        SPECS.put("centaur", new Spec(EntityType.RAVAGER, 1.3, 520, 1.25, 0, 0.26, false, true, NamedTextColor.GOLD, BossBar.Color.YELLOW, "草原上蹄聲雷動，半人馬拉開了長弓……"));
+        SPECS.put("centaur", new Spec(EntityType.RAVAGER, 1.3, 520, 1.25, 0, 0.26, false, false, NamedTextColor.GOLD, BossBar.Color.YELLOW, "草原上蹄聲雷動，半人馬拉開了長弓……"));
         SPECS.put("sphinx", new Spec(EntityType.RAVAGER, 1.3, 560, 1.0, 0, 0.2, false, false, NamedTextColor.GOLD, BossBar.Color.YELLOW, "黃沙之中，斯芬克斯抬起了頭：答不出，就留下來吧。"));
         SPECS.put("frost_giant", new Spec(EntityType.IRON_GOLEM, 2.0, 700, 1.75, 0, 0.18, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "冰廳深處，霜巨人踏碎了冰面……"));
         // 紅階以上（暫定）：模型以 1 格＝1 公尺的真實比例製作，倍率一律 1.0；判定框倍率依體型換算
         SPECS.put("medusa", new Spec(EntityType.IRON_GOLEM, 1.25, 800, 1.0, 0, 0.16, false, false, NamedTextColor.GREEN, BossBar.Color.GREEN, "石像群中，蛇髮的低語在你耳邊響起：別看她的眼睛……"));
         SPECS.put("hydra", new Spec(EntityType.RAVAGER, 4.0, 1200, 1.0, 0, 0.12, false, false, NamedTextColor.DARK_GREEN, BossBar.Color.GREEN, "沼澤翻湧，九顆蛇頭同時從霧中抬起……"));
-        SPECS.put("cerberus", new Spec(EntityType.RAVAGER, 2.7, 1000, 1.0, 0, 0.3, false, true, NamedTextColor.RED, BossBar.Color.RED, "冥府之門前，三雙燃燒的眼睛同時盯上了你……"));
+        SPECS.put("cerberus", new Spec(EntityType.RAVAGER, 2.7, 1000, 1.0, 0, 0.3, false, false, NamedTextColor.RED, BossBar.Color.RED, "冥府之門前，三雙燃燒的眼睛同時盯上了你……"));
         SPECS.put("ares", new Spec(EntityType.IRON_GOLEM, 2.65, 1500, 1.0, 0, 0.2, false, false, NamedTextColor.DARK_RED, BossBar.Color.RED, "戰鼓震天，戰神阿瑞斯拔出了他的長矛。"));
         SPECS.put("hel", new Spec(EntityType.IRON_GOLEM, 1.7, 1600, 1.0, 0, 0.18, false, false, NamedTextColor.DARK_PURPLE, BossBar.Color.PURPLE, "海姆冥界的寒風吹熄了所有的光，亡者女王抬起頭。"));
-        SPECS.put("fenrir", new Spec(EntityType.RAVAGER, 4.5, 2200, 1.0, 0, 0.3, false, true, NamedTextColor.AQUA, BossBar.Color.BLUE, "鎖鏈崩斷的聲音響徹冰原，芬里爾張開了嘴。"));
+        SPECS.put("fenrir", new Spec(EntityType.RAVAGER, 4.5, 2200, 1.0, 0, 0.3, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "鎖鏈崩斷的聲音響徹冰原，芬里爾張開了嘴。"));
         SPECS.put("valkyrie", new Spec(EntityType.PHANTOM, 3.2, 480, 1.3, 1.4, 0.2, true, false, NamedTextColor.WHITE, BossBar.Color.PURPLE, "天空神殿的鐘聲響起，女武神振翅而來……"));
     }
 
@@ -741,11 +741,15 @@ public class DungeonService implements Listener {
             nextMelee = now + MELEE_CD;
             troll.swingMainHand();
             BossVisual.act(troll, "melee");
+            Player tgt = null;                                   // 重敲：單體
+            double best = 3.6;
             for (Player p : in) {
-                if (p.getLocation().distance(troll.getLocation()) < 3.6) {
-                    hurt(p, 2.5, "重敲");
-                    knock(p, troll.getLocation(), 0.8);
-                }
+                double dd = p.getLocation().distance(troll.getLocation());
+                if (dd < best) { best = dd; tgt = p; }
+            }
+            if (tgt != null) {
+                hurt(tgt, 2.5, "重敲");
+                knock(tgt, troll.getLocation(), 0.8);
             }
         }
     }
@@ -1013,6 +1017,15 @@ public class DungeonService implements Listener {
                 if ((grounded && hT > 6) || hT > 26 || wall) {
                     BossVisual.act(troll, "land");
                     troll.getWorld().playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.3f);
+                    if (difficulty >= 2 && bossId.equals("harpy")) {   // 困難：落地掀起一圈羽毛，半徑 3 小擊退
+                        Location g = l.clone(); g.setY(center.getY() + 0.3);
+                        for (int i = 0; i < 32; i++) {
+                            double ang = Math.PI * 2 * i / 32;
+                            g.getWorld().spawnParticle(Particle.CLOUD, g.getX() + Math.cos(ang) * 3, g.getY(), g.getZ() + Math.sin(ang) * 3, 2, 0.1, 0.1, 0.1, 0.02);
+                        }
+                        troll.getWorld().playSound(l, Sound.ENTITY_PHANTOM_FLAP, 1.5f, 0.8f);
+                        for (Player p : inside()) if (p.getLocation().distance(g) <= 3.0) knock(p, g, 0.7);
+                    }
                     hMode = "landed";
                     hT = 0;
                 }
@@ -1044,7 +1057,7 @@ public class DungeonService implements Listener {
         // 近身就用陣風震開（反近戰）；拉得遠就俯衝逼近；中距離射羽刃
         if (nearest < 6.5 && now >= hNextGust) gust();
         else if (nearest > 9 && now >= hNextDive) dive();
-        else if (nearest >= 5 && now >= hNextVolley) volley(hpFrac < 0.5 ? 5 : 3);
+        else if (nearest >= 5 && now >= hNextVolley) volley(hpFrac < 0.5 || difficulty >= 3 ? 5 : 3);
     }
 
     private void dive() {
@@ -1225,7 +1238,23 @@ public class DungeonService implements Listener {
                         Status.stun(plugin, p, 24 + 6 * difficulty, "被重擊震暈");
                     }
                 }
-                casting = false;
+                if (difficulty >= 3 && bossId.equals("troll")) {        // 夢魘：連敲兩下，第二下範圍大一圈
+                    BossVisual.act(troll, "slam");
+                    Markers.removeLater(plugin, Markers.disc(plugin, c, 10.0, null), 20);
+                    plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                        if (troll == null || troll.isDead()) { casting = false; return; }
+                        c.getWorld().spawnParticle(Particle.EXPLOSION, c, 5, 2.5, 0.2, 2.5, 0);
+                        c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.5f);
+                        for (Player p : inside()) {
+                            if (p.getLocation().distance(c) <= 5.0) {
+                                hurt(p, 4, "震地（第二下）");
+                                knock(p, c, 1.1);
+                                Status.stun(plugin, p, 24 + 6 * difficulty, "被重擊震暈");
+                            }
+                        }
+                        casting = false;
+                    }, 20L);
+                } else casting = false;
                 cancel();
             }
         }.runTaskTimer(plugin, 0L, 1L);
@@ -1320,6 +1349,24 @@ public class DungeonService implements Listener {
                         hurt(p, 3, "投石");
                         knock(p, spot, 0.9);
                     }
+                }
+                if (difficulty >= 2 && bossId.equals("troll")) {        // 困難：碎成冰渣，半徑 2 的緩速地面 3 秒
+                    final Location ice = spot.clone();
+                    new BukkitRunnable() {
+                        int k = 0;
+                        @Override public void run() {
+                            if (troll == null || troll.isDead() || ++k > 12) { cancel(); return; }
+                            for (int i = 0; i < 24; i++) {
+                                double ang = Math.PI * 2 * i / 24;
+                                ice.getWorld().spawnParticle(Particle.DUST, ice.getX() + Math.cos(ang) * 2, ice.getY() + 0.15, ice.getZ() + Math.sin(ang) * 2, 1, 0, 0, 0, 0,
+                                        new Particle.DustOptions(org.bukkit.Color.fromRGB(235, 245, 255), 1.3f));
+                            }
+                            ice.getWorld().spawnParticle(Particle.SNOWFLAKE, ice.clone().add(0, 0.3, 0), 8, 1.2, 0.1, 1.2, 0.01);
+                            for (Player p : inside())
+                                if (p.getLocation().distance(ice) <= 2.0)
+                                    p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 20, 1, false, false, true));
+                        }
+                    }.runTaskTimer(plugin, 0L, 5L);
                 }
                 casting = false;
                 cancel();

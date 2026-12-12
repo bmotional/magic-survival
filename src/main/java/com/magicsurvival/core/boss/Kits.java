@@ -18,6 +18,7 @@ public final class Kits {
             case "ares" -> new AresKit(a);
             case "hel" -> new HelKit(a);
             case "fenrir" -> new FenrirKit(a);
+            case "hydra" -> new HydraKit(a);
             default -> null;
         };
     }
