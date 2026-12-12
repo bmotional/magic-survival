@@ -77,6 +77,11 @@ public class DamageService {
         return isTargetType(e);
     }
 
+    /** 召喚物自己會去找的目標：敵對怪物與被標記的目標（不會主動去打牛羊）。 */
+    public boolean isHostileTarget(Entity e) {
+        return isTarget(e) && (e instanceof Enemy || e.getPersistentDataContainer().has(targetKey, PersistentDataType.BYTE));
+    }
+
     /** 不論死活：是不是屬於「可被玩家技能攻擊」的種類（擊殺回魔用）。 */
     public boolean isTargetType(Entity e) {
         if (!(e instanceof LivingEntity) || e instanceof Player || e instanceof ArmorStand) return false;

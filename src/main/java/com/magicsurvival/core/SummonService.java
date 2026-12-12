@@ -253,6 +253,7 @@ public final class SummonService implements Listener {
             t = null;
             double best = 1e9;
             for (LivingEntity e : c.targets(p.getLocation(), 12)) {
+                if (!dmg().isHostileTarget(e)) continue;
                 double ds = e.getLocation().distanceSquared(me.getLocation());
                 if (ds < best) { best = ds; t = e; }
             }
@@ -353,7 +354,7 @@ public final class SummonService implements Listener {
     private void taunt(LivingEntity golem) {
         boolean any = false;
         for (LivingEntity e : c.targets(golem.getLocation(), 6)) {
-            if (!(e instanceof Mob m) || dmg().bossTier(e) != null) continue;
+            if (!(e instanceof Mob m) || !dmg().isHostileTarget(e) || dmg().bossTier(e) != null) continue;
             if (m.getTarget() != golem) { m.setTarget(golem); any = true; }
         }
         if (any) {
