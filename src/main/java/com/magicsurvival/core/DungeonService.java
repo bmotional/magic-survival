@@ -237,6 +237,17 @@ public class DungeonService implements Listener {
         }
     }
 
+    /** 九頭蛇喘息時身體虛弱：受到的傷害 +30%。 */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHydraTired(EntityDamageByEntityEvent e) {
+        for (Run r : runs) {
+            if (r.hyTired && r.troll != null && e.getEntity().equals(r.troll)) {
+                e.setDamage(e.getDamage() * 1.3);
+                return;
+            }
+        }
+    }
+
     /** 首領的原版攻擊一律取消，傷害全由首領 AI 自己結算。 */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onVanilla(EntityDamageByEntityEvent e) {
@@ -373,7 +384,7 @@ public class DungeonService implements Listener {
     }
 
     private void unstick(List<Player> in) {
-        if (troll == null || troll.isDead() || casting || in.isEmpty() || spec().flier()) { stuckTicks = 0; stuckAt = null; return; }
+        if (troll == null || troll.isDead() || casting || hyHold || in.isEmpty() || spec().flier()) { stuckTicks = 0; stuckAt = null; return; }
         Player near = null;
         double nd = 1e9;
         for (Player q : in) { double d = q.getLocation().distanceSquared(troll.getLocation()); if (d < nd) { nd = d; near = q; } }
@@ -495,6 +506,7 @@ public class DungeonService implements Listener {
             }
         };
         ai.runTaskTimer(plugin, 10L, 4L);
+        if (bossId.equals("hydra")) hydraStart();
         return null;
     }
 
@@ -574,6 +586,7 @@ public class DungeonService implements Listener {
         if (casting) return;
         long now = System.currentTimeMillis();
         double dist = Math.sqrt(best);
+        if (bossId.equals("hydra")) { hydraSkills(in, near, dist, now); return; }
         if (now >= nextSlam && dist < 6) {
             slam();
         } else if (now >= nextRock && dist > 5) {
@@ -603,7 +616,7 @@ public class DungeonService implements Listener {
         if (flight != null) flight.cancel();
         chaseOff = 0;
         chaseT = 0;
-        final double speed = spec().chase();
+        final double speed0 = spec().chase();
         flight = new BukkitRunnable() {
             @Override
             public void run() {
@@ -611,7 +624,8 @@ public class DungeonService implements Listener {
                     cancel();
                     return;
                 }
-                if (casting) { stuckT = 0; stuckRef = null; return; }
+                if (casting || hyHold) { stuckT = 0; stuckRef = null; return; }
+                final double speed = speed0 * speedMul;
                 Player near = nearestIn();
                 if (near == null) return;
                 Location l = troll.getLocation();
@@ -1156,6 +1170,456 @@ public class DungeonService implements Listener {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
+    // ═════════════ 九頭蛇專屬戰鬥（【暫定】）：A 階段本體輸出＋場地控制；B 階段本體控制＋場地輸出；喘息；每 25% 血量升階 ═════════════
+    private char hyMode = 'A';             // A 本體攻擊、T 轉換、B 場地毒、R 喘息
+    private long hyModeAt = 0;
+    private int hyTier = 0;
+    private boolean hyHold = false;        // 轉換與喘息時首領站著不動
+    private boolean hyTired = false;       // 喘息：受到的傷害 +30%
+    private double speedMul = 1.0;
+    private BukkitRunnable hyTask;
+    private long hNextSpit, hNextPounce, hNextBites, hNextMist, hNextTail, hNextMelee, hNextGasP, hNextGasR;
+    private int hyRot = 0;
+    private final List<HGas> gases = new ArrayList<>();
+    private final java.util.Map<java.util.UUID, Long> gasSince = new java.util.HashMap<>();
+    private final java.util.Map<java.util.UUID, Long> gasLast = new java.util.HashMap<>();
+    private final java.util.Map<java.util.UUID, Long> gasHitAt = new java.util.HashMap<>();
+    private final java.util.Map<java.util.UUID, Long> nextErupt = new java.util.HashMap<>();
+    private final java.util.Map<java.util.UUID, Long> slowMsgAt = new java.util.HashMap<>();
+
+    private static final double[] HY_DMG = {1.0, 1.2, 1.45, 1.7};            // 毒傷倍率
+    private static final double[] HY_COVER = {0.20, 0.30, 0.40, 0.45};       // 毒氣覆蓋率上限
+    private static final int[] HY_CYC = {18, 15, 12, 10};                    // A、B 各自的秒數
+    private static final double[] HY_R = {3.5, 3.8, 4.1, 4.4};               // 毒氣區半徑
+    private static final long[] HY_SP = {2000, 1700, 1400, 1200};            // A：玩家腳下毒氣間隔
+    private static final long[] HY_SR = {3000, 2500, 2000, 1600};            // A：隨機毒氣間隔
+    private static final long[] HY_ER = {1600, 1400, 1200, 1000};            // B：每位玩家腳下噴發間隔
+    private static final double HY_REF_AREA = Math.PI * 28 * 28;             // 覆蓋率的基準面積
+
+    private final class HGas {
+        final Location c; final double r, dps; final long warnEnd, end; final org.bukkit.entity.ItemDisplay mark;
+        HGas(Location c, double r, double dps, long warnEnd, long end, org.bukkit.entity.ItemDisplay mark) {
+            this.c = c; this.r = r; this.dps = dps; this.warnEnd = warnEnd; this.end = end; this.mark = mark;
+        }
+    }
+
+    private int tierOf() {
+        if (troll == null) return hyTier;
+        double f = troll.getHealth() / troll.getAttribute(Attribute.MAX_HEALTH).getValue();
+        return f > 0.75 ? 0 : f > 0.5 ? 1 : f > 0.25 ? 2 : 3;
+    }
+
+    /** 第三人稱旁白（不直接說「現在是第幾階段」）。 */
+    private void narrate(String s) {
+        Component c = Component.text(s, NamedTextColor.GRAY, net.kyori.adventure.text.format.TextDecoration.ITALIC);
+        net.kyori.adventure.title.Title t = net.kyori.adventure.title.Title.title(Component.empty(), c,
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(300), java.time.Duration.ofMillis(2600), java.time.Duration.ofMillis(500)));
+        for (Player p : inside()) { p.sendMessage(c); p.showTitle(t); }
+    }
+
+    private void hydraStart() {
+        long now = System.currentTimeMillis();
+        hyMode = 'A'; hyModeAt = now; hyTier = 0; hyHold = false; hyTired = false; speedMul = 1.0;
+        hNextSpit = hNextPounce = hNextBites = hNextMist = hNextTail = hNextMelee = now + 3000;
+        hNextGasP = now + 2500; hNextGasR = now + 4500;
+        gases.clear(); gasSince.clear(); gasLast.clear(); gasHitAt.clear(); nextErupt.clear(); slowMsgAt.clear();
+        hyTask = new BukkitRunnable() {
+            @Override
+            public void run() {
+                try { hydraField(); } catch (Throwable ex) { plugin.getLogger().warning("九頭蛇場地例外: " + ex); }
+            }
+        };
+        hyTask.runTaskTimer(plugin, 20L, 5L);
+    }
+
+    private void hydraStop() {
+        if (hyTask != null) { hyTask.cancel(); hyTask = null; }
+        clearGas();
+        hyHold = false; hyTired = false; speedMul = 1.0;
+    }
+
+    private void clearGas() {
+        for (HGas g : gases) if (g.mark != null) g.mark.remove();
+        gases.clear();
+    }
+
+    private void setHyMode(char m, long now) {
+        hyMode = m; hyModeAt = now;
+        hyHold = (m == 'T' || m == 'R');
+        hyTired = (m == 'R');
+        speedMul = (m == 'B') ? 1.1 : 1.0;
+        if (troll == null) return;
+        Location l = troll.getLocation();
+        switch (m) {
+            case 'T' -> {
+                bar.color(BossBar.Color.PURPLE);
+                l.getWorld().playSound(l, Sound.ENTITY_RAVAGER_ROAR, 2f, 0.55f);
+                narrate("水面忽然平靜，九雙眼睛由赤紅轉為幽綠。");
+            }
+            case 'R' -> {
+                clearGas();
+                l.getWorld().playSound(l, Sound.ENTITY_RAVAGER_STUNNED, 2f, 0.7f);
+                narrate("瘴氣漸散，牠大口喘息，傷口間滲出墨綠的黏液。");
+            }
+            case 'A' -> {
+                bar.color(BossBar.Color.GREEN);
+                l.getWorld().playSound(l, Sound.ENTITY_RAVAGER_ROAR, 2f, 0.8f);
+                narrate("牠甩了甩頭，赤紅的眼睛再度睜開。");
+            }
+            default -> { }
+        }
+    }
+
+    private double gasArea() {
+        double a = 0;
+        for (HGas g : gases) a += Math.PI * g.r * g.r;
+        return a;
+    }
+
+    private HGas addGas(Location c, double r, long warnMs, long lifeMs, double dps) {
+        long now = System.currentTimeMillis();
+        org.bukkit.entity.ItemDisplay mk = warnMs > 0 ? Markers.disc(plugin, c, r * 2, null) : null;
+        HGas g = new HGas(c.clone(), r, dps, now + warnMs, now + warnMs + lifeMs, mk);
+        gases.add(g);
+        return g;
+    }
+
+    private Location groundNear(Location base, double minD, double maxD) {
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        World w = base.getWorld();
+        for (int k = 0; k < 8; k++) {
+            double a = rnd.nextDouble() * Math.PI * 2, d = minD + rnd.nextDouble() * (maxD - minD);
+            double x = base.getX() + Math.cos(a) * d, z = base.getZ() + Math.sin(a) * d;
+            if (Math.abs(x - center.getX()) > half - 5 || Math.abs(z - center.getZ()) > half - 5) continue;
+            int fx = (int) Math.floor(x), fz = (int) Math.floor(z), by = (int) Math.floor(base.getY()) + 3;
+            for (int y = by; y >= by - 9; y--) {
+                if (w.getBlockAt(fx, y, fz).getType().isSolid()) {
+                    if (!w.getBlockAt(fx, y + 1, fz).getType().isSolid() && !w.getBlockAt(fx, y + 2, fz).getType().isSolid())
+                        return new Location(w, x, y + 1.02, z);
+                    break;
+                }
+            }
+        }
+        return null;
+    }
+
+    private List<Player> near(Location c, double r) {
+        List<Player> out = new ArrayList<>();
+        for (Player p : inside()) {
+            Location pl = p.getLocation();
+            if (Math.hypot(pl.getX() - c.getX(), pl.getZ() - c.getZ()) <= r && Math.abs(pl.getY() - c.getY()) < 3.0) out.add(p);
+        }
+        return out;
+    }
+
+    /** 場地節拍（每 0.25 秒）：階段切換、毒氣生成、毒氣傷害。 */
+    private void hydraField() {
+        if (troll == null || troll.isDead()) { hydraStop(); return; }
+        long now = System.currentTimeMillis();
+        List<Player> in = inside();
+        int t = tierOf();
+        if (t > hyTier) {
+            hyTier = t;
+            Location l = troll.getLocation();
+            l.getWorld().playSound(l, Sound.ENTITY_RAVAGER_ROAR, 2f, 0.5f);
+            l.getWorld().spawnParticle(Particle.DUST, l.clone().add(0, 3, 0), 80, 3, 2, 3, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(70, 200, 40), 2.2f));
+            addGas(l, 5.5, 0, 6000, 1.0 * HY_DMG[t]);      // 斷頸噴出的毒血
+            narrate(new String[]{"", "一顆頭顱墜入泥水，斷頸湧出墨綠的血，新的頭從傷口裡鑽了出來。",
+                    "又一顆頭顱斷落，沼澤的水面泛起腐臭的泡沫。",
+                    "牠只剩下半口氣，卻比先前更加瘋狂，毒液從每一個斷頸噴湧而出。"}[t]);
+        }
+        double m = HY_DMG[hyTier];
+        long dur = HY_CYC[hyTier] * 1000L;
+        switch (hyMode) {
+            case 'A' -> {
+                if (now - hyModeAt >= dur) { setHyMode('T', now); break; }
+                double cap = HY_COVER[hyTier] * HY_REF_AREA;
+                if (!in.isEmpty() && now >= hNextGasP) {         // 輪流針對每位玩家腳下
+                    hNextGasP = now + HY_SP[hyTier];
+                    if (gasArea() < cap) {
+                        Player p = in.get(hyRot++ % in.size());
+                        Location l = p.getLocation().clone();
+                        Location g = groundNear(l, 0.0, 0.1);
+                        addGas(g != null ? g : l, HY_R[hyTier], 1200, 9000, 0.7 * m);
+                    }
+                }
+                if (!in.isEmpty() && now >= hNextGasR) {         // 隨機一處
+                    hNextGasR = now + HY_SR[hyTier];
+                    if (gasArea() < cap) {
+                        Player p = in.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(in.size()));
+                        Location g = groundNear(p.getLocation(), 5, 16);
+                        if (g != null) addGas(g, HY_R[hyTier], 1200, 9000, 0.7 * m);
+                    }
+                }
+            }
+            case 'T' -> { if (now - hyModeAt >= 2000) setHyMode('B', now); }
+            case 'B' -> {
+                if (now - hyModeAt >= dur) { setHyMode('R', now); break; }
+                for (Player p : in) {                             // 毒氣主動追蹤每一位玩家
+                    long nx = nextErupt.getOrDefault(p.getUniqueId(), hyModeAt + 900);
+                    if (now < nx) continue;
+                    nextErupt.put(p.getUniqueId(), now + HY_ER[hyTier] + java.util.concurrent.ThreadLocalRandom.current().nextInt(300));
+                    final double mm = m;
+                    strike(p, 2.6, 10, 18, spot -> {
+                        spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.4f, 0.6f);
+                        spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1, 0), 60, 1.2, 1.2, 1.2, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(130, 255, 50), 2.0f));
+                        for (Player q : near(spot, 2.6)) { hurt(q, 4.5 * mm); knock(q, spot, 0.5); }
+                        addGas(spot, 2.2, 0, 3000, 0.8 * mm);
+                    });
+                }
+            }
+            case 'R' -> { if (now - hyModeAt >= 4000) setHyMode('A', now); }
+            default -> { }
+        }
+        tickGases(in, now);
+    }
+
+    private void tickGases(List<Player> in, long now) {
+        java.util.Set<java.util.UUID> inGas = new java.util.HashSet<>();
+        java.util.Map<java.util.UUID, Double> dmg = new java.util.HashMap<>();
+        for (java.util.Iterator<HGas> it = gases.iterator(); it.hasNext(); ) {
+            HGas g = it.next();
+            if (now >= g.end) { if (g.mark != null) g.mark.remove(); it.remove(); continue; }
+            World w = g.c.getWorld();
+            if (now < g.warnEnd) {                                 // 警示：只有圈，不扣血
+                int n = (int) (g.r * 8);
+                for (int i = 0; i < n; i += 2) {
+                    double a = 2 * Math.PI * i / n;
+                    w.spawnParticle(Particle.DUST, g.c.clone().add(Math.cos(a) * g.r, 0.15, Math.sin(a) * g.r), 1, 0, 0, 0, 0,
+                            new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 80, 40), 1.2f));
+                }
+                continue;
+            }
+            if (g.mark != null && now >= g.warnEnd) { g.mark.remove(); }
+            w.spawnParticle(Particle.DUST, g.c.clone().add(0, 0.3, 0), (int) (g.r * 7), g.r * 0.6, 0.15, g.r * 0.6, 0,
+                    new Particle.DustOptions(org.bukkit.Color.fromRGB(140, 255, 40), 2.0f));         // 亮綠的毒氣
+            w.spawnParticle(Particle.SPORE_BLOSSOM_AIR, g.c.clone().add(0, 0.8, 0), 4, g.r * 0.5, 0.5, g.r * 0.5, 0);
+            for (Player p : near(g.c, g.r)) {
+                inGas.add(p.getUniqueId());
+                dmg.merge(p.getUniqueId(), g.dps, Math::max);
+            }
+        }
+        for (Player p : in) {
+            java.util.UUID id = p.getUniqueId();
+            if (inGas.contains(id)) {
+                gasLast.put(id, now);
+                gasSince.putIfAbsent(id, now);
+                if (now >= gasHitAt.getOrDefault(id, 0L)) {            // 毒氣傷害每秒一次，多個毒氣重疊只取最高
+                    gasHitAt.put(id, now + 1000);
+                    hurt(p, dmg.get(id));
+                    p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SLIME_SQUISH_SMALL, 0.6f, 0.7f);
+                }
+                if (now - gasSince.get(id) >= 4000) {                  // 待太久：緩速＋提示
+                    p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 30, 0, false, false, false));
+                    if (now >= slowMsgAt.getOrDefault(id, 0L)) {
+                        slowMsgAt.put(id, now + 4000);
+                        p.sendActionBar(Component.text("腳踝像陷進泥裡，每一步都更沉重。", NamedTextColor.GRAY, net.kyori.adventure.text.format.TextDecoration.ITALIC));
+                    }
+                }
+            } else if (now - gasLast.getOrDefault(id, 0L) > 1500) {
+                gasSince.remove(id);
+            }
+        }
+    }
+
+    /** 落點先追著目標、之後鎖定，圓形地面預警，時間到呼叫 impact。 */
+    private void strike(Player tgt, double radius, int follow, int total, java.util.function.Consumer<Location> impact) {
+        final Location spot = tgt.getLocation().clone();
+        final org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, spot, radius * 2, null);
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    if (mark != null) mark.remove();
+                    cancel();
+                    return;
+                }
+                if (t < total) {
+                    if (t < follow && tgt.isOnline() && !tgt.isDead()) {
+                        spot.setX(tgt.getLocation().getX());
+                        spot.setY(tgt.getLocation().getY());
+                        spot.setZ(tgt.getLocation().getZ());
+                        if (mark != null) Markers.moveTo(mark, spot, 0f);
+                    }
+                    t++;
+                    return;
+                }
+                if (mark != null) mark.remove();
+                impact.accept(spot.clone());
+                cancel();
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void unlock(int ticks) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> casting = false, ticks);
+    }
+
+    /** 首領本體技能（地面追擊由 startChase 負責）。 */
+    private void hydraSkills(List<Player> in, Player nearP, double dist, long now) {
+        if (hyMode == 'T' || hyMode == 'R') return;
+        int t = hyTier;
+        double m = HY_DMG[t];
+        if (hyMode == 'A') {
+            if (now >= hNextBites) { hBites(in, m); return; }
+            if (now >= hNextPounce && dist > 4 && dist < 14) { hPounce(nearP, m); return; }
+            if (now >= hNextSpit && dist > 5) { hSpit(nearP, m); return; }
+            if (now >= hNextMelee && dist < 3.8) {
+                hNextMelee = now + 2000;
+                troll.swingMainHand();
+                BossVisual.act(troll, "melee");
+                for (Player p : in) {
+                    if (p.getLocation().distance(troll.getLocation()) < 4.2) { hurt(p, 3.5 * m); knock(p, troll.getLocation(), 0.9); }
+                }
+            }
+        } else {
+            if (now >= hNextTail && dist < 5.5) { hTail(m); return; }
+            if (now >= hNextMist && dist > 4) { hMist(nearP, m); return; }
+        }
+    }
+
+    /** 毒液噴射（遠程，單體高傷害），落地留下一小灘毒。 */
+    private void hSpit(Player target, double m) {
+        casting = true;
+        hNextSpit = System.currentTimeMillis() + 5000 - 400L * hyTier;
+        BossVisual.act(troll, "rock");
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_LLAMA_SPIT, 1.6f, 0.5f);
+        strike(target, 1.8, 12, 17, spot -> {
+            spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.4f, 0.5f);
+            spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.6, 0), 40, 0.8, 0.5, 0.8, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(130, 255, 50), 1.8f));
+            for (Player q : near(spot, 1.8)) { hurt(q, 4.5 * m); knock(q, spot, 0.6); }
+            addGas(spot, 2.0, 0, 5000, 0.7 * m);
+        });
+        unlock(24);
+    }
+
+    /** 蛇躍撲咬（近戰）：鎖定落點後整隻撲過去，落地範圍傷害。 */
+    private void hPounce(Player target, double m) {
+        casting = true;
+        hNextPounce = System.currentTimeMillis() + 8000 - 500L * hyTier;
+        BossVisual.act(troll, "slam");
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1.6f, 0.9f);
+        final double rad = 3.2;
+        final Location spot = target.getLocation().clone();
+        final org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, spot, rad * 2, null);
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (troll == null || troll.isDead()) {
+                    if (mark != null) mark.remove();
+                    cancel();
+                    return;
+                }
+                t++;
+                if (t <= 10 && target.isOnline() && !target.isDead()) {          // 前 0.5 秒追蹤，之後鎖定
+                    spot.setX(target.getLocation().getX());
+                    spot.setZ(target.getLocation().getZ());
+                    spot.setY(target.getLocation().getY());
+                    if (mark != null) Markers.moveTo(mark, spot, 0f);
+                }
+                Location b = troll.getLocation();
+                troll.setRotation((float) Math.toDegrees(Math.atan2(-(spot.getX() - b.getX()), spot.getZ() - b.getZ())), 0f);
+                if (t > 20 && t <= 30) {                                         // 起跳：十步撲到落點
+                    int left = 31 - t;
+                    groundStep(new org.bukkit.util.Vector((spot.getX() - b.getX()) / left, 0, (spot.getZ() - b.getZ()) / left));
+                    return;
+                }
+                if (t > 30) {
+                    if (mark != null) mark.remove();
+                    Location c = troll.getLocation();
+                    c.getWorld().spawnParticle(Particle.EXPLOSION, c, 3, 1.5, 0.2, 1.5, 0);
+                    c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.6f);
+                    for (Player q : near(c, rad)) { hurt(q, 5.0 * m); knock(q, c, 1.2); }
+                    cancel();
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+        unlock(40);
+    }
+
+    /** 九頭齊噬：幾顆頭同時各咬一個目標（人少時咬同一個人附近）。 */
+    private void hBites(List<Player> in, double m) {
+        casting = true;
+        hNextBites = System.currentTimeMillis() + 14000 - 1000L * hyTier;
+        BossVisual.act(troll, "melee");
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1.4f, 1.1f);
+        List<Player> sorted = new ArrayList<>(in);
+        sorted.sort(java.util.Comparator.comparingDouble(p -> p.getLocation().distanceSquared(troll.getLocation())));
+        int heads = 3 + hyTier / 2;
+        for (int i = 0; i < heads; i++) {
+            Player p = sorted.get(i % sorted.size());
+            final long delay = i * 3L;                                           // 各顆頭錯開一點點
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (troll == null || troll.isDead() || !p.isOnline() || p.isDead()) return;
+                strike(p, 1.6, 12, 22, spot -> {
+                    spot.getWorld().playSound(spot, Sound.ENTITY_PLAYER_ATTACK_STRONG, 1.2f, 0.6f);
+                    spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.8, 0), 25, 0.6, 0.5, 0.6, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(110, 230, 50), 1.6f));
+                    for (Player q : near(spot, 1.6)) { hurt(q, 3.5 * m); knock(q, spot, 0.6); }
+                });
+            }, delay);
+        }
+        unlock(34);
+    }
+
+    /** 毒霧彈（B 階段遠程）：低傷害，但緩速、致盲、視線搖晃。 */
+    private void hMist(Player target, double m) {
+        casting = true;
+        hNextMist = System.currentTimeMillis() + 7000 - 500L * hyTier;
+        BossVisual.act(troll, "rock");
+        troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_LLAMA_SPIT, 1.6f, 0.4f);
+        final int tier = hyTier;
+        strike(target, 2.6, 14, 22, spot -> {
+            spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.4f, 0.4f);
+            spot.getWorld().spawnParticle(Particle.CLOUD, spot.clone().add(0, 1, 0), 40, 1.3, 0.8, 1.3, 0.02);
+            for (Player q : near(spot, 2.6)) {
+                hurt(q, 1.2 * m);
+                q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 100, 1, false, true, true));
+                q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, 40 + 10 * tier, 0, false, false, true));
+                q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NAUSEA, 120, 0, false, false, true));
+            }
+        });
+        unlock(28);
+    }
+
+    /** 尾鞭橫掃（B 階段近戰）：低傷害、暈眩、重擊退。 */
+    private void hTail(double m) {
+        casting = true;
+        hNextTail = System.currentTimeMillis() + 6500 - 400L * hyTier;
+        BossVisual.act(troll, "slam");
+        final Location c = troll.getLocation().clone();
+        troll.getWorld().playSound(c, Sound.ENTITY_RAVAGER_ROAR, 1.4f, 0.7f);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 11.0, null), 16);
+        final int tier = hyTier;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (troll == null || troll.isDead()) return;
+            c.getWorld().spawnParticle(Particle.EXPLOSION, c, 4, 2.5, 0.2, 2.5, 0);
+            c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.7f);
+            for (Player q : near(c, 5.5)) {
+                hurt(q, 1.5 * m);
+                knock(q, c, 1.4);
+                Status.stun(plugin, q, 22 + 6 * tier + 6 * difficulty, "被尾巴橫掃");
+            }
+        }, 16L);
+        unlock(26);
+    }
+
+    private void hydraDeath(List<Player> in) {
+        long now = System.currentTimeMillis();
+        hydraStop();
+        for (Player p : in) {                   // 死亡後短暫無敵，並解除所有控制效果
+            PlayerData pd = plugin.data().get(p);
+            if (pd != null) pd.invulnUntilMs = Math.max(pd.invulnUntilMs, now + 8000);
+            p.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+            p.removePotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS);
+            p.removePotionEffect(org.bukkit.potion.PotionEffectType.NAUSEA);
+            p.sendMessage(Component.text("九顆頭顱無力垂下，瘴氣隨水面緩緩散去。", NamedTextColor.GRAY, net.kyori.adventure.text.format.TextDecoration.ITALIC));
+        }
+    }
+
     boolean setChances(Player p, int n) {
         if (!isInside(p) && !eliminated.contains(p.getUniqueId())) return false;
         chancesOf.put(p.getUniqueId(), Math.max(0, n));
@@ -1286,6 +1750,7 @@ public class DungeonService implements Listener {
     private void end(boolean abandoned) {
         if (ai != null) ai.cancel();
         if (flight != null) flight.cancel();
+        hydraStop();
         if (bar != null) {
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         }
@@ -1304,6 +1769,7 @@ public class DungeonService implements Listener {
             e.setDroppedExp(0);
             deathLoc = e.getEntity().getLocation().clone();
             List<Player> in = inside();
+            if (bossId.equals("hydra")) hydraDeath(in);
             if (ai != null) ai.cancel();
             if (flight != null) flight.cancel();
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
