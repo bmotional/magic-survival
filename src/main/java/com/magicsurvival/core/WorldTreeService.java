@@ -252,6 +252,19 @@ public final class WorldTreeService implements Listener {
         List<ActionButton> buttons = new ArrayList<>();
         List<DialogBody> body = new ArrayList<>();
         body.add(DialogBody.plainMessage(Component.text("世界之樹的根脈連著九個世界。走進哪一段記憶，由你決定。", NamedTextColor.GRAY), 300));
+        // 序章重玩：暫時換成全新角色從頭玩，結束後原本的角色完整還原
+        boolean prologue = plugin.story().cleared(d);
+        NamedTextColor pc = prologue ? NamedTextColor.AQUA : NamedTextColor.DARK_GRAY;
+        buttons.add(ActionButton.create(
+                Component.text("序章　承環之人（重玩）", pc),
+                Component.text("暫時換成全新角色，從頭體驗新手教學", pc).append(Component.newline())
+                        .append(Component.text("打完、回城詠唱離開或下線，原本的角色都會完整還原", NamedTextColor.GRAY)).append(Component.newline())
+                        .append(Component.text("重玩不給修為、寶石與任何物品", NamedTextColor.GRAY)),
+                200,
+                DialogAction.customClick((view, audience) -> {
+                    if (audience instanceof Player who) replayPrologue(who);
+                }, ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).build())));
+        body.add(DialogBody.plainMessage(Component.text("序章：可以重玩，會暫時換成全新角色，結束後還原。", NamedTextColor.GOLD), 300));
         for (Chapter c : CHAPTERS) {
             boolean cleared = d.storyCleared.contains(c.id());
             boolean open = cleared || unlocked(d, c);
@@ -279,6 +292,18 @@ public final class WorldTreeService implements Listener {
                         .build())
                 .type(DialogType.multiAction(buttons).columns(1).build()));
         p.showDialog(dialog);
+    }
+
+    private void replayPrologue(Player p) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null) return;
+        p.closeDialog();
+        if (!plugin.story().cleared(d)) {
+            p.sendMessage(Component.text("先完成序章才能重玩。", NamedTextColor.RED));
+            return;
+        }
+        if (!plugin.story().beginReplay(p))
+            p.sendMessage(Component.text("現在沒辦法重玩序章。", NamedTextColor.RED));
     }
 
     private void choose(Player p, Chapter c) {

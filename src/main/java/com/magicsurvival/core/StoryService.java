@@ -97,6 +97,7 @@ public final class StoryService implements Listener {
     private final NamespacedKey tagKey;
     private final Map<UUID, Run> runs = new HashMap<>();
     private final Set<UUID> tries = new HashSet<>();
+    private final Set<UUID> replays = new HashSet<>();   // 從世界之樹重玩序章（也算在 tries 裡）
     private final Map<UUID, Long> portalMsg = new HashMap<>();
     private final Set<UUID> pendingPortal = new HashSet<>();
     private final File tryDir;
@@ -496,7 +497,7 @@ public final class StoryService implements Listener {
             Long last = portalMsg.get(p.getUniqueId());
             if (last == null || now - last > 5000) {
                 portalMsg.put(p.getUniqueId(), now);
-                p.sendMessage(Component.text("你已經完成序章了。劇情章節在主城東南角的世界之樹傳送台。", NamedTextColor.GRAY));
+                p.sendMessage(Component.text("你已經完成序章了。劇情章節和序章重玩都在主城東南角的世界之樹傳送台。", NamedTextColor.GRAY));
             }
             return;
         }
@@ -840,8 +841,9 @@ public final class StoryService implements Listener {
         plugin.city().teleportToCity(p);
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1f);
         if (tries.contains(p.getUniqueId())) {
+            boolean replay = replays.contains(p.getUniqueId());
             restore(p, true);
-            p.showTitle(Title.title(Component.text("試玩完成", NamedTextColor.GOLD),
+            p.showTitle(Title.title(Component.text(replay ? "序章重玩完成" : "試玩完成", NamedTextColor.GOLD),
                     Component.text("角色已還原，不記錄通關", NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
             return;
@@ -863,7 +865,7 @@ public final class StoryService implements Listener {
         p.sendMessage(Component.text("序章完成！你拿到了旅者日誌，右鍵可以隨時查看提示。主城的人能幫你：", NamedTextColor.GOLD));
         String[][] rows = {
                 {"傳送使者（北側神殿）", "出城去野外、更換主修元素、領取傳送祭壇"},
-                {"世界之樹傳送台（東南角）", "選擇劇情章節：序章要先首殺任一白階首領"},
+                {"世界之樹傳送台（東南角）", "選擇劇情章節、重玩序章；第一章要先首殺任一白階首領"},
                 {"寶石商人（東側神殿）", "買技能寶石（主修的入門寶石也在這裡賣）"},
                 {"防具商人（東側神殿）", "買防具、維修防具"},
                 {"工藝石商人（東側神殿）", "買工藝石，改造裝備詞綴"},
@@ -915,7 +917,19 @@ public final class StoryService implements Listener {
     private File tryFile(UUID u) { return new File(tryDir, u + ".yml"); }
 
     /** /ms story try：把角色整個收起來，換成全新角色從傳送門前開始；結束時全部還原。 */
-    public boolean beginTry(Player p) {
+    public boolean beginTry(Player p) { return beginTry(p, false); }
+
+    /** 世界之樹重玩序章：一樣換成全新角色，但直接進序章；結束時還原，不記錄、不給任何東西。 */
+    public boolean beginReplay(Player p) {
+        if (!beginTry(p, true)) return false;
+        if (!safeStart(p) && !runs.containsKey(p.getUniqueId())) {
+            restore(p, true);
+            return false;
+        }
+        return true;
+    }
+
+    private boolean beginTry(Player p, boolean replay) {
         PlayerData d = plugin.data().get(p);
         if (d == null || tries.contains(p.getUniqueId()) || runs.containsKey(p.getUniqueId())) return false;
         if (plugin.death().blocked(p)) return false;
@@ -935,6 +949,7 @@ public final class StoryService implements Listener {
             return false;
         }
         tries.add(p.getUniqueId());
+        if (replay) replays.add(p.getUniqueId());
         plugin.city().cancelCast(p, null);
         String name = d.name;
         d.load(new YamlConfiguration());
@@ -945,6 +960,10 @@ public final class StoryService implements Listener {
         plugin.stats().fill(p);
         plugin.stats().sync(p, d);
         plugin.sidebar().update(p);
+        if (replay) {
+            p.sendMessage(Component.text("重玩序章：你暫時是全新角色。打完、按 Shift+F 回城詠唱離開，或下線，原本的角色都會完整還原。", NamedTextColor.LIGHT_PURPLE));
+            return true;
+        }
         p.sendMessage(Component.text("試玩模式：你現在是全新角色。打完序章、輸入 /ms story try exit，或下線，都會還原原本的角色（不記錄通關）。", NamedTextColor.LIGHT_PURPLE));
         sendToPortal(p);
         return true;
@@ -962,6 +981,7 @@ public final class StoryService implements Listener {
     private void restore(Player p, boolean back) {
         File f = tryFile(p.getUniqueId());
         tries.remove(p.getUniqueId());
+        boolean replay = replays.remove(p.getUniqueId());
         if (!f.exists()) return;
         YamlConfiguration snap = YamlConfiguration.loadConfiguration(f);
         PlayerData d = plugin.data().get(p);
@@ -981,11 +1001,13 @@ public final class StoryService implements Listener {
         if (!f.delete()) f.deleteOnExit();
         if (back) {
             World w = Bukkit.getWorld(snap.getString("_try.world", ""));
-            if (w != null && !w.getName().equals(plugin.cityBuilder().dungeonWorld() == null ? "" : plugin.cityBuilder().dungeonWorld().getName())) {
-                p.teleport(new Location(w, snap.getDouble("_try.x"), snap.getDouble("_try.y"), snap.getDouble("_try.z")));
+            Location was = w == null ? null : new Location(w, snap.getDouble("_try.x"), snap.getDouble("_try.y"), snap.getDouble("_try.z"));
+            if (was != null && plugin.worldTree().inScene(was)) plugin.worldTree().teleport(p);
+            else if (w != null && !w.getName().equals(plugin.cityBuilder().dungeonWorld() == null ? "" : plugin.cityBuilder().dungeonWorld().getName())) {
+                p.teleport(was);
             } else plugin.city().teleportToCity(p);
         }
-        p.sendMessage(Component.text("試玩結束，原本的角色已還原。", NamedTextColor.LIGHT_PURPLE));
+        p.sendMessage(Component.text(replay ? "序章重玩結束，原本的角色已還原。" : "試玩結束，原本的角色已還原。", NamedTextColor.LIGHT_PURPLE));
     }
 
     // ------------------------------------------------------------ 互動
