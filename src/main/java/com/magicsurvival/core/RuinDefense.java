@@ -112,9 +112,21 @@ final class RuinDefense extends RuinRun {
         return it;
     }
 
-    private void takeTool(Player p) {
+    private void takeTool(Player p) { takeTool(plugin, p); }
+
+    /** 收走身上（含副手、游標）所有聖火守護之杖。 */
+    static void takeTool(MagicSurvivalPlugin plugin, Player p) {
         ItemStack[] c = p.getInventory().getContents();
         for (int i = 0; i < c.length; i++) if (isTool(plugin, c[i])) p.getInventory().setItem(i, null);
+        if (isTool(plugin, p.getItemOnCursor())) p.setItemOnCursor(null);
+    }
+
+    /** 不在這一場的人看不到這一場的血條。 */
+    @Override
+    void hideBars(Player p) {
+        if (bar != null) p.hideBossBar(bar);
+        viewers.remove(p.getUniqueId());
+        if (boss != null) boss.hide(p);
     }
 
     // ------------------------------------------------------------ 地圖

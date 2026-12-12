@@ -155,6 +155,12 @@ final class RuinBoss {
 
     private double unit() { return 5.0 * run.dmgMult(); }
 
+    /** 離開副本的人：收起血條（之後也不會再顯示給他）。 */
+    void hide(Player p) {
+        if (bar != null) p.hideBossBar(bar);
+        viewers.remove(p.getUniqueId());
+    }
+
     void stop() {
         stopped = true;
         if (bar != null) {

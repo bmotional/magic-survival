@@ -1388,6 +1388,11 @@ final class RuinCastle extends RuinRun {
     }
 
     @Override
+    void hideBars(Player p) {
+        if (boss != null) boss.hide(p);
+    }
+
+    @Override
     void onFinish() {
         stopRoomTask();
         if (boss != null) boss.stop();

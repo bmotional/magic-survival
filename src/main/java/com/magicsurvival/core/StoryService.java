@@ -211,6 +211,7 @@ public final class StoryService implements Listener {
         while (used.contains(slot)) slot++;
         Run r = new Run(p.getUniqueId(), slot, w);
         runs.put(p.getUniqueId(), r);
+        plugin.guard().mark(p, "story");
         for (int cx = (X0 - 16) >> 4; cx <= (X0 + 16) >> 4; cx++)
             for (int cz = (r.bz(-8)) >> 4; cz <= (r.bz(100)) >> 4; cz++) w.addPluginChunkTicket(cx, cz, plugin);
         build(r);
@@ -248,6 +249,8 @@ public final class StoryService implements Listener {
     /** 結束副本（離開、下線、通關都走這裡）。不動玩家位置。 */
     private void end(Run r) {
         runs.remove(r.who);
+        Player who = Bukkit.getPlayer(r.who);
+        if (who != null) plugin.guard().clean(who);       // 章節裡的定身、負面效果不帶出去
         for (Entity e : r.stuff) if (e.isValid()) e.remove();
         for (Zombie z : r.wraiths) if (z.isValid()) z.remove();
         if (r.guardian != null && r.guardian.isValid()) r.guardian.remove();

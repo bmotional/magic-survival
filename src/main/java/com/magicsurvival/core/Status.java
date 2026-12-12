@@ -66,6 +66,12 @@ public final class Status {
         return v != null && v[1] > System.currentTimeMillis() ? v[0] : 1.0;
     }
 
+    /** 離開副本：解除定身狀態與之後的免疫時間（藥水由 InstanceGuard 一起清）。 */
+    public static void releaseHold(Player p) {
+        STUN_UNTIL.remove(p.getUniqueId());
+        IMMUNE_UNTIL.remove(p.getUniqueId());
+    }
+
     /** 清除首領戰附加的沉默與易傷（首領死亡、離開副本時）。 */
     public static void clearBossEffects(Player p) {
         SILENT_UNTIL.remove(p.getUniqueId());

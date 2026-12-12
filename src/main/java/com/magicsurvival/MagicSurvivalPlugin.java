@@ -86,6 +86,9 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         story = new com.magicsurvival.core.StoryService(this);
         Bukkit.getPluginManager().registerEvents(story, this);
         story.start();
+        // 副本限定效果的總清除與保險（任何方式離開副本都清掉，登入、重生、換世界時再檢查一次）
+        guard = new com.magicsurvival.core.InstanceGuard(this);
+        Bukkit.getPluginManager().registerEvents(guard, this);
 
         Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
@@ -231,6 +234,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.GuideService guide() { return guide; }
     public SidebarService sidebar() { return sidebar; }
     public com.magicsurvival.core.StoryService story() { return story; }
+    private com.magicsurvival.core.InstanceGuard guard;
+    public com.magicsurvival.core.InstanceGuard guard() { return guard; }
     public com.magicsurvival.core.BackupService backup() { return backup; }
     public com.magicsurvival.core.PregenService pregen() { return pregen; }
     public com.magicsurvival.core.MinimapService minimap() { return minimap; }

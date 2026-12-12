@@ -92,6 +92,9 @@ abstract class RuinRun {
 
     boolean onBlockClick(Player p, Block bl) { return false; }
 
+    /** 收起這一場給這位玩家看的血條（離開副本時）。 */
+    void hideBars(Player p) { }
+
     // ------------------------------------------------------------ 共通
 
     boolean member(Player p) { return origin.containsKey(p.getUniqueId()); }
@@ -133,6 +136,7 @@ abstract class RuinRun {
             chances.put(u, RuinService.CHANCES[diff]);
             if (!svc.hasCleared(u, b.id)) firstClear.add(u);
             svc.setCooldown(b.id, u);
+            plugin.guard().mark(p, "ruin");
             PlayerData d = plugin.data().get(p);
             if (d != null) {
                 d.clearBless();
@@ -440,14 +444,10 @@ abstract class RuinRun {
         else if (active().isEmpty()) finish(false, "全隊都被淘汰", false);
     }
 
+    /** 離開這一場（任何路線）：清掉祝福、夜空、血條、塔防之杖、首領狀態與副本負面效果。 */
     void cleanPlayer(Player p) {
-        PlayerData d = plugin.data().get(p);
-        if (d != null) {
-            d.clearBless();
-            Auras.applyMove(p, d);
-        }
-        Status.clearBossEffects(p);
-        p.setFireTicks(0);
+        hideBars(p);
+        plugin.guard().clean(p);
         p.setFallDistance(0);
         blessed.remove(p.getUniqueId());
         offers.remove(p.getUniqueId());
@@ -475,21 +475,44 @@ abstract class RuinRun {
         }
         long delay = now ? 0 : (success ? 160L : 60L);
         if (!now && success) for (Player p : ps) p.sendMessage(Component.text("8 秒後送你回到進來的地方。", NamedTextColor.GRAY));
-        Runnable back = () -> {
+        // 等待送回的這段時間，這一場仍然算「在副本裡」（RuinService 等 origin 清空才移除），
+        // 伺服器在這段時間關閉的話，shutdown 會直接執行 sendHome。
+        pendingNow = now;
+        if (delay == 0) sendHome(); else Bukkit.getScheduler().runTaskLater(plugin, this::sendHome, delay);
+        svc.save();
+    }
+
+    private boolean pendingNow;
+    private boolean sentHome;
+
+    /** 關服時：不排程、馬上送回並清掉方塊。 */
+    void sendHomeNow() {
+        pendingNow = true;
+        sendHome();
+    }
+
+    /** 結束後把還在名單上的人清乾淨並送回進來的地方（只會做一次）。 */
+    void sendHome() {
+        if (sentHome) return;
+        sentHome = true;
+        try {
             for (UUID u : new ArrayList<>(origin.keySet())) {
                 Player p = Bukkit.getPlayer(u);
                 Location o = origin.get(u);
                 if (p == null) continue;
-                cleanPlayer(p);
-                if (p.getWorld().equals(w)) {
-                    if (o != null) p.teleport(o); else plugin.city().teleportToCity(p);
+                try {
+                    cleanPlayer(p);
+                    if (p.getWorld().equals(w)) {
+                        if (o != null) p.teleport(o); else plugin.city().teleportToCity(p);
+                    }
+                } catch (Throwable ex) {
+                    plugin.getLogger().warning("一般副本送回 " + p.getName() + " 失敗：" + ex);
                 }
             }
+        } finally {
             origin.clear();
-            clearBoxes(now);
-        };
-        if (delay == 0) back.run(); else Bukkit.getScheduler().runTaskLater(plugin, back, delay);
-        svc.save();
+            clearBoxes(pendingNow);
+        }
     }
 
     void onFinish() { }

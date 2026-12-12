@@ -38,7 +38,6 @@ import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
@@ -422,7 +421,7 @@ public class RuinService implements Listener {
         if ((e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) && RuinDefense.isTool(plugin, e.getItem())) {
             RuinRun r = runOf(p);
             e.setCancelled(true);
-            if (r instanceof RuinDefense d) d.openShop(p);
+            if (r instanceof RuinDefense d && !d.over) d.openShop(p);
             return;
         }
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
@@ -430,7 +429,7 @@ public class RuinService implements Listener {
         if (b == null) return;
         if (b.getWorld().getName().equals(CityBuilder.DUNGEON_WORLD)) {
             RuinRun r = runOf(p);
-            if (r != null && r.onBlockClick(p, b)) e.setCancelled(true);
+            if (r != null && (r.over || r.onBlockClick(p, b))) e.setCancelled(true);
             return;
         }
         if (b.getType() != Material.LECTERN) return;
@@ -588,6 +587,14 @@ public class RuinService implements Listener {
         return null;
     }
 
+    /** 還是某一場一般副本的成員（含通關後等待送回的 8 秒）。 */
+    public boolean inRun(Player p) { return runOf(p) != null; }
+
+    /** 收起所有一般副本給這位玩家看的血條。 */
+    public void hideBars(Player p) {
+        for (RuinRun r : runs) r.hideBars(p);
+    }
+
     private RuinRun runOfMob(UUID u) {
         for (RuinRun r : runs) if (r.has(u)) return r;
         return null;
@@ -595,7 +602,8 @@ public class RuinService implements Listener {
 
     private void tick() {
         for (RuinRun r : new ArrayList<>(runs)) {
-            if (r.over) { runs.remove(r); continue; }
+            // 結束的場次等名單清空（人都送回去了）才移除，等待送回的那幾秒仍然算在副本裡
+            if (r.over) { if (r.origin.isEmpty()) runs.remove(r); continue; }
             try {
                 r.tick();
             } catch (Throwable ex) {
@@ -630,7 +638,10 @@ public class RuinService implements Listener {
     }
 
     public void shutdown() {
-        for (RuinRun r : new ArrayList<>(runs)) r.finish(false, "伺服器關閉", true);
+        for (RuinRun r : new ArrayList<>(runs)) {
+            if (r.over) r.sendHomeNow();     // 已經結束、還在等送回的：馬上送
+            else r.finish(false, "伺服器關閉", true);
+        }
         runs.clear();
         save();
     }
@@ -658,17 +669,7 @@ public class RuinService implements Listener {
         if (r != null) r.leave(e.getPlayer(), "離線");
     }
 
-    @EventHandler
-    public void onJoin(PlayerJoinEvent e) {
-        Player p = e.getPlayer();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || !p.getWorld().getName().equals(CityBuilder.DUNGEON_WORLD)) return;
-            if (runOf(p) != null || plugin.dungeon().involved(p)) return;
-            if (p.getLocation().getX() < 90_000) return;      // 首領副本的競技場由首領副本自己處理
-            plugin.city().teleportToCity(p);
-            p.sendMessage(Component.text("你離線時一般副本已經結束，送你回主城。", NamedTextColor.GRAY));
-        }, 20L);
-    }
+    // 登入時還留在副本世界的人：改由 InstanceGuard 統一處理（含首領競技場、劇情聖所，並清掉副本效果）。
 
     @EventHandler(ignoreCancelled = true)
     public void onShopClick(InventoryClickEvent e) {

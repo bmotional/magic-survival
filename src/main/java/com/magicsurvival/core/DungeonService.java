@@ -127,6 +127,16 @@ public class DungeonService implements Listener {
         p.resetPlayerWeather();
     }
 
+    /** 離開副本：還原首領戰改過的時間與天氣（沒改過就不動，免得蓋掉生態域的天氣）。 */
+    public void clearEnv(Player p) {
+        if (envSet.remove(p.getUniqueId())) resetEnv(p);
+    }
+
+    /** 離開副本：收起所有首領戰的血條。 */
+    public void hideBars(Player p) {
+        for (Run r : runs) if (r.bar != null) p.hideBossBar(r.bar);
+    }
+
     /** 是否有任何一場副本正在打。 */
     public boolean active() {
         for (Run r : runs) if (r.active()) return true;
@@ -238,7 +248,15 @@ public class DungeonService implements Listener {
     }
 
     public void shutdown() {
-        for (Run r : new ArrayList<>(runs)) r.end(true);
+        for (Run r : new ArrayList<>(runs)) {
+            // 關服前把還在名單上的人清乾淨、送回進來的地方（不消耗要塞小屋）
+            for (java.util.UUID id : new ArrayList<>(r.origin.keySet())) {
+                Player q = Bukkit.getPlayer(id);
+                if (q == null) continue;
+                try { r.sendBack(q); } catch (Throwable ex) { plugin.getLogger().warning("首領戰送回 " + q.getName() + " 失敗：" + ex); }
+            }
+            r.end(true);
+        }
     }
 
     @EventHandler
@@ -397,6 +415,7 @@ public class DungeonService implements Listener {
                 outSince.remove(id);
                 if (q != null && q.isOnline()) {
                     if (bar != null) q.hideBossBar(bar);
+                    plugin.guard().clean(q);        // 被傳出競技場：副本效果一起清掉
                     left.add(q);
                 }
             }
@@ -512,7 +531,7 @@ public class DungeonService implements Listener {
         for (java.util.UUID id : new ArrayList<>(origin.keySet())) {
             Player q = Bukkit.getPlayer(id);
             if (q != null) {
-                if (physicallyIn(q.getLocation())) sendBack(q); else origin.remove(id);
+                if (physicallyIn(q.getLocation())) sendBack(q); else { origin.remove(id); plugin.guard().clean(q); }
             }
         }
         origin.clear();
@@ -575,6 +594,8 @@ public class DungeonService implements Listener {
         p.setFireTicks(0);
         resetEnv(p);
         envSet.remove(p.getUniqueId());
+        if (bar != null) p.hideBossBar(bar);
+        plugin.guard().clean(p);
         if (o != null) p.teleport(o);
         else plugin.city().teleportToCity(p);
     }
@@ -601,6 +622,7 @@ public class DungeonService implements Listener {
         for (Player p : party) {
             plugin.city().cancelCast(p, null);
             origin.put(p.getUniqueId(), p.getLocation().clone());
+            plugin.guard().mark(p, "boss");
             p.teleport(center.clone().add(0, 0.2, half - 3).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
             applyEnv(p, bossId);
             p.sendMessage(Component.text(spec().intro(), NamedTextColor.DARK_RED));
