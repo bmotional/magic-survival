@@ -50,7 +50,9 @@ public class PlayerData {
             CURSE_GOLD = 2.8 / 60, CURSE_STONE = 3.6 / 60;
     /** 高階魔法石要詛咒這個等級以上才會掉（原本 3 級，換算成新級數 23）。 */
     public static final int CURSE_HIGH_STONE = 23;
-    public static double curseResist(int lv) { return CURSE_RESIST * lv; }
+    /** 詛咒壓抗性只算到這一級，之後只加怪物強度與獎勵。 */
+    public static final int CURSE_RESIST_STOP = 80;
+    public static double curseResist(int lv) { return CURSE_RESIST * Math.min(lv, CURSE_RESIST_STOP); }
     /** 詛咒等級上限：每個首領首殺 +1 級（不含 NPC 任務）。 */
     public int curseCap() { return Math.min(CURSE_MAX, bossXp); }
     /** 實際生效的詛咒等級。 */
@@ -146,8 +148,9 @@ public class PlayerData {
     }
     /** 抗性乘區：和減傷不同乘區，相乘計算。 */
     public double resistMult(String type) { return 1.0 - resist(type); }
-    /** 野外怪的詛咒會壓低抗性：先算裝備抗性（上限 75%），再扣詛咒點數，最低 −100%。 */
+    /** 野外怪的詛咒會壓低元素與毒抗性（物理不受影響）：先算裝備抗性（上限 75%），再扣詛咒點數，最低 −100%。 */
     public double resistMult(String type, double curseMinus) {
+        if ("physical".equals(type)) curseMinus = 0;
         return 1.0 - Math.max(-1.0, resist(type) - curseMinus);
     }
     public double takenMult() { return Math.max(TAKEN_FLOOR, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult()); }

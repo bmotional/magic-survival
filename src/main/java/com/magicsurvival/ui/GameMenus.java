@@ -333,11 +333,11 @@ public class GameMenus implements Listener {
         int lv = d.curseSel();
         int cap = d.curseCap();
         List<Component> lines = new ArrayList<>();
-        lines.add(t("詛咒：你打野外魔物變弱、被野外魔物打變痛、抗性降低，換來更多金幣與魔法石。首領、副本、靈界、PvP 不受影響。", NamedTextColor.GRAY));
+        lines.add(t("詛咒：你打野外魔物變弱、被野外魔物打變痛、元素與毒抗性降低，換來更多金幣與魔法石。首領、副本、靈界、PvP 不受影響。", NamedTextColor.GRAY));
         lines.add(t("目前：" + (lv > 0 ? lv + " 級「" + PlayerData.curseName(lv) + "」" : "關閉") + "　上限：" + cap + " 級（每個首領首殺 +1 級，最高 " + PlayerData.CURSE_MAX + "）", NamedTextColor.LIGHT_PURPLE));
-        lines.add(t("每級：怪物強度約 +1.3%、受到的傷害 +1.6%、抗性每 3 級 −2 點；金幣 +4.7%、魔法石 +6%。高階魔法石要 " + PlayerData.CURSE_HIGH_STONE + " 級以上。", NamedTextColor.GRAY));
+        lines.add(t("每級：怪物強度約 +1.3%、受到的傷害 +1.6%、元素與毒抗性每 3 級 −2 點（到 " + PlayerData.CURSE_RESIST_STOP + " 級為止，物理抗性不受影響）；金幣 +4.7%、魔法石 +6%。高階魔法石要 " + PlayerData.CURSE_HIGH_STONE + " 級以上。", NamedTextColor.GRAY));
         if (lv > 0) {
-            lines.add(t("現在：輸出 ×" + fmt(1.0 / (1 + PlayerData.CURSE_OUT * lv)) + "、受傷 +" + Math.round(PlayerData.CURSE_TAKEN * 100 * lv) + "%、抗性 −" + Math.round(PlayerData.curseResist(lv) * 100)
+            lines.add(t("現在：輸出 ×" + fmt(1.0 / (1 + PlayerData.CURSE_OUT * lv)) + "、受傷 +" + Math.round(PlayerData.CURSE_TAKEN * 100 * lv) + "%、元素與毒抗性 −" + Math.round(PlayerData.curseResist(lv) * 100)
                     + "　金幣 ×" + fmt(1 + PlayerData.CURSE_GOLD * lv) + "、魔法石 ×" + fmt(1 + PlayerData.CURSE_STONE * lv), NamedTextColor.YELLOW));
         }
         if (!city) lines.add(t("要回到主城才能調整。", NamedTextColor.RED));
