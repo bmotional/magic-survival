@@ -299,9 +299,10 @@ public final class WorldTreeService implements Listener {
 
     private void ensureCityLabel(World city) {
         if (cityLabel != null && cityLabel.isValid()) return;
-        Location at = new Location(city, CityPlan.TREE_PAD_X + 0.5, CityPlan.FLOOR + 6.6, CityPlan.TREE_PAD_Z + 0.5);
+        // 放在傳送台面向廣場的那個角、樹冠外，站在地上平視就看得到（原本在樹冠上方，要飛起來才看得到）
+        Location at = new Location(city, CityPlan.TREE_PAD_X - 3.0, CityPlan.FLOOR + 2.3, CityPlan.TREE_PAD_Z - 3.0);
         if (!at.isChunkLoaded()) return;
-        cityLabel = label(at, Component.text("世界之樹", NamedTextColor.GREEN, TextDecoration.BOLD)
+        cityLabel = label(at, Component.text("世界之樹傳送點", NamedTextColor.GREEN, TextDecoration.BOLD)
                 .append(Component.newline()).append(Component.text("劇情章節（序章通關後）", NamedTextColor.GRAY)));
     }
 
