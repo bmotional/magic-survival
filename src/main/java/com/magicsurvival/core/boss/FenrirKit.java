@@ -29,15 +29,17 @@ final class FenrirKit extends BossKit {
 
     FenrirKit(BossArena a) { super(a); }
 
-    private double leashR() { return phase == 0 ? 16 : phase == 1 ? 30 : 0; }
+    /** 鎖鏈長度從巨岩邊緣算起：16 格、30 格、斷了。 */
+    private double leashR() { return phase == 0 ? ROCK + 16 : phase == 1 ? ROCK + 30 : 0; }
 
     @Override public void start() {
         long now = System.currentTimeMillis();
         nMelee = now + 2500; nJaw = now + 9000; nChain = now + 14000; nHowl = now + 20000; nHunt = now;
-        a.leash(16);
+        a.leash(leashR());
         Location c = a.center();
         double ang = Math.toRadians(-90 + 22.5);
-        Location st = a.groundNear(c.clone().add(Math.cos(ang) * 13, 0, Math.sin(ang) * 13), 0, 0.1);
+        double r0 = ROCK + a.bodyRadius() + 4;
+        Location st = a.groundNear(c.clone().add(Math.cos(ang) * r0, 0, Math.sin(ang) * r0), 0, 0.1);
         if (st != null) a.place(st);
     }
 
@@ -131,7 +133,7 @@ final class FenrirKit extends BossKit {
         a.hold(true);
         Location c = a.center();
         Location b = bossLoc();
-        double R = Math.max(ROCK + 2, Math.min(leashR(), dxz(b, c)));
+        double R = Math.max(ROCK + a.bodyRadius() + 1, Math.min(leashR(), dxz(b, c)));
         double ang0 = Math.atan2(b.getZ() - c.getZ(), b.getX() - c.getX());
         int side = rnd.nextBoolean() ? 1 : -1;
         sound(b, Sound.ITEM_ARMOR_EQUIP_CHAIN, 2f, 0.5f);
