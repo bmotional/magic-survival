@@ -35,6 +35,11 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.WildService wild;
     private com.magicsurvival.core.ArmorService armor;
     private com.magicsurvival.core.GuideService guide;
+    private com.magicsurvival.core.BackupService backup;
+    private com.magicsurvival.core.PregenService pregen;
+    private com.magicsurvival.core.MinimapService minimap;
+    private com.magicsurvival.core.EndService end;
+    private com.magicsurvival.ui.BarterMenu barter;
 
     @Override
     public void onEnable() {
@@ -119,6 +124,19 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
 
         cityBuilder.start();
 
+        // 封測前：世界備份、預先生成、小地圖、移除終界龍、黃金交易品
+        barter = new com.magicsurvival.ui.BarterMenu(this);
+        backup = new com.magicsurvival.core.BackupService(this);
+        backup.start();
+        pregen = new com.magicsurvival.core.PregenService(this);
+        pregen.start();
+        minimap = new com.magicsurvival.core.MinimapService(this);
+        Bukkit.getPluginManager().registerEvents(minimap, this);
+        minimap.start();
+        end = new com.magicsurvival.core.EndService(this);
+        Bukkit.getPluginManager().registerEvents(end, this);
+        end.start();
+
         // 支援 /reload：已在線的玩家重新建立資料
         for (Player p : Bukkit.getOnlinePlayers()) setupPlayer(p);
         getLogger().info("MagicSurvival 已啟用。");
@@ -131,6 +149,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         if (ruins != null) ruins.shutdown();
         if (testKit != null) testKit.shutdown();
         if (death != null) death.shutdown();
+        if (pregen != null) pregen.shutdown();
         if (data != null) data.saveAll();
     }
 
@@ -180,4 +199,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.GearService gear() { return gear; }
     public com.magicsurvival.core.GuideService guide() { return guide; }
     public SidebarService sidebar() { return sidebar; }
+    public com.magicsurvival.core.BackupService backup() { return backup; }
+    public com.magicsurvival.core.PregenService pregen() { return pregen; }
+    public com.magicsurvival.core.MinimapService minimap() { return minimap; }
+    public com.magicsurvival.ui.BarterMenu barter() { return barter; }
 }

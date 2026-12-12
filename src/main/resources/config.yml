@@ -22,3 +22,23 @@ return-cast-seconds: 5
 hud-orb: true
 # 圓球左緣離畫面中央的距離（遊戲介面像素）。數字越大越靠近畫面左邊。玩家可用 /hud x <數字> 自己調。
 hud-x: 190
+
+# 世界備份：開著的時候每隔幾小時備份一次（開服前的那份由 start.bat 的自動更新做），新舊合計只留最新幾份。
+# 檔案在伺服器資料夾的 backups\ 裡。
+backup:
+  enabled: true
+  interval-hours: 6
+  keep: 10
+
+# 預先生成：新世界第一次開服時，把出生點周圍這個半徑（格）的地形先生成好，要塞也會一起放好。
+pregen:
+  enabled: true
+  radius: 1500
+
+# 小地圖：副手小地圖＋第 9 格大地圖。mini-id / big-id 是自動建立的地圖編號，不要改。
+minimap:
+  enabled: true
+
+# 終界：移除終界龍（出口傳送門、龍蛋、第一個折躍門直接出現）。
+end:
+  remove-dragon: true

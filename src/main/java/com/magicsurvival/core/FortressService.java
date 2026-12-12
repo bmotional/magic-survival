@@ -570,6 +570,17 @@ public class FortressService implements Listener {
         return out;
     }
 
+    /** 小地圖用：某個世界裡還能挑戰的要塞（位置與階級）。已消耗的不算，所有玩家的小地圖會同時拿掉。 */
+    public record Mark(double x, double z, String tier) {}
+
+    public List<Mark> activeMarks(World w) {
+        List<Mark> out = new ArrayList<>();
+        for (Fort f : forts.values()) {
+            if (f.active && f.base.getWorld() != null && f.base.getWorld().equals(w)) out.add(new Mark(f.base.getX(), f.base.getZ(), f.tier));
+        }
+        return out;
+    }
+
     public List<String> list() {
         List<String> out = new ArrayList<>();
         int used = 0;

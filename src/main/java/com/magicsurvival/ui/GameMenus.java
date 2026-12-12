@@ -323,6 +323,7 @@ public class GameMenus implements Listener {
         }
         bs.add(btn(p, "防具與工藝石 ▶", NamedTextColor.GOLD, "買防具底子、工藝石頭，維修裝備", 200, who -> openArmorShop(who)));
         bs.add(btn(p, "魔法石兌換 ▶", NamedTextColor.AQUA, "初階、中階、高階魔法石互相兌換（雙向，收金幣手續費）", 200, who -> openExchange(who)));
+        bs.add(btn(p, "黃金交易品 ▶", NamedTextColor.YELLOW, "以前跟豬布林換的東西，改用金錠在這裡買", 200, who -> plugin.barter().open(who, () -> openMerchant(who))));
         show(p, Component.text("寶石商人", NamedTextColor.GOLD), lines, bs, 2, null);
     }
 

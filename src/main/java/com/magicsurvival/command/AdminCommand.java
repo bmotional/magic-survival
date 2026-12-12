@@ -23,7 +23,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "bossoffset", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "testkit", "report", "fort",
-            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin");
+            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin", "backup", "pregen");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -329,6 +329,31 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     while (from > 0 && !lines.get(from).contains("戰後報告：")) from--;
                     for (int i = Math.max(0, from); i < lines.size(); i++) msg(s, lines.get(i), NamedTextColor.GRAY);
                 } catch (java.io.IOException ex) { msg(s, "讀不到報告：" + ex.getMessage(), NamedTextColor.RED); }
+            }
+            case "backup" -> {
+                String sub = a.length > 1 ? a[1].toLowerCase() : "status";
+                if (sub.equals("now")) {
+                    boolean ok = plugin.backup().run(s);
+                    msg(s, ok ? "開始備份（世界存檔＋外掛資料），完成會公告。" : "上一次備份還在進行中。", ok ? NamedTextColor.YELLOW : NamedTextColor.RED);
+                } else {
+                    for (String line : plugin.backup().status()) msg(s, line, NamedTextColor.YELLOW);
+                    msg(s, "/ms backup now：立刻備份一次", NamedTextColor.GRAY);
+                }
+                return true;
+            }
+            case "pregen" -> {
+                String sub = a.length > 1 ? a[1].toLowerCase() : "status";
+                switch (sub) {
+                    case "start" -> msg(s, plugin.pregen().begin(false), NamedTextColor.YELLOW);
+                    case "restart" -> msg(s, plugin.pregen().begin(true), NamedTextColor.YELLOW);
+                    case "pause" -> msg(s, plugin.pregen().pause(true), NamedTextColor.YELLOW);
+                    case "resume" -> msg(s, plugin.pregen().pause(false), NamedTextColor.YELLOW);
+                    default -> {
+                        for (String line : plugin.pregen().status()) msg(s, line, NamedTextColor.YELLOW);
+                        msg(s, "/ms pregen start｜restart｜pause｜resume", NamedTextColor.GRAY);
+                    }
+                }
+                return true;
             }
             case "fort" -> {
                 String sub = a.length > 1 ? a[1].toLowerCase() : "place";   // place [troll|minotaur]
