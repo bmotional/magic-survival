@@ -16,7 +16,8 @@ K = 8                      # 超取樣倍率
 W = S * K
 
 COL = {"fire": (255, 130, 40), "atk": (255, 90, 70), "life": (110, 230, 120), "cast": (90, 170, 255), "move": (190, 130, 255),
-       "ice": (110, 200, 255), "storm": (255, 225, 90), "earth": (200, 150, 90)}
+       "ice": (110, 200, 255), "storm": (255, 225, 90), "earth": (200, 150, 90),
+       "poison": (130, 225, 80), "summon": (205, 125, 255)}
 
 
 def pt(x, y):
@@ -300,6 +301,122 @@ ICONS = {
 }
 
 
+# ---- 第三批（六種元素全開，2026-12-13） ----
+def i_frost_glide(d):
+    ln(d, [(8, 46), (40, 46), (56, 34)], 2.6)
+    for x in (12, 22, 32):
+        ln(d, [(x, 54), (x + 6, 50)], 1.6)
+    star(d, (44, 18), 9, 4, 6, 2.0)
+
+
+def i_ice_prison(d):
+    poly(d, [(16, 56), (16, 18), (32, 8), (48, 18), (48, 56)], 2.4)
+    for x in (24, 32, 40):
+        ln(d, [(x, 16), (x, 56)], 1.6)
+    ln(d, [(16, 36), (48, 36)], 1.6)
+
+
+def i_frost_aura(d):
+    circle(d, (32, 32), 24, 1.8)
+    star(d, (32, 32), 12, 5, 6, 2.2)
+
+
+def i_thunderstorm(d):
+    arc(d, (24, 20), 10, 150, 360, 2.4); arc(d, (40, 18), 12, 180, 30, 2.4)
+    ln(d, [(14, 26), (52, 26)], 2.2)
+    for x in (20, 34, 46):
+        ln(d, [(x, 30), (x - 4, 42), (x + 2, 42), (x - 3, 56)], 2.2)
+
+
+def i_earth_charge(d):
+    poly(d, [(14, 20), (38, 20), (50, 32), (38, 44), (14, 44)], 2.6)
+    ln(d, [(4, 26), (10, 26)], 2.0); ln(d, [(2, 38), (10, 38)], 2.0)
+    for x, y in ((52, 50), (58, 44), (46, 56)):
+        circle(d, (x, y), 2.0, 1.6)
+
+
+def i_earthquake(d):
+    ln(d, [(4, 44), (60, 44)], 2.4)
+    ln(d, [(32, 44), (28, 52), (34, 56), (30, 62)], 2.0)
+    for r in (8, 14, 20):
+        arc(d, (32, 44), r, 200, 340, 1.8)
+
+
+def i_venom_bolt(d):
+    drop(d, 38, 30, 12)
+    ln(d, [(4, 40), (20, 36)], 2.0); ln(d, [(6, 50), (22, 44)], 2.0)
+
+
+def i_toxic_cloud(d):
+    arc(d, (22, 30), 12, 120, 300, 2.4); arc(d, (36, 24), 14, 180, 360, 2.4); arc(d, (46, 34), 10, 240, 90, 2.4)
+    ln(d, [(14, 42), (54, 42)], 2.2)
+    for x in (22, 34, 46):
+        circle(d, (x, 52), 2.2, 1.6)
+
+
+def i_corrosion(d):
+    poly(d, [(12, 40), (52, 40), (46, 56), (18, 56)], 2.2)
+    for x, y in ((24, 24), (36, 16), (44, 28)):
+        drop(d, x, y, 5)
+
+
+def i_plague(d):
+    circle(d, (32, 32), 8, 2.2)
+    for a in range(0, 360, 60):
+        x = 32 + 20 * math.cos(math.radians(a)); y = 32 + 20 * math.sin(math.radians(a))
+        circle(d, (x, y), 4, 1.8)
+        ln(d, [(32 + 9 * math.cos(math.radians(a)), 32 + 9 * math.sin(math.radians(a))), (32 + 15 * math.cos(math.radians(a)), 32 + 15 * math.sin(math.radians(a)))], 1.4)
+
+
+def i_venom_aura(d):
+    circle(d, (32, 32), 24, 1.8)
+    drop(d, 32, 34, 10)
+
+
+def i_summon_imp(d):
+    circle(d, (32, 34), 12, 2.4)
+    poly(d, [(22, 26), (18, 10), (28, 22)], 2.0, close=False); poly(d, [(42, 26), (46, 10), (36, 22)], 2.0, close=False)
+    flame(d, 32, 62, 12, 5)
+
+
+def i_summon_wolf(d):
+    poly(d, [(12, 50), (16, 22), (24, 32), (40, 32), (48, 22), (52, 50), (32, 58)], 2.4)
+    circle(d, (25, 42), 2.0, 1.6); circle(d, (39, 42), 2.0, 1.6)
+
+
+def i_summon_spider(d):
+    circle(d, (32, 34), 9, 2.4)
+    for s_ in (-1, 1):
+        for k, a in enumerate((20, 0, -20, -40)):
+            ln(d, [(32 + s_ * 8, 34 - k * 3 + 4), (32 + s_ * 20, 30 - a * 0.4), (32 + s_ * 26, 44 - k * 6)], 1.6)
+
+
+def i_summon_stormbird(d):
+    poly(d, [(8, 30), (32, 22), (56, 30), (40, 34), (32, 46), (24, 34)], 2.2)
+    ln(d, [(30, 48), (26, 56), (32, 56), (28, 62)], 2.0)
+
+
+def i_summon_golem(d):
+    poly(d, [(18, 18), (46, 18), (50, 46), (14, 46)], 2.4)
+    poly(d, [(24, 8), (40, 8), (40, 18), (24, 18)], 2.0)
+    ln(d, [(20, 46), (20, 58)], 2.4); ln(d, [(44, 46), (44, 58)], 2.4)
+
+
+def i_command(d):
+    poly(d, [(10, 26), (28, 26), (48, 12), (48, 52), (28, 38), (10, 38)], 2.4)
+    arc(d, (48, 32), 10, 300, 60, 1.8)
+
+
+ICONS_NEW = {
+    "frost_glide": ("ice", i_frost_glide), "ice_prison": ("ice", i_ice_prison), "frost_aura": ("ice", i_frost_aura),
+    "thunderstorm": ("storm", i_thunderstorm), "earth_charge": ("earth", i_earth_charge), "earthquake": ("earth", i_earthquake),
+    "venom_bolt": ("poison", i_venom_bolt), "toxic_cloud": ("poison", i_toxic_cloud), "corrosion": ("poison", i_corrosion),
+    "plague": ("poison", i_plague), "venom_aura": ("poison", i_venom_aura),
+    "summon_imp": ("summon", i_summon_imp), "summon_wolf": ("summon", i_summon_wolf), "summon_spider": ("summon", i_summon_spider),
+    "summon_stormbird": ("summon", i_summon_stormbird), "summon_golem": ("summon", i_summon_golem), "command": ("summon", i_command),
+}
+
+
 def render(cat, fn):
     base, d = new()
     fn(d)
@@ -328,6 +445,7 @@ def render(cat, fn):
 def main():
     tex = os.path.join(OUT, "textures", "item")
     os.makedirs(ART, exist_ok=True)
+    ICONS.update(ICONS_NEW)
     for id_, (cat, fn) in ICONS.items():
         override = os.path.join(ART, id_ + ".png")
         im = Image.open(override).convert("RGBA").resize((S * 2, S * 2), Image.LANCZOS) if os.path.exists(override) else render(cat, fn)

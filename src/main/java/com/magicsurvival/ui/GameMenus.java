@@ -272,53 +272,64 @@ public class GameMenus implements Listener {
 
     // ------------------------------------------------------------ 主城商人
 
-    /** 【暫定】初階技能寶石售價（金幣）。高階技能的寶石之後靠首領首殺取得。 */
+    /** 【草稿】寶石售價（金幣）：初階 40、中階 150；高階（大招）不賣，打紅、金階首領首殺才會掉。 */
     private static final int GEM_PRICE = 40;
-    /** 【暫定】寶石商人預設庫存：火、冰、雷（風暴）、土各 1 顆入門技能。 */
-    private static final List<String> MERCHANT_STOCK = List.of("fireball", "ice_shard", "lightning_strike", "rock_shot");
+    private static final int GEM_PRICE_MID = 150;
+    /** 每個元素的入門寶石（新手禮：主修元素的這一顆第一次免費）。 */
+    private static final List<String> MERCHANT_STOCK = List.of("fireball", "ice_shard", "lightning_strike", "rock_shot", "venom_bolt", "summon_imp");
+
+    private static int gemPrice(Skills.Def def) {
+        return "mid".equals(def.unlockTier()) ? GEM_PRICE_MID : GEM_PRICE;
+    }
 
     public void openMerchant(Player p) {
         PlayerData d = plugin.data().get(p);
+        openMerchant(p, d == null || d.element.isEmpty() ? "fire" : d.element);
+    }
+
+    /** 寶石商人：一次看一個元素，上面可以切換到其他元素。 */
+    public void openMerchant(Player p, String el) {
+        PlayerData d = plugin.data().get(p);
         if (d == null) return;
         List<Component> lines = new ArrayList<>();
-        lines.add(t("金幣 " + d.gold + "　｜　每顆 " + GEM_PRICE + " 金幣", NamedTextColor.GOLD));
+        lines.add(t("金幣 " + d.gold + "　｜　初階寶石 " + GEM_PRICE + " 金、中階 " + GEM_PRICE_MID + " 金", NamedTextColor.GOLD));
         boolean freeLeft = !d.freeGemUsed && !d.element.isEmpty();
         if (freeLeft) {
-            lines.add(t("新手禮：主修（" + com.magicsurvival.core.Elements.name(d.element) + "系）第一顆免費", NamedTextColor.GREEN));
+            lines.add(t("新手禮：主修（" + com.magicsurvival.core.Elements.name(d.element) + "系）的入門寶石第一顆免費（★）", NamedTextColor.GREEN));
         }
-        lines.add(t("其他技能要靠首領掉落或冒險取得。", NamedTextColor.GRAY));
-        // 【暫定】預設只賣每個元素 1 顆入門技能；主修元素排前面
-        List<Skills.Def> defs = new ArrayList<>();
-        for (String sid : MERCHANT_STOCK) {
-            Skills.Def df = Skills.get(sid);
-            if (df != null && df.element().equals(d.element)) defs.add(df);
-        }
-        for (String sid : MERCHANT_STOCK) {
-            Skills.Def df = Skills.get(sid);
-            if (df != null && !df.element().equals(d.element)) defs.add(df);
-        }
+        lines.add(t("現在看的是：" + com.magicsurvival.core.Elements.name(el) + "系。大招寶石不賣，打紅階、金階首領首殺會掉。", NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
+        for (String other : com.magicsurvival.core.Elements.PLAYABLE) {
+            if (other.equals(el)) continue;
+            final String o = other;
+            bs.add(btn(p, Component.text(com.magicsurvival.core.Elements.name(o) + "系寶石 ▶", com.magicsurvival.core.Elements.color(o)),
+                    "切換到" + com.magicsurvival.core.Elements.name(o) + "系", 120, who -> openMerchant(who, o)));
+        }
+        List<Skills.Def> defs = new ArrayList<>();
+        for (Skills.Def df : Skills.all(el)) if (MERCHANT_STOCK.contains(df.id())) defs.add(df);
+        for (Skills.Def df : Skills.all(el)) if (!MERCHANT_STOCK.contains(df.id()) && !"high".equals(df.unlockTier())) defs.add(df);
         for (Skills.Def def : defs) {
             final String id = def.id();
             final boolean main = def.element().equals(d.element);
-            final boolean free = freeLeft && main;
-            String label = (main ? "★ " : "") + def.name() + "　" + (free ? "免費" : GEM_PRICE + "金");
+            final boolean free = freeLeft && main && MERCHANT_STOCK.contains(id);
+            final int price = gemPrice(def);
+            String label = (free ? "★ " : "") + def.name() + ("mid".equals(def.unlockTier()) ? "（中階）" : "") + "　" + (free ? "免費" : price + "金");
             bs.add(btn(p, withIcon(p, id, Component.text(label, com.magicsurvival.core.Elements.color(def.element()))), def.desc(), 150, who -> {
                 PlayerData dd = plugin.data().get(who);
                 if (dd == null) return;
-                boolean isFree = !dd.freeGemUsed && !dd.element.isEmpty() && Skills.get(id).element().equals(dd.element);
-                long price = isFree ? 0 : GEM_PRICE;
-                if (dd.gold < price) {
-                    who.sendMessage(t("金幣不夠（需要 " + GEM_PRICE + "）。", NamedTextColor.RED));
+                boolean isFree = !dd.freeGemUsed && !dd.element.isEmpty() && Skills.get(id).element().equals(dd.element) && MERCHANT_STOCK.contains(id);
+                long cost = isFree ? 0 : price;
+                if (dd.gold < cost) {
+                    who.sendMessage(t("金幣不夠（需要 " + price + "）。", NamedTextColor.RED));
                 } else {
-                    dd.gold -= price;
+                    dd.gold -= cost;
                     if (isFree) dd.freeGemUsed = true;
                     var left = who.getInventory().addItem(com.magicsurvival.core.Gems.create(id));
                     for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
                     who.playSound(who.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
                     who.sendMessage(t("買到了「" + Skills.get(id).name() + "寶石」" + (isFree ? "（新手禮，免費）。" : "。"), NamedTextColor.GREEN));
                 }
-                openMerchant(who);
+                openMerchant(who, el);
             }));
         }
         bs.add(btn(p, "防具與工藝石 ▶", NamedTextColor.GOLD, "買防具底子、工藝石頭，維修裝備", 200, who -> openArmorShop(who)));
@@ -573,6 +584,15 @@ public class GameMenus implements Listener {
             bs.add(btn(p, on ? "● 光環運作中（點擊關閉）" : "○ 光環已關閉（點擊開啟）", on ? NamedTextColor.GREEN : NamedTextColor.GRAY,
                     com.magicsurvival.core.Auras.describe(def.id(), g.level()), 190, who -> {
                         com.magicsurvival.core.Auras.toggle(plugin, who, def, g.level());
+                        openGem(who, uid);
+                    }));
+        }
+        if (def.id().equals("earthquake")) {
+            boolean only = d.quakeNearbyOnly;
+            bs.add(btn(p, only ? "● 只在身邊有敵人時才震（點擊改成一直震）" : "○ 一直震（點擊改成只在身邊有敵人時才震）", only ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                    "一直震：沒有敵人也會出現震動特效與聲音。安全區一律暫停。", 190, who -> {
+                        PlayerData dd = plugin.data().get(who);
+                        if (dd != null) dd.quakeNearbyOnly = !dd.quakeNearbyOnly;
                         openGem(who, uid);
                     }));
         }

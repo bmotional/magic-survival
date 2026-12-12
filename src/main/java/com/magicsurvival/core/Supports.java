@@ -27,8 +27,8 @@ public final class Supports {
                 1.20, 1.35, 1.0, 0, 0, "", "low", 12, "minotaur", true));
         add(new Def("multi_great", "高階多重投射", "多發射 6 個投射物，單發傷害 ×0.65，魔力 ×1.30。", "projectile",
                 1.30, 0.65, 1.0, 0, 6, "multi", "mid", 5, "minotaur", true));
-        add(new Def("chain", "連鎖", "命中後彈向附近敵人（尚未開放，等連鎖技能）。", "chain",
-                1.25, 1.0, 1.0, 0, 0, "", "mid", 6, "hydra", false));
+        add(new Def("chain", "連鎖", "連鎖技能多跳 1 個敵人，魔力 ×1.25。", "chain",
+                1.25, 1.0, 1.0, 0, 0, "", "mid", 6, "hydra", true));
     }
 
     private Supports() {}
@@ -76,13 +76,13 @@ public final class Supports {
     }
 
     /** 施放當下合計出來的修正。 */
-    public record Mods(double mana, double dmg, double area, double castSpeed, int projectiles) {
-        public static final Mods NONE = new Mods(1, 1, 1, 0, 0);
+    public record Mods(double mana, double dmg, double area, double castSpeed, int projectiles, int chains) {
+        public static final Mods NONE = new Mods(1, 1, 1, 0, 0, 0);
     }
 
     public static Mods mods(Skills.Def skill, List<String> supports) {
         double mana = 1, dmg = 1, area = 1, cs = 0;
-        int proj = 0;
+        int proj = 0, chains = 0;
         for (String entry : supports) {
             if (isOff(entry)) continue;
             Def d = get(idOf(entry));
@@ -92,7 +92,8 @@ public final class Supports {
             area *= d.area();
             cs += d.castSpeed();
             proj += d.projectiles();
+            if (d.id().equals("chain")) chains++;
         }
-        return new Mods(mana, dmg, area, cs, proj);
+        return new Mods(mana, dmg, area, cs, proj, chains);
     }
 }

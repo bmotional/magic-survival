@@ -29,7 +29,8 @@ public final class Auras {
 
     public static double reserve(String skillId) {
         return switch (skillId) {
-            case "granite_shield", "wind_blessing" -> 0.20;
+            case "granite_shield", "wind_blessing", "frost_aura", "venom_aura" -> 0.20;
+            case "earthquake" -> 0.25;
             default -> 0.0;
         };
     }
@@ -43,6 +44,16 @@ public final class Auras {
     }
 
     private static double t(int level) { return (Math.max(1, Math.min(20, level)) - 1) / 19.0; }
+
+    /** 寒霜光環：對緩速中的敵人增傷 +5%~+15%。 */
+    public static double frostBonus(int level) { return 0.05 + 0.10 * t(level); }
+
+    /** 劇毒光環：中毒每秒傷害倍率 1.2~1.5（沒開就是 1）。 */
+    public static double venomMult(PlayerData d) {
+        if (d.auraSuspended) return 1.0;
+        Integer lv = d.auras.get("venom_aura");
+        return lv == null ? 1.0 : 1.20 + 0.30 * t(lv);
+    }
 
     /** 風之祝福：施法速度 +10%~+30%。 */
     public static double castBonus(PlayerData d) {
@@ -78,6 +89,15 @@ public final class Auras {
         }
         if (skillId.equals("wind_blessing")) {
             return "保留 20% 魔力，施法速度 +" + Math.round((0.10 + 0.20 * t(level)) * 100) + "%，移速 +" + Math.round((0.05 + 0.10 * t(level)) * 100) + "%";
+        }
+        if (skillId.equals("frost_aura")) {
+            return "保留 20% 魔力，身邊 4 格敵人緩速，對緩速敵人傷害 +" + Math.round(frostBonus(level) * 100) + "%";
+        }
+        if (skillId.equals("venom_aura")) {
+            return "保留 20% 魔力，中毒每秒傷害 +" + Math.round((0.20 + 0.30 * t(level)) * 100) + "%";
+        }
+        if (skillId.equals("earthquake")) {
+            return "保留 25% 魔力，每秒震傷身邊 4 格地面上的敵人（每次 " + Math.round(Skills.levelMult(level) * 100) + "% 傷害）";
         }
         return "";
     }

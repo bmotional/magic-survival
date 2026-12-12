@@ -59,9 +59,9 @@ public final class ElementMenu {
                         .body(List.of(
                                 DialogBody.plainMessage(Component.text("主修元素決定魔法陣平 A 的元素。和主修相同的寶石有增傷與魔力折扣，其他元素的寶石照樣能用。", NamedTextColor.GRAY), 300),
                                 DialogBody.plainMessage(iconBlock, 300),
-                                DialogBody.plainMessage(Component.text("元素相剋是雙向的：火 ↔ 冰、風暴 ↔ 地，互剋的雙方對彼此傷害都 +25%", NamedTextColor.YELLOW), 300)))
+                                DialogBody.plainMessage(Component.text("元素相剋是雙向的：火 ↔ 冰、風暴 ↔ 地，互剋的雙方對彼此傷害都 +25%；毒、召喚不剋也不被剋", NamedTextColor.YELLOW), 300)))
                         .build())
-                .type(DialogType.multiAction(buttons).columns(1).build()));
+                .type(DialogType.multiAction(buttons).columns(2).build()));
         p.showDialog(dialog);
     }
 
@@ -71,6 +71,8 @@ public final class ElementMenu {
             case "ice" -> "控場與緩速，穩定輸出";
             case "lightning" -> "速度、連鎖與位移，來去如風";
             case "earth" -> "防禦、重擊與地形，搭配光環";
+            case "poison" -> "中毒持續傷害、傳染與腐蝕，越拖越痛";
+            case "summon" -> "召喚幫手替你作戰，自己躲在後面";
             default -> "";
         };
     }

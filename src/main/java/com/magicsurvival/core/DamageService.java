@@ -33,6 +33,16 @@ public class DamageService {
     private final NamespacedKey hpScaleKey;
     private final NamespacedKey elementKey;
     private final Map<UUID, Burn> burns = new HashMap<>();
+    /** 中毒：同一個目標只有一份毒，新的毒比較強就換掉，時間取較長者。 */
+    private final Map<UUID, Burn> poisons = new HashMap<>();
+    /** 腐蝕：目標受到的傷害倍率與到期時間。 */
+    private final Map<UUID, double[]> corrode = new HashMap<>();
+    /** 硬控（凍結）：免疫到期時間、我們關掉 AI 的目標。 */
+    private final Map<UUID, Long> ccImmune = new HashMap<>();
+    private final java.util.Set<UUID> frozenByUs = new java.util.HashSet<>();
+    /** 召喚物標記：玩家技能打不到、不會被當成怪物。 */
+    public final NamespacedKey summonKey;
+    private boolean poisonTick = false;
     /** 我們自己造成傷害的瞬間為 true，讓監聽器不要把它當成玩家的左鍵攻擊。 */
     public boolean hitting = false;
     private boolean burnTick = false;
@@ -54,7 +64,9 @@ public class DamageService {
         this.targetKey = new NamespacedKey(plugin, "ms_target");
         this.hpScaleKey = new NamespacedKey(plugin, "ms_hp_scale");
         this.elementKey = new NamespacedKey(plugin, "ms_el");
+        this.summonKey = new NamespacedKey(plugin, "ms_summon");
         Bukkit.getScheduler().runTaskTimer(plugin, this::tickBurns, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tickPoisons, 30L, 20L);
     }
 
     /** 可以被玩家技能打的目標：敵對怪物，或被標記的（訓練假人、首領）。 */
@@ -68,6 +80,7 @@ public class DamageService {
     /** 不論死活：是不是屬於「可被玩家技能攻擊」的種類（擊殺回魔用）。 */
     public boolean isTargetType(Entity e) {
         if (!(e instanceof LivingEntity) || e instanceof Player || e instanceof ArmorStand) return false;
+        if (e.getPersistentDataContainer().has(summonKey, PersistentDataType.STRING)) return false;     // 玩家的召喚物
         if (e instanceof Enemy || e.getPersistentDataContainer().has(targetKey, PersistentDataType.BYTE)) return true;
         // 中立、被動生物（牛、羊、狼、蜜蜂…）也吃魔法傷害；寵物與村民、商人不算
         if (e instanceof org.bukkit.entity.Tameable t && t.isTamed()) return false;
@@ -136,8 +149,14 @@ public class DamageService {
 
     public boolean hit(Player src, LivingEntity target, double amount, boolean crit, String element) {
         if (!isTarget(target) || amount <= 0) return false;
+        if (poisonTick) element = "poison";
         double rel = Elements.attack(element, elementOf(target));
         amount *= rel;
+        amount *= corrodeMult(target);
+        PlayerData sd = plugin.data().get(src);
+        if (sd != null && !sd.auraSuspended && sd.auras.containsKey("frost_aura") && isChilled(target)) {
+            amount *= 1.0 + Auras.frostBonus(sd.auras.get("frost_aura"));
+        }
         if (plugin.ruins() != null) {
             amount = plugin.ruins().onHit(src, target, amount, burnTick ? "fire" : element);
             if (amount <= 0.01) return true;
@@ -234,6 +253,130 @@ public class DamageService {
     public boolean isBurningBy(Player src, LivingEntity target) {
         Burn b = burns.get(target.getUniqueId());
         return b != null && b.owner.equals(src.getUniqueId());
+    }
+
+    // ---- 中毒 ----
+
+    /** 中毒：每秒傷害＝基礎攻擊 × 毒系增傷 × coefPerSec ×（劇毒光環），持續 ms 毫秒，每秒跳一次，不吃元素剋制。 */
+    public void poison(Player src, LivingEntity target, double coefPerSec, long ms) {
+        PlayerData d = plugin.data().get(src);
+        if (d == null || !isTarget(target) || coefPerSec <= 0) return;
+        double dps = d.baseAttack() * coefPerSec * d.elementMultFor("poison") * d.generalMult() * Auras.venomMult(d);
+        poisonRaw(src.getUniqueId(), target, dps, ms);
+    }
+
+    private void poisonRaw(UUID owner, LivingEntity target, double dps, long ms) {
+        long end = System.currentTimeMillis() + ms;
+        Burn cur = poisons.get(target.getUniqueId());
+        if (cur == null || cur.dps <= dps) {
+            Burn b = new Burn(owner, dps, Math.max(end, cur == null ? 0 : cur.endMs));
+            poisons.put(target.getUniqueId(), b);
+        } else {
+            cur.endMs = Math.max(cur.endMs, end);
+        }
+        target.getWorld().spawnParticle(org.bukkit.Particle.ITEM_SLIME, target.getLocation().add(0, target.getHeight() * 0.6, 0), 6, 0.25, 0.3, 0.25, 0.02);
+    }
+
+    public boolean isPoisoned(LivingEntity e) {
+        Burn b = poisons.get(e.getUniqueId());
+        return b != null && b.endMs > System.currentTimeMillis();
+    }
+
+    /** 瘟疫：把 from 身上的毒（原本的強度）傳給 to，並刷新 from 自己的時間。 */
+    public boolean spreadPoison(LivingEntity from, LivingEntity to, long ms) {
+        Burn b = poisons.get(from.getUniqueId());
+        if (b == null || b.endMs <= System.currentTimeMillis() || !isTarget(to)) return false;
+        b.endMs = Math.max(b.endMs, System.currentTimeMillis() + ms);
+        poisonRaw(b.owner, to, b.dps, ms);
+        return true;
+    }
+
+    private void tickPoisons() {
+        long now = System.currentTimeMillis();
+        for (Iterator<Map.Entry<UUID, Burn>> it = poisons.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Burn> en = it.next();
+            Burn b = en.getValue();
+            Entity e = Bukkit.getEntity(en.getKey());
+            Player owner = Bukkit.getPlayer(b.owner);
+            if (e == null || e.isDead() || owner == null || now >= b.endMs) {
+                it.remove();
+                continue;
+            }
+            if (e instanceof LivingEntity le) {
+                le.getWorld().spawnParticle(org.bukkit.Particle.ITEM_SLIME, le.getLocation().add(0, le.getHeight() * 0.7, 0), 4, 0.25, 0.3, 0.25, 0.01);
+                poisonTick = true;
+                try { hit(owner, le, b.dps, false, "poison"); } finally { poisonTick = false; }
+            }
+        }
+        corrode.values().removeIf(v -> v[1] < now);
+        ccImmune.values().removeIf(v -> v < now);
+    }
+
+    // ---- 腐蝕 ----
+
+    /** 腐蝕：ms 毫秒內受到的傷害 ×mult（不疊加，取較高者）。 */
+    public void corrode(LivingEntity e, double mult, long ms) {
+        double[] cur = corrode.get(e.getUniqueId());
+        long until = System.currentTimeMillis() + ms;
+        if (cur == null || cur[1] < System.currentTimeMillis() || cur[0] <= mult) corrode.put(e.getUniqueId(), new double[]{mult, until});
+    }
+
+    private double corrodeMult(Entity e) {
+        double[] v = corrode.get(e.getUniqueId());
+        return v != null && v[1] > System.currentTimeMillis() ? v[0] : 1.0;
+    }
+
+    /** 緩速中（寒霜光環的增傷條件）。 */
+    public boolean isChilled(LivingEntity e) {
+        return e.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+    }
+
+    // ---- 硬控 ----
+
+    /** 首領硬控時間倍率：白藍 0.5、紅 0.3、金 0.2；一般怪 1。 */
+    public double ccMult(LivingEntity e) {
+        String tier = bossTier(e);
+        if (tier == null) return 1.0;
+        return switch (tier) {
+            case "金" -> 0.2;
+            case "紅" -> 0.3;
+            default -> 0.5;
+        };
+    }
+
+    /** 首領的階級；不是首領回傳 null。認不出是哪隻的大型首領當成紅階。 */
+    public String bossTier(LivingEntity e) {
+        if (plugin.dungeon() != null) {
+            String id = plugin.dungeon().bossIdOf(e);
+            if (id != null) {
+                var b = BossRegistry.find(id);
+                return b == null ? "紅" : b.tier();
+            }
+        }
+        if (e.getPersistentDataContainer().has(hpScaleKey, PersistentDataType.DOUBLE)) return "紅";
+        var max = e.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (max != null && max.getValue() >= 300) return "紅";
+        return null;
+    }
+
+    /** 凍結：一般怪物停止行動；首領只會被大幅緩速且時間縮短。結束後 3 秒免疫。回傳是否成功。 */
+    public boolean freeze(LivingEntity e, int ticks) {
+        long now = System.currentTimeMillis();
+        Long imm = ccImmune.get(e.getUniqueId());
+        if (imm != null && imm > now) return false;
+        boolean boss = bossTier(e) != null;
+        int t = Math.max(4, (int) Math.round(ticks * ccMult(e)));
+        ccImmune.put(e.getUniqueId(), now + t * 50L + 3000);
+        e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, t, 9, false, true));
+        e.setVelocity(new org.bukkit.util.Vector(0, Math.min(0, e.getVelocity().getY()), 0));
+        if (!boss && e instanceof org.bukkit.entity.Mob m && m.hasAI()) {
+            m.setAI(false);
+            frozenByUs.add(e.getUniqueId());
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (frozenByUs.remove(e.getUniqueId()) && e.isValid()) m.setAI(true);
+            }, t);
+        }
+        return true;
     }
 
     private void tickBurns() {

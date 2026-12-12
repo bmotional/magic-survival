@@ -608,6 +608,9 @@ public class FortressService implements Listener {
                 && l.getY() >= f.base.getY() - 1 && l.getY() <= f.base.getY() + 4;
     }
 
+    /** 站在還能挑戰的要塞安全區裡（地震光環在這裡暫停）。 */
+    public boolean inSafeZone(Location l) { return zone(l) != null; }
+
     private Fort zone(Location l) {
         if (l == null || l.getWorld() == null) return null;
         for (Fort f : forts.values()) {

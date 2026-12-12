@@ -55,6 +55,8 @@ public final class TestKitService implements Listener {
             case "ice", "冰" -> "ice";
             case "lightning", "雷", "閃電" -> "lightning";
             case "earth", "土", "地" -> "earth";
+            case "poison", "毒" -> "poison";
+            case "summon", "召喚" -> "summon";
             default -> null;
         };
     }

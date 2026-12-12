@@ -44,9 +44,17 @@ public class CombatService {
     private final Map<UUID, BukkitRunnable> previews = new HashMap<>();
     private final Map<UUID, ItemDisplay> previewMarks = new HashMap<>();
 
+    private final ElementSkills extra;
+    private final SummonService summons;
+
     public CombatService(MagicSurvivalPlugin plugin) {
         this.plugin = plugin;
+        this.extra = new ElementSkills(plugin, this);
+        this.summons = new SummonService(plugin, this);
+        Bukkit.getPluginManager().registerEvents(summons, plugin);
     }
+
+    public SummonService summons() { return summons; }
 
     private DamageService dmg() {
         return plugin.damage();
@@ -130,7 +138,10 @@ public class CombatService {
             case "hurricane" -> { at = aim(p, 25); diameter = 2 * (4.5 + range) * am; }
             case "earth_spike" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
             case "sandstorm" -> { at = p.getLocation(); diameter = 2 * (4.5 + range) * am; }
-            case "detonate" -> { at = p.getLocation(); diameter = 2 * (8 + range) * am; }
+            case "detonate", "plague" -> { at = p.getLocation(); diameter = 2 * (8 + range) * am; }
+            case "ice_prison", "corrosion" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
+            case "toxic_cloud" -> { at = aim(p, 25); diameter = 2 * (3 + range) * am; }
+            case "thunderstorm" -> { at = p.getLocation(); diameter = 2 * (8 + range); }
             case "fire_dash" -> {
                 Vector dir = flat(p);
                 at = p.getLocation().add(dir.multiply(3.5));
@@ -198,7 +209,7 @@ public class CombatService {
 
     // ---------------------------------------------------------------- 目標與瞄準
 
-    private Vector flat(Player p) {
+    Vector flat(Player p) {
         Vector v = p.getLocation().getDirection().setY(0);
         if (v.lengthSquared() < 1e-6) v = new Vector(0, 0, 1);
         return v.normalize();
@@ -219,7 +230,7 @@ public class CombatService {
         return end;
     }
 
-    private List<LivingEntity> targets(Location c, double r) {
+    List<LivingEntity> targets(Location c, double r) {
         List<LivingEntity> out = new ArrayList<>();
         for (LivingEntity e : c.getWorld().getNearbyLivingEntities(c, r, Math.max(r, 3), r)) {
             if (dmg().isTarget(e)) out.add(e);
@@ -238,7 +249,7 @@ public class CombatService {
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
         World w = p.getWorld();
-        w.playSound(eye, "ice".equals(d.element) ? Sound.ENTITY_SNOW_GOLEM_SHOOT : Sound.ENTITY_BLAZE_SHOOT, 0.35f, 1.5f);
+        w.playSound(eye, shotSound(d.element), 0.35f, 1.5f);
         final Particle tp = trailOf(d.element);
         new BukkitRunnable() {
             final Location pos = eye.clone().add(dir.clone().multiply(0.8));
@@ -274,9 +285,9 @@ public class CombatService {
     /** 平 A 命中：主目標 100%，周圍最多再 2 個目標吃 30% 濺射。 */
     private void impact(Player p, PlayerData d, Location at, LivingEntity primary) {
         World w = at.getWorld();
-        boolean ice = "ice".equals(d.element);
         w.spawnParticle(trailOf(d.element), at, 14, 0.3, 0.3, 0.3, 0.05);
-        w.playSound(at, ice ? Sound.BLOCK_GLASS_BREAK : Sound.ENTITY_GENERIC_BURN, 0.4f, 1.2f);
+        if ("earth".equals(d.element)) w.spawnParticle(Particle.BLOCK, at, 10, 0.25, 0.25, 0.25, org.bukkit.Material.STONE.createBlockData());
+        w.playSound(at, hitSound(d.element), 0.4f, 1.2f);
         int splash = primary == null ? 3 : 2;
         dmg().basicHit(true);
         try {
@@ -349,6 +360,14 @@ public class CombatService {
             hint(p, "附近沒有被你點燃的敵人", NamedTextColor.RED);
             return false;
         }
+        if (def.id().equals("plague") && !extra.hasPoisoned(p, d)) {
+            hint(p, "身邊 8 格內沒有中毒的敵人", NamedTextColor.RED);
+            return false;
+        }
+        if (def.id().equals("command") && !summons.has(p)) {
+            hint(p, "你現在沒有召喚物", NamedTextColor.RED);
+            return false;
+        }
         double cost = manaOf(d, def, mods);
         if (d.mana < cost) {
             hint(p, "魔力不足（需要 " + String.format("%.1f", cost) + "）", NamedTextColor.RED);
@@ -406,11 +425,41 @@ public class CombatService {
         return def.mana() * d.manaCostMult() * m.mana() * Elements.manaMult(d.element, def.element());
     }
 
+    /** 平 A 的軌跡粒子：每個元素不同。 */
     private static Particle trailOf(String el) {
-        return "ice".equals(el) ? Particle.SNOWFLAKE : Particle.FLAME;
+        return switch (el == null ? "" : el) {
+            case "ice" -> Particle.SNOWFLAKE;
+            case "lightning" -> Particle.ELECTRIC_SPARK;
+            case "earth" -> Particle.CRIT;
+            case "poison" -> Particle.ITEM_SLIME;
+            case "summon" -> Particle.WITCH;
+            default -> Particle.FLAME;
+        };
     }
 
-    private void chill(LivingEntity e, int ticks) {
+    private static Sound shotSound(String el) {
+        return switch (el == null ? "" : el) {
+            case "ice" -> Sound.ENTITY_SNOW_GOLEM_SHOOT;
+            case "lightning" -> Sound.ENTITY_BREEZE_SHOOT;
+            case "earth" -> Sound.BLOCK_STONE_HIT;
+            case "poison" -> Sound.ENTITY_LLAMA_SPIT;
+            case "summon" -> Sound.ENTITY_EVOKER_CAST_SPELL;
+            default -> Sound.ENTITY_BLAZE_SHOOT;
+        };
+    }
+
+    private static Sound hitSound(String el) {
+        return switch (el == null ? "" : el) {
+            case "ice" -> Sound.BLOCK_GLASS_BREAK;
+            case "lightning" -> Sound.ENTITY_BREEZE_WIND_BURST;
+            case "earth" -> Sound.BLOCK_STONE_BREAK;
+            case "poison" -> Sound.ENTITY_SLIME_SQUISH_SMALL;
+            case "summon" -> Sound.ENTITY_VEX_HURT;
+            default -> Sound.ENTITY_GENERIC_BURN;
+        };
+    }
+
+    void chill(LivingEntity e, int ticks) {
         e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, ticks, 1, false, true));
     }
 
@@ -436,12 +485,22 @@ public class CombatService {
             case "frost_nova" -> nova(p, d, coef, am);
             case "blizzard" -> blizzard(p, d, coef, am);
             case "lightning_strike" -> bolt(p, d, coef, am);
-            case "chain_lightning" -> chain(p, d, coef);
+            case "chain_lightning" -> chain(p, d, coef, m.chains());
             case "wind_step" -> windStep(p, d);
             case "hurricane" -> hurricane(p, d, coef, am);
             case "rock_shot" -> shoot(p, d, coef, am, 1 + m.projectiles(), "earth");
             case "earth_spike" -> spike(p, d, coef, am);
             case "sandstorm" -> sandstorm(p, d, coef, am);
+            case "frost_glide" -> extra.frostGlide(p, d, coef);
+            case "ice_prison" -> extra.icePrison(p, d, coef, am);
+            case "thunderstorm" -> extra.thunderstorm(p, d, coef, am);
+            case "earth_charge" -> extra.earthCharge(p, d, coef);
+            case "venom_bolt" -> shoot(p, d, coef, am, 1 + m.projectiles(), "poison");
+            case "toxic_cloud" -> extra.toxicCloud(p, d, coef, am);
+            case "corrosion" -> extra.corrosion(p, d, coef, am);
+            case "plague" -> extra.plague(p, d, coef, am);
+            case "summon_imp", "summon_wolf", "summon_spider", "summon_stormbird", "summon_golem" -> summons.summon(p, d, def.id(), coef);
+            case "command" -> summons.command(p);
             default -> { }
         }
     }
@@ -450,10 +509,11 @@ public class CombatService {
     private void shoot(Player p, PlayerData d, double coef, double am, int n, String el) {
         final boolean ice = el.equals("ice");
         final boolean earth = el.equals("earth");
+        final boolean poison = el.equals("poison");
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
-        w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : earth ? Sound.BLOCK_STONE_BREAK : Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
-        double blastR = (earth ? 1.0 : 1.5) * am + d.rangeBonus() * 0.3;
+        w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : earth ? Sound.BLOCK_STONE_BREAK : poison ? Sound.ENTITY_LLAMA_SPIT : Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
+        double blastR = (earth ? 1.0 : poison ? 1.2 : 1.5) * am + d.rangeBonus() * 0.3;
         double spread = Math.min(70.0, 9.0 * (n - 1));
         // 第一人稱視角的起點偏移與近距離無粒子範圍（可在 config.yml 的 fireball 底下調整）
         final double offR = plugin.getConfig().getDouble("fireball.offset-right", 0.35);
@@ -491,6 +551,7 @@ public class CombatService {
                         if (dist2 > clearD * clearD) {
                             int cnt = dist2 > (clearD + 1.8) * (clearD + 1.8) ? 3 : 1;
                             if (earth) w.spawnParticle(Particle.BLOCK, pos, cnt, 0.06, 0.06, 0.06, org.bukkit.Material.STONE.createBlockData());
+                            else if (poison) w.spawnParticle(Particle.ITEM_SLIME, pos, cnt, 0.06, 0.06, 0.06, 0.0);
                             else w.spawnParticle(ice ? Particle.SNOWFLAKE : Particle.FLAME, pos, cnt, 0.05, 0.05, 0.05, 0.01);
                             if (cnt > 1) w.spawnParticle(ice ? Particle.CLOUD : earth ? Particle.CRIT : Particle.SMOKE, pos, 1, 0.04, 0.04, 0.04, 0.0);
                         }
@@ -502,7 +563,11 @@ public class CombatService {
                             }
                         }
                         if (hit != null || !pos.getBlock().isPassable()) {
-                            if (earth) {
+                            if (poison) {
+                                w.spawnParticle(Particle.ITEM_SLIME, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
+                                w.spawnParticle(Particle.ENTITY_EFFECT, pos, 20, blastR * 0.4, blastR * 0.3, blastR * 0.4, 1, org.bukkit.Color.fromRGB(0x5BA02E));
+                                w.playSound(pos, Sound.ENTITY_SLIME_SQUISH, 0.8f, 1.3f);
+                            } else if (earth) {
                                 w.spawnParticle(Particle.BLOCK, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, org.bukkit.Material.COBBLESTONE.createBlockData());
                                 w.playSound(pos, Sound.BLOCK_STONE_BREAK, 1f, 0.7f);
                             } else if (ice) {
@@ -516,8 +581,9 @@ public class CombatService {
                             }
                             for (LivingEntity e : targets(pos, blastR)) {
                                 if (!hitOnce.add(e.getUniqueId())) continue;       // 已被這次施放命中過
-                                strike(p, d, e, e == hit ? coef : coef * (earth ? 0.3 : 0.6), el.equals("fire"), el);
+                                strike(p, d, e, e == hit ? coef : coef * (earth ? 0.3 : poison ? 0.5 : 0.6), el.equals("fire"), el);
                                 if (ice) chill(e, 50);
+                                if (poison) dmg().poison(p, e, (e == hit ? coef : coef * 0.5) * 0.2, 5000);     // 5 秒總毒傷 ≈ 命中傷害
                                 if (earth && e == hit) {
                                     Vector kb = shot.clone().setY(0);
                                     if (kb.lengthSquared() > 1e-6) e.setVelocity(e.getVelocity().add(kb.normalize().multiply(0.7).setY(0.25)));
@@ -545,7 +611,7 @@ public class CombatService {
     }
 
     /** 一次技能傷害：元素決定增傷（只加同主修）與剋制加成。 */
-    private void strike(Player p, PlayerData d, LivingEntity e, double coef, boolean burn, String el) {
+    void strike(Player p, PlayerData d, LivingEntity e, double coef, boolean burn, String el) {
         DamageService.Roll r = dmg().roll(d, coef, true, el);
         dmg().hit(p, e, r.amount(), r.crit(), el);
         if (burn) dmg().ignite(p, e);
@@ -763,7 +829,7 @@ public class CombatService {
     }
 
     /** 連鎖閃電：準心前方的第一個敵人，再跳最多 3 個，每跳 ×0.75。 */
-    private void chain(Player p, PlayerData d, double coef) {
+    private void chain(Player p, PlayerData d, double coef, int extraJumps) {
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
         var hit = w.rayTraceEntities(eye, eye.getDirection(), 20, 0.6, e -> e instanceof LivingEntity le && e != p && dmg().isTarget(le));
@@ -780,7 +846,7 @@ public class CombatService {
         Location from = eye.clone().add(eye.getDirection().multiply(0.8)).add(0, -0.3, 0);
         Set<UUID> done = new HashSet<>();
         double mult = 1.0;
-        for (int i = 0; i < 4 && cur != null; i++) {
+        for (int i = 0; i < 4 + extraJumps && cur != null; i++) {
             Location to = cur.getLocation().add(0, cur.getHeight() * 0.6, 0);
             double len = from.distance(to);
             Vector step = to.toVector().subtract(from.toVector());
@@ -919,6 +985,8 @@ public class CombatService {
 
     public void forget(Player p) {
         deselect(p);
+        extra.forget(p);
+        summons.removeAll(p);
         lastBasic.remove(p.getUniqueId());
         cooldowns.remove(p.getUniqueId());
         casting.remove(p.getUniqueId());

@@ -84,6 +84,8 @@ public class PlayerData {
     public long gold = 0;
     /** 主修元素的第一顆免費寶石是否已領。 */
     public boolean freeGemUsed = false;
+    /** 地震光環：只在身邊有敵人時才震（預設開）。 */
+    public boolean quakeNearbyOnly = true;
     /** 上次更換主修元素的時間（不存檔，重新登入就重算）。 */
     public long elementChangedMs = 0;
     /** 目前激活的傳送祭壇代號（空＝沒有）。每個玩家獨立。 */
@@ -270,6 +272,7 @@ public class PlayerData {
         stoneHigh = c.getInt("stones.high", 0);
         gold = c.getLong("gold", 0);
         freeGemUsed = c.getBoolean("gem.freeUsed", false);
+        quakeNearbyOnly = c.getBoolean("gem.quakeNearbyOnly", true);
         activeAltar = c.getString("altar.active", "");
         // 天賦還沒讀進來，這裡不能用 maxHp()／maxMana() 去夾，否則血量會被夾成基礎值 20
         hp = c.getDouble("hp", 1e9);
@@ -331,6 +334,7 @@ public class PlayerData {
         c.set("stones.high", stoneHigh);
         c.set("gold", gold);
         c.set("gem.freeUsed", freeGemUsed);
+        c.set("gem.quakeNearbyOnly", quakeNearbyOnly);
         c.set("altar.active", activeAltar);
         c.set("hp", hp);
         c.set("mana", mana);

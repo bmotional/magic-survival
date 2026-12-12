@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /** windup＝施放前搖（秒）；cd＝冷卻（秒，0＝無冷卻，只限大招與位移）。
- * 技能表（測試版只有火系 6 個）。數值依設計書【暫定】火系基礎係數草案。 */
+ * 技能表（六種元素）。數值依設計書【暫定】火系基礎係數草案。 */
 public final class Skills {
     public static final int MAX_LEVEL = 20;
 
@@ -61,6 +61,45 @@ public final class Skills {
                 "在瞄準處降下 3 秒的暴風雪，持續傷害並讓敵人緩速。", "半徑 4 格", java.util.Set.of("area", "ice", "spell")));
     }
 
+    static {
+        // ---- 第三批：六種元素全開（2026-12-13【草稿】，數值暫定，等實測調整） ----
+        add(new Def("frost_glide", "冰霜滑行", "ice", 5, 0.0, 8, 1.2, "low", 10, Material.ICE,
+                "向前滑行 5 格，身後留下 3 秒的冰霜路徑，踩到的敵人受傷並緩速。", "距離 5 格", java.util.Set.of("movement", "ice")));
+        add(new Def("ice_prison", "冰牢", "ice", 8, 0.5, 12, 2.0, "mid", 5, Material.LIGHT_BLUE_STAINED_GLASS,
+                "瞄準處冰封一圈，傷害並凍結敵人 1.5 秒（首領凍得比較短，解凍後 3 秒內不會再被凍住）。", "半徑 2.5 格", java.util.Set.of("area", "ice", "spell")));
+        add(new Def("frost_aura", "寒霜光環", "ice", 0, 0, 0, 0, "low", 15, Material.SNOW_BLOCK,
+                "光環：保留 20% 魔力，身邊 4 格內的敵人持續緩速；你對緩速中的敵人傷害 +5%（1 級）到 +15%（20 級）。", "保留 20% 魔力", java.util.Set.of("aura", "ice")));
+        add(new Def("thunderstorm", "雷暴", "lightning", 40, 0.8, 55, 3.0, "high", 10, Material.TRIDENT,
+                "約 6 秒內在身邊隨機落下 15 道閃電，每道都有範圍傷害，施放期間可自由移動。", "身邊 8 格", java.util.Set.of("area", "lightning", "spell")));
+        add(new Def("earth_charge", "大地衝鋒", "earth", 7, 0.0, 10, 2.0, "low", 10, Material.MUD_BRICKS,
+                "向前衝鋒 4 格，撞開路上的敵人並造成傷害；衝鋒時與衝完後 1 秒受到的傷害減半。", "距離 4 格", java.util.Set.of("movement", "earth")));
+        add(new Def("earthquake", "地震", "earth", 0, 0, 0, 1.0, "mid", 5, Material.CRACKED_STONE_BRICKS,
+                "光環：保留 25% 魔力，每秒震動一次腳下，傷害身邊 4 格內、站在同一層地面上的敵人（飛在空中的不算）。進主城或要塞安全區自動停，離開再開始。右鍵寶石可設定「只在身邊有敵人時才震」。",
+                "身邊 4 格", java.util.Set.of("aura", "area", "spell", "dot", "earth")));
+        add(new Def("venom_bolt", "毒液彈", "poison", 0, 0.3, 4, 1.0, "low", 5, Material.SLIME_BALL,
+                "朝準心射出一團毒液，命中時小範圍濺開並讓敵人中毒 5 秒（中毒傷害約等於命中傷害）。", "濺射半徑 1.2 格", java.util.Set.of("projectile", "area", "poison", "spell", "dot")));
+        add(new Def("toxic_cloud", "毒雲", "poison", 0, 0.5, 10, 2.5, "low", 20, Material.FERMENTED_SPIDER_EYE,
+                "瞄準處留下 5 秒的毒雲，每秒傷害裡面的敵人並讓他們持續中毒。", "半徑 3 格", java.util.Set.of("area", "poison", "spell", "dot")));
+        add(new Def("corrosion", "腐蝕", "poison", 0, 0.4, 10, 1.0, "low", 20, Material.SPIDER_EYE,
+                "瞄準處噴出腐蝕液，傷害並讓敵人 6 秒內受到的傷害 +20%（首領 +10%，不疊加）。", "半徑 2.5 格", java.util.Set.of("area", "poison", "spell")));
+        add(new Def("plague", "瘟疫", "poison", 0, 0.3, 12, 0.5, "mid", 5, Material.POISONOUS_POTATO,
+                "身邊 8 格內每個中毒的敵人都會爆出毒霧，把中毒傳給它身邊 3 格的敵人，並刷新中毒時間。", "身邊 8 格，傳染 3 格", java.util.Set.of("area", "poison", "spell", "dot")));
+        add(new Def("venom_aura", "劇毒光環", "poison", 0, 0, 0, 0, "low", 15, Material.MOSS_BLOCK,
+                "光環：保留 20% 魔力，你造成的中毒每秒傷害 +20%（1 級）到 +50%（20 級）。", "保留 20% 魔力", java.util.Set.of("aura", "poison")));
+        add(new Def("summon_imp", "召喚小惡魔", "summon", 0, 0.6, 12, 0.6, "low", 5, Material.BLAZE_POWDER,
+                "召喚 1 隻小惡魔，跟著你 20 秒，自動朝附近敵人丟火球。最多同時 3 隻，再召喚會換掉最舊的。", "攻擊距離 12 格", java.util.Set.of("summon", "spell")));
+        add(new Def("summon_wolf", "召喚霜狼", "summon", 0, 0.6, 15, 0.5, "low", 10, Material.BONE,
+                "召喚 1 隻霜狼，跟著你 20 秒，撲咬附近敵人並讓它緩速。最多同時 2 隻。", "近戰", java.util.Set.of("summon", "spell")));
+        add(new Def("summon_spider", "召喚毒蛛", "summon", 0, 0.6, 15, 0.4, "low", 10, Material.STRING,
+                "召喚 1 隻毒蛛，跟著你 20 秒，咬到的敵人會中毒。最多同時 2 隻。", "近戰", java.util.Set.of("summon", "spell")));
+        add(new Def("summon_stormbird", "召喚雷鳥", "summon", 0, 0.6, 18, 0.7, "low", 20, Material.ECHO_SHARD,
+                "召喚 1 隻雷鳥，飛在你身邊 20 秒，放出會再跳 2 個敵人的電擊。最多同時 2 隻。", "攻擊距離 10 格", java.util.Set.of("summon", "spell")));
+        add(new Def("summon_golem", "召喚石魔像", "summon", 0, 0.8, 25, 0.8, "mid", 5, Material.IRON_BLOCK,
+                "召喚 1 隻石魔像，跟著你 20 秒，重拳打敵人，並每 3 秒把附近一般怪物的注意力吸過去（首領不吃）。最多同時 1 隻。", "近戰，嘲諷 6 格", java.util.Set.of("summon", "spell")));
+        add(new Def("command", "號令", "summon", 8, 0.0, 10, 0, "low", 10, Material.GOAT_HORN,
+                "所有召喚物立刻衝向準心處的敵人，下一次攻擊傷害 ×2，並延長存在時間 5 秒。", "射程 30 格", java.util.Set.of("summon")));
+    }
+
     private Skills() {}
 
     private static void add(Def d) {
@@ -78,6 +117,15 @@ public final class Skills {
 
     public static List<Def> all(String element) {
         return ALL.values().stream().filter(d -> d.element().equals(element)).toList();
+    }
+
+    /** 【草稿】紅、金階首領首殺掉的寶石：該元素隨機一顆高階（大招）寶石；該元素沒有高階寶石就改掉中階。 */
+    public static String bossDrop(String element, java.util.Random rng) {
+        for (String tier : List.of("high", "mid")) {
+            List<Def> pool = ALL.values().stream().filter(d -> d.element().equals(element) && tier.equals(d.unlockTier())).toList();
+            if (!pool.isEmpty()) return pool.get(rng.nextInt(pool.size())).id();
+        }
+        return null;
     }
 
     /** 等級倍率：1 級 110%，每級 +5%，20 級 205%。 */

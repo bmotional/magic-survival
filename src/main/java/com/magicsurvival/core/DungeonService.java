@@ -157,6 +157,14 @@ public class DungeonService implements Listener {
         return false;
     }
 
+    /** 這個實體如果是某一場副本的首領，回傳首領代號；否則 null（技能的硬控縮短用）。 */
+    public String bossIdOf(org.bukkit.entity.Entity e) {
+        for (Run r : runs) {
+            if (r.troll == e) return r.bossId();
+        }
+        return null;
+    }
+
     public boolean isInside(Player p) {
         Run r = runOf(p);
         return r != null && r.isInside(p);
@@ -2239,6 +2247,14 @@ public class DungeonService implements Listener {
                 d.xpTotal = Math.min(PlayerData.XP_CAP, d.xpTotal + 1);
                 d.bossXp++;
                 p.sendMessage(Component.text("首領首殺（" + DIFF_NAME[difficulty] + "）：修為 +1", NamedTextColor.GREEN));
+                if (tr.equals("紅") || tr.equals("金")) {        // 【草稿】紅、金階首殺掉一顆該元素的大招寶石
+                    String gem = Skills.bossDrop(Elements.ofBoss(bId), new java.util.Random());
+                    if (gem != null) {
+                        var left = p.getInventory().addItem(Gems.create(gem));
+                        for (var it : left.values()) p.getWorld().dropItem(p.getLocation(), it);
+                        p.sendMessage(Component.text("首殺獎勵：「" + Skills.get(gem).name() + "寶石」", NamedTextColor.LIGHT_PURPLE));
+                    }
+                }
             }
             d.stoneLow += low;
             d.stoneMid += mid;
