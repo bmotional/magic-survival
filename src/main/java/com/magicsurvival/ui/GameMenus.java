@@ -925,7 +925,6 @@ public class GameMenus implements Listener {
         d.addStones("low", got);
         p.playSound(p.getLocation(), Sound.BLOCK_BLASTFURNACE_FIRE_CRACKLE, 0.8f, 1.2f);
         p.sendMessage(t("提煉了 " + used + " 顆鑽石，得到初階魔法石 ×" + got + "。", NamedTextColor.GREEN));
-        plugin.guide().event(p, "refine");
         plugin.sidebar().update(p);
         openRefiner(p);
     }

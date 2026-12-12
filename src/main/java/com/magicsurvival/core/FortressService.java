@@ -601,7 +601,7 @@ public class FortressService implements Listener {
 
     // ------------------------------------------------------------ 安全區
 
-    /** 站在還能挑戰的要塞小木屋裡面（主城任務「遠方的塔」與情境提示用）。 */
+    /** 站在還能挑戰的要塞小木屋裡面（情境提示用）。 */
     public boolean insideHut(Location l) {
         Fort f = zone(l);
         return f != null && Math.abs(l.getX() - f.base.getX()) <= 4 && Math.abs(l.getZ() - f.base.getZ()) <= 4

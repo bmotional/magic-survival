@@ -809,17 +809,6 @@ public final class WildService implements Listener {
                 plugin.stats().flash(pl, Component.text("+" + g + " 金幣", NamedTextColor.GOLD), 2);
             }
         }
-        // 主城任務：技能最後一擊、藍色名字的魔物（出手打到就算）
-        if (lv.lastSkill != null) {
-            Player ks = Bukkit.getPlayer(lv.lastSkill);
-            if (ks != null) plugin.guide().event(ks, "skill_kill");
-        }
-        if (lv.def.tier() == Tier.BLUE) {
-            for (UUID u : lv.dealt.keySet()) {
-                Player pl = Bukkit.getPlayer(u);
-                if (pl != null) plugin.guide().event(pl, "blue_kill");
-            }
-        }
         dropItem(at, "low", lootRound(dr[1], loot));
         dropItem(at, "mid", lootRound(dr[2], loot));
         dropItem(at, "high", lootRound(dr[3], loot));

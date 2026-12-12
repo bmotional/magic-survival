@@ -22,7 +22,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "bossoffset", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "testkit", "report", "fort",
+            "progress", "boss", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "testkit", "report", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin", "backup", "pregen");
 
     private final MagicSurvivalPlugin plugin;
@@ -197,14 +197,6 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 }
                 msg(s, t.getName() + " 首殺紀錄：" + d.bossKills.size() + "/" + BossRegistry.ALL.size(),
                         NamedTextColor.GREEN);
-            }
-            case "quest" -> {
-                Integer n = number(s, a, 1, "用法：/ms quest <完成數量> [玩家]");
-                if (n == null) return true;
-                Player t = target(s, a, 2);
-                if (t == null) return true;
-                plugin.data().get(t).questsDone = Math.max(0, n);
-                msg(s, t.getName() + " 任務完成數量：" + Math.max(0, n), NamedTextColor.GREEN);
             }
             case "reselect" -> {
                 Player t = target(s, a, 1);
@@ -639,12 +631,11 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    /** 列出首領首殺與任務進度（已完成綠色、未完成灰色）。 */
+    /** 列出首領首殺進度（已完成綠色、未完成灰色）。 */
     private void showProgress(CommandSender s, Player t) {
         PlayerData d = plugin.data().get(t);
         msg(s, t.getName() + " 的進度　首領首殺 " + d.bossKills.size() + "/" + BossRegistry.ALL.size()
-                + "　任務完成 " + d.questsDone + "/" + com.magicsurvival.core.GuideService.QUESTS.size(), NamedTextColor.YELLOW);
-        for (Component q : plugin.guide().progressLines(d)) s.sendMessage(q);
+                + (d.questsDone > 0 ? "　舊任務修為 " + d.questsDone + " 點（保留）" : ""), NamedTextColor.YELLOW);
         for (String tier : BossRegistry.TIERS) {
             Component line = Component.text(tier + "階：", NamedTextColor.WHITE);
             for (BossRegistry.Boss b : BossRegistry.ALL) {
@@ -670,7 +661,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms fort [place] [首領代號]、/ms fort list、/ms fort remove 代號、/ms fort scan [半徑]、/ms fort stats（要塞）", NamedTextColor.GRAY);
         msg(s, "/ms dungeon [all] <首領代號> [簡單|中等|困難|夢魘]（進入副本；all＝全體在線玩家）　/ms dungeon stop", NamedTextColor.GRAY);
         msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
-        msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
+        msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]", NamedTextColor.GRAY);
     }
 
     private Player target(CommandSender s, String[] a, int idx) {

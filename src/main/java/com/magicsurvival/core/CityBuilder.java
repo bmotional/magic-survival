@@ -336,10 +336,10 @@ public class CityBuilder implements Listener {
         if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
         Player pl = e.getPlayer();
         switch (id) {
-            case "gem_merchant" -> { if (!plugin.guide().onNpc(pl, id, () -> plugin.menus().openMerchant(pl))) plugin.menus().openMerchant(pl); }
-            case "refiner" -> { if (!plugin.guide().onNpc(pl, id, () -> plugin.menus().openRefiner(pl))) plugin.menus().openRefiner(pl); }
+            case "gem_merchant" -> plugin.menus().openMerchant(pl);
+            case "refiner" -> plugin.menus().openRefiner(pl);
             case "traveler" -> plugin.menus().openTraveler(pl);
-            case "hunter", "scout" -> plugin.guide().onNpc(pl, id, null);
+            case "hunter", "scout" -> plugin.guide().talk(pl, id);
             default -> { }
         }
     }

@@ -103,6 +103,6 @@ public final class ElementMenu {
         p.sendMessage(Component.text("你的主修元素是" + Elements.name(element) + "系"
                 + (reselect ? "。" : "，現在可以離開主城了。"), Elements.color(element)));
         plugin.sidebar().update(p);
-        if (!reselect) org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) plugin.guide().startTour(p); }, 40L);
+        if (!reselect) plugin.guide().giveJournal(p);
     }
 }

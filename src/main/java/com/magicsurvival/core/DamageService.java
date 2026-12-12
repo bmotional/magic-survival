@@ -147,7 +147,7 @@ public class DamageService {
     }
 
     /** 帶元素的傷害：技能元素剋目標元素就加成。 */
-    /** 魔法陣平 A 的命中期間為 true（任務「用技能寶石擊倒」只算技能的最後一擊）。 */
+    /** 魔法陣平 A 的命中期間為 true。 */
     private boolean basicHit;
 
     public void basicHit(boolean b) { basicHit = b; }

@@ -41,7 +41,7 @@ public final class CityPlan {
         p.pavilion(0, 1, "star");
         p.pavilion(-1, 0, "gems");
         p.pavilion(1, 0, "refine");
-        // 廣場上的兩位任務 NPC（封測前草稿第一部分）：老獵人在西南角，城門斥候在南門內
+        // 廣場上的兩位閒聊 NPC（原任務 NPC，任務已拿掉）：老獵人在西南角，城門斥候在南門內
         p.npcs.add(new Npc("hunter", "老獵人", "FLETCHER", -16.5, FLOOR + 1, 18.5, -138f));
         p.npcs.add(new Npc("scout", "城門斥候", "WEAPONSMITH", 5.5, FLOOR + 1, 29.5, 51f));
         return p;
