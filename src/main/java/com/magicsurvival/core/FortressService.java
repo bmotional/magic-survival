@@ -286,7 +286,8 @@ public class FortressService implements Listener {
 
     private boolean genWorld(World w) {
         if (!plugin.getConfig().getBoolean("forts.generate", true)) return false;
-        return w.getEnvironment() == World.Environment.NORMAL && w.equals(plugin.city().city().getWorld());
+        // 主城在獨立的空島世界，野外是伺服器的第一個世界；距離和野怪一樣從野外世界的出生點算
+        return w.getEnvironment() == World.Environment.NORMAL && w.equals(Bukkit.getWorlds().get(0)) && !w.getName().startsWith("ms_");
     }
 
     private static String regionKey(World w, int gx, int gz) {
@@ -313,7 +314,7 @@ public class FortressService implements Listener {
             int[] c = candidateChunk(w.getSeed(), gx, gz, CELL / 16, SALT_POS);
             if (!w.isChunkLoaded(c[0], c[1])) { regions.remove(key); return null; }
             int bx = c[0] * 16 + 8, bz = c[1] * 16 + 8;
-            Location city = plugin.city().city();
+            Location city = w.getSpawnLocation();
             double dist = Math.hypot(bx - city.getX(), bz - city.getZ());
             if (dist < MIN_CITY) return null;
             for (Fort f : forts.values()) {
@@ -365,11 +366,11 @@ public class FortressService implements Listener {
         return null;
     }
 
-    /** 管理指令：檢查主城 radius 格內、候選區塊已經生成但還沒判斷過的格子（例如裝外掛前就預先生成的地圖）。 */
+    /** 管理指令：檢查野外出生點 radius 格內、候選區塊已經生成但還沒判斷過的格子（例如裝外掛前就預先生成的地圖）。 */
     public int scan(double radius) {
-        Location city = plugin.city().city();
-        World w = city.getWorld();
+        World w = Bukkit.getWorlds().get(0);
         if (w == null || !genWorld(w)) return -1;
+        Location city = w.getSpawnLocation();
         int n = CELL / 16, queued = 0;
         int g0x = (int) Math.floor((city.getX() - radius) / CELL), g1x = (int) Math.floor((city.getX() + radius) / CELL);
         int g0z = (int) Math.floor((city.getZ() - radius) / CELL), g1z = (int) Math.floor((city.getZ() + radius) / CELL);
@@ -491,6 +492,13 @@ public class FortressService implements Listener {
     }
 
     // ------------------------------------------------------------ 安全區
+
+    /** 站在還能挑戰的要塞小木屋裡面（主城任務「遠方的塔」與情境提示用）。 */
+    public boolean insideHut(Location l) {
+        Fort f = zone(l);
+        return f != null && Math.abs(l.getX() - f.base.getX()) <= 4 && Math.abs(l.getZ() - f.base.getZ()) <= 4
+                && l.getY() >= f.base.getY() - 1 && l.getY() <= f.base.getY() + 4;
+    }
 
     private Fort zone(Location l) {
         if (l == null || l.getWorld() == null) return null;

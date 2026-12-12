@@ -34,10 +34,25 @@ public class PlayerData {
     public int bossXp = 0;
     public int curseLevel = 0;
     public int curseLast = 1;
-    public static final int CURSE_MAX = 8;
+    /** 詛咒最高級數＝全部首領首殺數（21 隻 × 4 難度，12/12 決定）。 */
+    public static final int CURSE_MAX = 84;
+    /** 稱號：原本 8 級的名字，攤到 60 級（每 7.5 級換一個），60 級以上都是「終焉」。 */
     public static final String[] CURSE_NAMES = {"（無）", "冥影", "蝕心", "噬魂", "厄夜", "冥河", "塔爾塔羅斯", "諸神黃昏", "終焉"};
-    /** 詛咒等級上限：首領首殺累計修為 ÷ 7（不含 NPC 任務）。 */
-    public int curseCap() { return Math.min(CURSE_MAX, bossXp / 7); }
+    public static String curseName(int lv) {
+        if (lv <= 0) return CURSE_NAMES[0];
+        return CURSE_NAMES[Math.min(8, Math.max(1, (int) Math.ceil(lv / 7.5)))];
+    }
+    /**
+     * 每級效果（12/12 決定）：把原本 8 級的總效果切成 60 份，61～84 級照同樣每級數值延伸。
+     * 你對野外怪的輸出 ÷(1+0.8/60×級)、受到的傷害 +0.96/60×級、抗性每 3 級 −2 點、金幣 +2.8/60×級、魔法石 +3.6/60×級。
+     */
+    public static final double CURSE_OUT = 0.8 / 60, CURSE_TAKEN = 0.96 / 60, CURSE_RESIST = 0.40 / 60,
+            CURSE_GOLD = 2.8 / 60, CURSE_STONE = 3.6 / 60;
+    /** 高階魔法石要詛咒這個等級以上才會掉（原本 3 級，換算成新級數 23）。 */
+    public static final int CURSE_HIGH_STONE = 23;
+    public static double curseResist(int lv) { return CURSE_RESIST * lv; }
+    /** 詛咒等級上限：每個首領首殺 +1 級（不含 NPC 任務）。 */
+    public int curseCap() { return Math.min(CURSE_MAX, bossXp); }
     /** 實際生效的詛咒等級。 */
     public int curseSel() { return Math.max(0, Math.min(curseLevel, curseCap())); }
     /** 防具護甲換成的減傷（0~0.25），由 ArmorService 定時更新，不存檔。 */
@@ -60,6 +75,13 @@ public class PlayerData {
     /** 真實取得的首領首殺紀錄（用管理指令補記也會寫在這裡）。 */
     public final Set<String> bossKills = new LinkedHashSet<>();
     public int questsDone = 0;
+    /** 主城修為任務：任務代號 → 狀態（1 進行中、2 完成待回報、3 已回報）；questProg＝目前進度。 */
+    public final Map<String, Integer> questState = new LinkedHashMap<>();
+    public final Map<String, Integer> questProg = new LinkedHashMap<>();
+    /** 開局 NPC 走訪：0＝還沒看過，1＝看完或跳過。 */
+    public int tourDone = 0;
+    /** 已經出現過的情境提示（每種一生一次）。 */
+    public final Set<String> hintsSeen = new LinkedHashSet<>();
     /** 圓球左緣離畫面中央的距離（遊戲介面像素）。-1＝使用設定檔預設值。 */
     public int hudX = -1;
 
@@ -205,6 +227,10 @@ public class PlayerData {
         bossXp = c.getInt("progress.boss-xp", 0);
         curseLevel = c.getInt("curse.level", 0);
         curseLast = Math.max(1, c.getInt("curse.last", 1));
+        if (c.getInt("curse.ver", 1) < 2) {      // 舊制 8 級 → 新制：同樣的效果約是 7.5 倍級數
+            curseLevel = (int) Math.round(curseLevel * 7.5);
+            curseLast = Math.max(1, (int) Math.round(curseLast * 7.5));
+        }
         auras.clear();
         for (String s : c.getStringList("aura.on")) {
             String[] a = s.split(":");
@@ -223,6 +249,17 @@ public class PlayerData {
         bossKills.clear();
         bossKills.addAll(c.getStringList("progress.boss-kills"));
         questsDone = c.getInt("progress.quests-done", 0);
+        questState.clear();
+        questProg.clear();
+        if (c.isConfigurationSection("quests")) {
+            for (String q : c.getConfigurationSection("quests").getKeys(false)) {
+                questState.put(q, c.getInt("quests." + q + ".state", 0));
+                questProg.put(q, c.getInt("quests." + q + ".prog", 0));
+            }
+        }
+        tourDone = c.getInt("tour.done", 0);
+        hintsSeen.clear();
+        hintsSeen.addAll(c.getStringList("hints.seen"));
         hudX = c.getInt("hud.x", -1);
         skills.clear();
         if (c.isConfigurationSection("skills")) {
@@ -251,6 +288,7 @@ public class PlayerData {
         c.set("progress.boss-clears", new ArrayList<>(bossClears));
         c.set("progress.boss-xp", bossXp);
         c.set("curse.level", curseLevel);
+        c.set("curse.ver", 2);
         c.set("curse.last", curseLast);
         java.util.List<String> al = new java.util.ArrayList<>();
         for (var e : auras.entrySet()) al.add(e.getKey() + ":" + e.getValue());
@@ -266,6 +304,13 @@ public class PlayerData {
         c.set("mana", mana);
         c.set("progress.boss-kills", new ArrayList<>(bossKills));
         c.set("progress.quests-done", questsDone);
+        c.set("quests", null);
+        for (Map.Entry<String, Integer> e : questState.entrySet()) {
+            c.set("quests." + e.getKey() + ".state", e.getValue());
+            c.set("quests." + e.getKey() + ".prog", questProg.getOrDefault(e.getKey(), 0));
+        }
+        c.set("tour.done", tourDone);
+        c.set("hints.seen", new ArrayList<>(hintsSeen));
         c.set("hud.x", hudX);
         c.set("skills", null);
         for (Map.Entry<String, Integer> e : skills.entrySet()) c.set("skills." + e.getKey(), e.getValue());

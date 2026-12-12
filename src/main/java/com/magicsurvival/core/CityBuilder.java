@@ -12,6 +12,7 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -295,8 +296,13 @@ public class CityBuilder implements Listener {
             v.setPersistent(true);
             v.setRemoveWhenFarAway(false);
             v.setCollidable(false);
-            v.setProfession("TOOLSMITH".equals(n.profession()) ? Villager.Profession.TOOLSMITH
-                    : "CARTOGRAPHER".equals(n.profession()) ? Villager.Profession.CARTOGRAPHER : Villager.Profession.LIBRARIAN);
+            v.setProfession(switch (n.profession()) {
+                case "TOOLSMITH" -> Villager.Profession.TOOLSMITH;
+                case "CARTOGRAPHER" -> Villager.Profession.CARTOGRAPHER;
+                case "FLETCHER" -> Villager.Profession.FLETCHER;
+                case "WEAPONSMITH" -> Villager.Profession.WEAPONSMITH;
+                default -> Villager.Profession.LIBRARIAN;
+            });
             v.setGlowing(true);
             v.setCustomNameVisible(false);
             v.setRotation(n.yaw(), 0);
@@ -328,10 +334,12 @@ public class CityBuilder implements Listener {
         if (id == null) return;
         e.setCancelled(true);
         if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+        Player pl = e.getPlayer();
         switch (id) {
-            case "gem_merchant" -> plugin.menus().openMerchant(e.getPlayer());
-            case "refiner" -> plugin.menus().openRefiner(e.getPlayer());
-            case "traveler" -> plugin.menus().openTraveler(e.getPlayer());
+            case "gem_merchant" -> { if (!plugin.guide().onNpc(pl, id, () -> plugin.menus().openMerchant(pl))) plugin.menus().openMerchant(pl); }
+            case "refiner" -> { if (!plugin.guide().onNpc(pl, id, () -> plugin.menus().openRefiner(pl))) plugin.menus().openRefiner(pl); }
+            case "traveler" -> plugin.menus().openTraveler(pl);
+            case "hunter", "scout" -> plugin.guide().onNpc(pl, id, null);
             default -> { }
         }
     }

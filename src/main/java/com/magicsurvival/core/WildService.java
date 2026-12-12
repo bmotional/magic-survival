@@ -85,6 +85,8 @@ public final class WildService implements Listener {
         Def def;
         double factor;
         final java.util.Map<UUID, Double> dealt = new java.util.HashMap<>();
+        /** 最後一下是技能（不是平 A）打的玩家；最後一下是平 A 時為 null。 */
+        UUID lastSkill;
         long nextRing;
         boolean summoned;
     }
@@ -161,9 +163,13 @@ public final class WildService implements Listener {
     private static double dmgFactor(double f) { return 1.0 + (f - 1.0) * 0.5; }
 
     /** DamageService 呼叫：記下每位玩家對這隻怪的傷害，死亡時依占比分金幣。 */
-    public void noteDamage(Player src, Entity target, double amount) {
+    public void noteDamage(Player src, Entity target, double amount) { noteDamage(src, target, amount, true); }
+
+    public void noteDamage(Player src, Entity target, double amount, boolean skill) {
         Live lv = live.get(target.getUniqueId());
-        if (lv != null) lv.dealt.merge(src.getUniqueId(), amount, Double::sum);
+        if (lv == null) return;
+        lv.dealt.merge(src.getUniqueId(), amount, Double::sum);
+        lv.lastSkill = skill ? src.getUniqueId() : null;
     }
 
     private double factorAt(Location at) {
@@ -225,13 +231,13 @@ public final class WildService implements Listener {
     public LivingEntity spawn(Def d, Location at, double factor) { return spawn(d, at, factor, 0); }
 
     /**
-     * 詛咒（玩家端，每級）：你對野外怪的輸出 ÷(1+10%)（等同怪物生命 +10%）、你受到野外怪的傷害 +12%、抗性 −5 點；
+     * 詛咒（玩家端，每級，12/12 改為 84 級制）：數值見 PlayerData.CURSE_*；怪物本身不受詛咒影響。
      * 金幣 +35%、魔法石 +45%。怪物本身不受詛咒影響。
      */
-    public static double curseOutput(int c) { return 1.0 / (1.0 + 0.10 * c); }
-    public static double curseTaken(int c) { return 1.0 + 0.12 * c; }
-    private static double curseGold(int c) { return 1.0 + 0.35 * c; }
-    private static double curseStone(int c) { return 1.0 + 0.45 * c; }
+    public static double curseOutput(int c) { return 1.0 / (1.0 + PlayerData.CURSE_OUT * c); }
+    public static double curseTaken(int c) { return 1.0 + PlayerData.CURSE_TAKEN * c; }
+    private static double curseGold(int c) { return 1.0 + PlayerData.CURSE_GOLD * c; }
+    private static double curseStone(int c) { return 1.0 + PlayerData.CURSE_STONE * c; }
 
     public LivingEntity spawn(Def d, Location at, double factor, int ignored) {
         Entity e = at.getWorld().spawnEntity(at, d.body());
@@ -390,7 +396,7 @@ public final class WildService implements Listener {
                 if (p.getLocation().distanceSquared(c) > radius * radius) continue;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit) continue;
-                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * Elements.incoming(el, pd.element) * pd.resistMult(Elements.damageType(el), 0.05 * pd.curseSel());
+                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * Elements.incoming(el, pd.element) * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(pd.curseSel()));
                 plugin.stats().damage(p, dmg);
                 switch (el) {
                     case "ice" -> p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 70, 1, false, true, true));
@@ -415,7 +421,7 @@ public final class WildService implements Listener {
         Double dmg = damageOf(src);
         if (dmg == null) return -1;
         String el = plugin.damage().elementOf(src);
-        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el), 0.05 * victim.curseSel()) * curseTaken(victim.curseSel());
+        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el), PlayerData.curseResist(victim.curseSel())) * curseTaken(victim.curseSel());
         if (plugin.damage().isBlurred(src)) v *= 0.6;       // 模糊：傷害 -40%
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
@@ -498,6 +504,17 @@ public final class WildService implements Listener {
                 plugin.stats().flash(pl, Component.text("+" + g + " 金幣", NamedTextColor.GOLD), 2);
             }
         }
+        // 主城任務：技能最後一擊、藍色名字的魔物（出手打到就算）
+        if (lv.lastSkill != null) {
+            Player ks = Bukkit.getPlayer(lv.lastSkill);
+            if (ks != null) plugin.guide().event(ks, "skill_kill");
+        }
+        if (lv.def.tier() == Tier.BLUE) {
+            for (UUID u : lv.dealt.keySet()) {
+                Player pl = Bukkit.getPlayer(u);
+                if (pl != null) plugin.guide().event(pl, "blue_kill");
+            }
+        }
         dropItem(at, "low", dr[1]);
         dropItem(at, "mid", dr[2]);
         dropItem(at, "high", dr[3]);
@@ -541,7 +558,7 @@ public final class WildService implements Listener {
     private int[] rollDrops(Tier t, double f, int curse) {
         double b = budget(t) * f * curseStone(curse);
         double[] sh = shares(t).clone();
-        if (curse < 3 && sh[2] > 0) { sh[1] += sh[2]; sh[2] = 0; }      // 高階魔法石要詛咒 3 級以上才會掉
+        if (curse < PlayerData.CURSE_HIGH_STONE && sh[2] > 0) { sh[1] += sh[2]; sh[2] = 0; }      // 高階魔法石要詛咒 23 級以上才會掉
         int gold = Math.max(1, stochastic(goldBase(t) * f * (0.6 + rng.nextDouble() * 0.8)));
         return new int[]{gold, stochastic(b * sh[0] / VALUE_LOW), stochastic(b * sh[1] / VALUE_MID), stochastic(b * sh[2] / VALUE_HIGH)};
     }

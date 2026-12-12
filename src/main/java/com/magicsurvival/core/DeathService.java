@@ -166,6 +166,7 @@ public final class DeathService implements Listener {
         st.bar = BossBar.bossBar(Component.text("倒地中", NamedTextColor.RED), 1f, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
         p.showBossBar(st.bar);
         downed.put(p.getUniqueId(), st);
+        plugin.guide().hint(p, "down");
         plugin.city().cancelCast(p, null);
         plugin.combat().deselect(p);
         plugin.wheel().close(p);
@@ -316,6 +317,7 @@ public final class DeathService implements Listener {
 
     private void enterSpirit(Player p, PlayerData d) {
         p.teleport(spiritSpawn());
+        plugin.guide().hint(p, "spirit");
         p.showTitle(Title.title(Component.text("你進入了靈界", NamedTextColor.DARK_PURPLE),
                 Component.text("擊殺 " + d.spiritLeft + " 隻亡魂才能回到主城（或等人救你）", NamedTextColor.GRAY)));
         p.sendMessage(Component.text("靈界：魔法陣和技能寶石跟著你，其他物品都安全保管。殺滿亡魂回主城（損失 10% 金幣），或等隊友救你。", NamedTextColor.LIGHT_PURPLE));

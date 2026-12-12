@@ -35,6 +35,15 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         String name = cmd.getName().toLowerCase();
         if (name.equals("element")) return element(s);
+        if (name.equals("journal")) {
+            if (!(s instanceof Player jp)) return true;
+            if (plugin.guide().hasJournal(jp)) plugin.guide().openJournal(jp);
+            else {
+                plugin.guide().giveJournal(jp);
+                msg(s, "已補發旅者日誌。", NamedTextColor.GREEN);
+            }
+            return true;
+        }
         if (name.equals("circle")) return circle(s);
         if (name.equals("hud")) return hud(s, a);
         if (name.equals("items")) {
@@ -330,7 +339,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     double r = 2000;
                     try { if (a.length > 2) r = Double.parseDouble(a[2]); } catch (NumberFormatException ex) { msg(s, "半徑要是數字。", NamedTextColor.RED); return true; }
                     int n = plugin.fort().scan(r);
-                    msg(s, n < 0 ? "主城所在的世界沒有開啟要塞生成。" : "已排入 " + n + " 格檢查（只看已生成的地形），稍後用 /ms fort stats 看結果。", NamedTextColor.YELLOW);
+                    msg(s, n < 0 ? "野外世界沒有開啟要塞生成。" : "已排入 " + n + " 格檢查（只看已生成的地形），稍後用 /ms fort stats 看結果。", NamedTextColor.YELLOW);
                 } else if (sub.equals("stats")) {
                     for (String line : plugin.fort().stats()) msg(s, line, NamedTextColor.YELLOW);
                 } else if (sub.equals("remove") && a.length > 2) {
@@ -387,8 +396,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 Player t = target(s, a, 2);
                 if (t == null || a.length < 2) { msg(s, "用法：/ms curse <0-8> [玩家]（直接設定生效等級，不受主城與上限限制）", NamedTextColor.RED); return true; }
                 PlayerData d = plugin.data().get(t);
-                try { d.curseLevel = Math.max(0, Math.min(8, Integer.parseInt(a[1]))); } catch (NumberFormatException ex) { return true; }
-                if (d.curseLevel > 0) { d.curseLast = d.curseLevel; d.bossXp = Math.max(d.bossXp, d.curseLevel * 7); }
+                try { d.curseLevel = Math.max(0, Math.min(PlayerData.CURSE_MAX, Integer.parseInt(a[1]))); } catch (NumberFormatException ex) { return true; }
+                if (d.curseLevel > 0) { d.curseLast = d.curseLevel; d.bossXp = Math.max(d.bossXp, d.curseLevel); }
                 msg(s, t.getName() + " 的詛咒等級：" + d.curseLevel + "（上限 " + d.curseCap() + "）", NamedTextColor.GREEN);
             }
             case "bossxp" -> {
@@ -580,7 +589,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     private void showProgress(CommandSender s, Player t) {
         PlayerData d = plugin.data().get(t);
         msg(s, t.getName() + " 的進度　首領首殺 " + d.bossKills.size() + "/" + BossRegistry.ALL.size()
-                + "　任務完成 " + d.questsDone + "（任務清單尚未設計）", NamedTextColor.YELLOW);
+                + "　任務完成 " + d.questsDone + "/" + com.magicsurvival.core.GuideService.QUESTS.size(), NamedTextColor.YELLOW);
+        for (Component q : plugin.guide().progressLines(d)) s.sendMessage(q);
         for (String tier : BossRegistry.TIERS) {
             Component line = Component.text(tier + "階：", NamedTextColor.WHITE);
             for (BossRegistry.Boss b : BossRegistry.ALL) {

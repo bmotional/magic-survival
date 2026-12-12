@@ -187,7 +187,7 @@ public class GameMenus implements Listener {
                 + "　元素 ×" + fmt(d.elementMult()) + "　暴擊 " + fmt(d.critChance() * 100) + "% ×" + fmt(d.critMult()), NamedTextColor.GRAY));
         lines.add(t("受傷 ×" + fmt(d.takenMult()) + "　冷卻 ×" + fmt(d.cooldownMult()) + "　耗魔 ×" + fmt(d.manaCostMult())
                 + "　範圍 +" + fmt(d.rangeBonus()) + "　移速 +" + fmt(d.moveSpeedBonus() * 100) + "%", NamedTextColor.GRAY));
-        lines.add(t("詛咒：" + (d.curseSel() > 0 ? d.curseSel() + " 級「" + PlayerData.CURSE_NAMES[d.curseSel()] + "」" : "關閉")
+        lines.add(t("詛咒：" + (d.curseSel() > 0 ? d.curseSel() + " 級「" + PlayerData.curseName(d.curseSel()) + "」" : "關閉")
                 + "　（上限 " + d.curseCap() + " 級）", d.curseSel() > 0 ? NamedTextColor.DARK_PURPLE : NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
         bs.add(btn(p, "詛咒設定 ▶", NamedTextColor.DARK_PURPLE, "查看與調整詛咒等級（只能在主城調整）", 200, who -> openCurse(who)));
@@ -334,10 +334,11 @@ public class GameMenus implements Listener {
         int cap = d.curseCap();
         List<Component> lines = new ArrayList<>();
         lines.add(t("詛咒：你打野外魔物變弱、被野外魔物打變痛、抗性降低，換來更多金幣與魔法石。首領、副本、靈界、PvP 不受影響。", NamedTextColor.GRAY));
-        lines.add(t("目前：" + (lv > 0 ? lv + " 級「" + PlayerData.CURSE_NAMES[lv] + "」" : "關閉") + "　上限：" + cap + " 級（累計修為 ÷ 7）", NamedTextColor.LIGHT_PURPLE));
-        lines.add(t("每級：你對野外怪的輸出 −約 9%（等同怪物生命 +10%）、受到的傷害 +12%、抗性 −5 點；金幣 +35%、魔法石 +45%。高階魔法石要 3 級以上。", NamedTextColor.GRAY));
+        lines.add(t("目前：" + (lv > 0 ? lv + " 級「" + PlayerData.curseName(lv) + "」" : "關閉") + "　上限：" + cap + " 級（每個首領首殺 +1 級，最高 " + PlayerData.CURSE_MAX + "）", NamedTextColor.LIGHT_PURPLE));
+        lines.add(t("每級：怪物強度約 +1.3%、受到的傷害 +1.6%、抗性每 3 級 −2 點；金幣 +4.7%、魔法石 +6%。高階魔法石要 " + PlayerData.CURSE_HIGH_STONE + " 級以上。", NamedTextColor.GRAY));
         if (lv > 0) {
-            lines.add(t("現在：輸出 ×" + fmt(1.0 / (1 + 0.10 * lv)) + "、受傷 +" + 12 * lv + "%、抗性 −" + 5 * lv + "　金幣 ×" + fmt(1 + 0.35 * lv) + "、魔法石 ×" + fmt(1 + 0.45 * lv), NamedTextColor.YELLOW));
+            lines.add(t("現在：輸出 ×" + fmt(1.0 / (1 + PlayerData.CURSE_OUT * lv)) + "、受傷 +" + Math.round(PlayerData.CURSE_TAKEN * 100 * lv) + "%、抗性 −" + Math.round(PlayerData.curseResist(lv) * 100)
+                    + "　金幣 ×" + fmt(1 + PlayerData.CURSE_GOLD * lv) + "、魔法石 ×" + fmt(1 + PlayerData.CURSE_STONE * lv), NamedTextColor.YELLOW));
         }
         if (!city) lines.add(t("要回到主城才能調整。", NamedTextColor.RED));
         List<ActionButton> bs = new ArrayList<>();
@@ -358,7 +359,7 @@ public class GameMenus implements Listener {
         if (old > 0) d.curseLast = old;
         d.curseLevel = nl;
         if (nl > 0) d.curseLast = nl;
-        p.sendMessage(t(nl > 0 ? "詛咒調整為 " + nl + " 級「" + PlayerData.CURSE_NAMES[nl] + "」。" : "詛咒已關閉。", NamedTextColor.LIGHT_PURPLE));
+        p.sendMessage(t(nl > 0 ? "詛咒調整為 " + nl + " 級「" + PlayerData.curseName(nl) + "」。" : "詛咒已關閉。", NamedTextColor.LIGHT_PURPLE));
         openCurse(p);
     }
 
@@ -768,7 +769,50 @@ public class GameMenus implements Listener {
                     "退還 初階 " + g.low() + "、中階 " + g.mid() + "、高階 " + g.high(), 220, who -> refineConfirm(who, uid)));
         }
         if (bs.isEmpty()) lines.add(t("你身上沒有技能寶石。", NamedTextColor.YELLOW));
+        int dia = countDiamonds(p);
+        lines.add(t("鑽石提煉【暫定】：一顆鑽石換 " + DIA_MIN + "～" + DIA_MAX + " 顆初階魔法石。你身上有 " + dia + " 顆鑽石。", NamedTextColor.AQUA));
+        bs.add(btn(p, Component.text("提煉 1 顆鑽石", dia > 0 ? NamedTextColor.AQUA : NamedTextColor.DARK_GRAY),
+                dia > 0 ? "消耗 1 顆鑽石" : "身上沒有鑽石", 220, who -> refineDiamond(who, 1)));
+        if (dia > 1) bs.add(btn(p, Component.text("全部提煉（" + dia + " 顆）", NamedTextColor.AQUA), "消耗身上所有鑽石", 220,
+                who -> refineDiamond(who, countDiamonds(who))));
         show(p, Component.text("提煉所", NamedTextColor.GOLD), lines, bs, 1, null);
+    }
+
+    /** 鑽石提煉【暫定】：可升級的提煉器還沒設計，先由提煉師代為提煉，等於最低等級的提煉器（只出初階）。 */
+    private static final int DIA_MIN = 2, DIA_MAX = 5;
+
+    private int countDiamonds(Player p) {
+        int n = 0;
+        for (org.bukkit.inventory.ItemStack it : p.getInventory().getStorageContents()) {
+            if (it != null && it.getType() == org.bukkit.Material.DIAMOND && !it.hasItemMeta()) n += it.getAmount();
+        }
+        return n;
+    }
+
+    private void refineDiamond(Player p, int want) {
+        PlayerData d = plugin.data().get(p);
+        if (d == null || want <= 0) { openRefiner(p); return; }
+        int left = want, used = 0;
+        org.bukkit.inventory.ItemStack[] inv = p.getInventory().getStorageContents();
+        for (int i = 0; i < inv.length && left > 0; i++) {
+            var it = inv[i];
+            if (it == null || it.getType() != org.bukkit.Material.DIAMOND || it.hasItemMeta()) continue;
+            int take = Math.min(left, it.getAmount());
+            it.setAmount(it.getAmount() - take);
+            left -= take;
+            used += take;
+        }
+        p.getInventory().setStorageContents(inv);
+        if (used <= 0) { openRefiner(p); return; }
+        java.util.Random r = new java.util.Random();
+        int got = 0;
+        for (int i = 0; i < used; i++) got += DIA_MIN + r.nextInt(DIA_MAX - DIA_MIN + 1);
+        d.addStones("low", got);
+        p.playSound(p.getLocation(), Sound.BLOCK_BLASTFURNACE_FIRE_CRACKLE, 0.8f, 1.2f);
+        p.sendMessage(t("提煉了 " + used + " 顆鑽石，得到初階魔法石 ×" + got + "。", NamedTextColor.GREEN));
+        plugin.guide().event(p, "refine");
+        plugin.sidebar().update(p);
+        openRefiner(p);
     }
 
     private void refineConfirm(Player p, String uid) {

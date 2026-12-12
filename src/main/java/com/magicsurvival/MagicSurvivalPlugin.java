@@ -34,6 +34,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.DeathService death;
     private com.magicsurvival.core.WildService wild;
     private com.magicsurvival.core.ArmorService armor;
+    private com.magicsurvival.core.GuideService guide;
 
     @Override
     public void onEnable() {
@@ -62,6 +63,9 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         wild = new com.magicsurvival.core.WildService(this);
         armor = new com.magicsurvival.core.ArmorService(this);
         armor.start();
+        guide = new com.magicsurvival.core.GuideService(this);
+        Bukkit.getPluginManager().registerEvents(guide, this);
+        guide.start();
         dummies = new com.magicsurvival.core.DummyService(this);
         Bukkit.getPluginManager().registerEvents(dummies, this);
         Bukkit.getPluginManager().registerEvents(cityBuilder, this);
@@ -77,7 +81,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         com.magicsurvival.core.BossVisual.cleanup(this);
 
         AdminCommand cmd = new AdminCommand(this);
-        for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild", "items", "leave"}) {
+        for (String name : new String[]{"ms", "element", "circle", "progress", "hud", "wild", "items", "leave", "journal"}) {
             if (getCommand(name) != null) {
                 getCommand(name).setExecutor(cmd);
                 getCommand(name).setTabCompleter(cmd);
@@ -136,6 +140,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
             d.visited = true;
             city.teleportToCity(p);
         }
+        if (!d.element.isEmpty()) guide.giveJournal(p);
         if (d.element.isEmpty()) {
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 PlayerData now = data.get(p);
@@ -163,5 +168,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.DeathService death() { return death; }
     public com.magicsurvival.core.WildService wild() { return wild; }
     public com.magicsurvival.core.ArmorService armor() { return armor; }
+    public com.magicsurvival.core.GuideService guide() { return guide; }
     public SidebarService sidebar() { return sidebar; }
 }

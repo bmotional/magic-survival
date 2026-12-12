@@ -129,6 +129,11 @@ public class DamageService {
     }
 
     /** 帶元素的傷害：技能元素剋目標元素就加成。 */
+    /** 魔法陣平 A 的命中期間為 true（任務「用技能寶石擊倒」只算技能的最後一擊）。 */
+    private boolean basicHit;
+
+    public void basicHit(boolean b) { basicHit = b; }
+
     public boolean hit(Player src, LivingEntity target, double amount, boolean crit, String element) {
         if (!isTarget(target) || amount <= 0) return false;
         double rel = Elements.attack(element, elementOf(target));
@@ -136,7 +141,7 @@ public class DamageService {
         if (plugin.wild() != null && plugin.wild().isWild(target)) {
             PlayerData cd = plugin.data().get(src);
             if (cd != null) amount *= com.magicsurvival.core.WildService.curseOutput(cd.curseSel());   // 詛咒：對野外怪的輸出降低
-            plugin.wild().noteDamage(src, target, amount);
+            plugin.wild().noteDamage(src, target, amount, !basicHit);
         }
         target.setNoDamageTicks(0);
         Double hs = target.getPersistentDataContainer().get(hpScaleKey, PersistentDataType.DOUBLE);

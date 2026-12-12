@@ -278,15 +278,20 @@ public class CombatService {
         w.spawnParticle(trailOf(d.element), at, 14, 0.3, 0.3, 0.3, 0.05);
         w.playSound(at, ice ? Sound.BLOCK_GLASS_BREAK : Sound.ENTITY_GENERIC_BURN, 0.4f, 1.2f);
         int splash = primary == null ? 3 : 2;
-        if (primary != null) {
-            DamageService.Roll r = dmg().roll(d, 1.0, true);
-            dmg().hit(p, primary, r.amount(), r.crit(), d.element);
-        }
-        for (LivingEntity e : targets(at, 1.5)) {
-            if (e == primary) continue;
-            if (splash-- <= 0) break;
-            DamageService.Roll r = dmg().roll(d, 0.3, false);
-            dmg().hit(p, e, r.amount(), false, d.element);
+        dmg().basicHit(true);
+        try {
+            if (primary != null) {
+                DamageService.Roll r = dmg().roll(d, 1.0, true);
+                dmg().hit(p, primary, r.amount(), r.crit(), d.element);
+            }
+            for (LivingEntity e : targets(at, 1.5)) {
+                if (e == primary) continue;
+                if (splash-- <= 0) break;
+                DamageService.Roll r = dmg().roll(d, 0.3, false);
+                dmg().hit(p, e, r.amount(), false, d.element);
+            }
+        } finally {
+            dmg().basicHit(false);
         }
     }
 

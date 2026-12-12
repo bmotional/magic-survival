@@ -25,6 +25,9 @@ commands:
   leave:
     description: 首領結算後，立刻離開結算小屋回到原本的位置
     usage: /leave
+  journal:
+    description: 翻開旅者日誌；弄丟了就補發一本
+    usage: /journal
   hud:
     description: 調整魔力顯示（圓球位置、切換文字條）
     usage: /hud x <數字> | /hud orb | /hud text
