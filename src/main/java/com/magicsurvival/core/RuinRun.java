@@ -251,9 +251,14 @@ abstract class RuinRun {
     }
 
     LivingEntity spawnMob(WildService.Def d, Location at, double hpExtra, boolean passive) {
+        return spawnMob(d, at, hpExtra, passive, 1.0);
+    }
+
+    /** dmgScale：割草雜兵用（傷害打折）。 */
+    LivingEntity spawnMob(WildService.Def d, Location at, double hpExtra, boolean passive, double dmgScale) {
         LivingEntity le = plugin.wild().spawn(d, at, 1.0);
         if (le == null) return null;
-        plugin.wild().tune(le, hpMult() * hpExtra, dmgMult(), passive);
+        plugin.wild().tune(le, hpMult() * hpExtra, dmgMult() * dmgScale, passive);
         mine.add(le.getUniqueId());
         svc.mobs.add(le.getUniqueId());
         if (passive) passiveMobs.add(le.getUniqueId());

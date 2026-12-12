@@ -43,6 +43,11 @@ final class RuinCastle extends RuinRun {
     static final List<String> PUZZLE = List.of("statues", "memory", "plates");
     static final List<String> ELITE = List.of("duel", "twin");
     private static final int VEST = 4;
+    /** 割草（12/13 實測後）：每間戰鬥房的擊殺數（簡單／普通／困難／夢魘），每多一個隊友 +20%。 */
+    static final int[] HORDE_QUOTA = {30, 45, 60, 80};
+    /** 雜兵：白怪，血量 ×0.7（約現在房間怪的 35%）、傷害 ×0.6；每 15 隻一隻藍色小隊長。 */
+    static final double GRUNT_HP = 0.7, GRUNT_DMG = 0.6;
+    static final int CAPTAIN_EVERY = 15;
 
     static final class Room {
         final String kind;
@@ -52,6 +57,11 @@ final class RuinCastle extends RuinRun {
         int phase;
         long t0, nextAt;
         final Set<UUID> group = new HashSet<>();
+        // 割草：殺滿 quota 隻才算清完
+        int quota, spawned, lastKilled;
+        final Set<UUID> horde = new HashSet<>();
+        final List<Location> gates = new ArrayList<>();
+        long hordeNext, barAt;
         Room(String kind) { this.kind = kind; }
     }
 
@@ -165,24 +175,25 @@ final class RuinCastle extends RuinRun {
 
     private static void dims(Room r) {
         int[] d = switch (r.kind) {
-            case "hall" -> new int[]{17, 25, 7};
-            case "pillars" -> new int[]{17, 25, 8};
-            case "bridge" -> new int[]{13, 29, 9};
-            case "cages" -> new int[]{19, 19, 7};
-            case "patrol" -> new int[]{19, 23, 7};
+            // 戰鬥房 12/13 加大約 2 倍面積（割草要空間，移動速度才有用）
+            case "hall" -> new int[]{29, 41, 9};
+            case "pillars" -> new int[]{29, 41, 10};
+            case "bridge" -> new int[]{21, 45, 10};
+            case "cages" -> new int[]{31, 31, 8};
+            case "patrol" -> new int[]{31, 37, 8};
             case "vents" -> new int[]{7, 33, 6};
             case "boulder" -> new int[]{9, 33, 16};
             case "axes" -> new int[]{9, 31, 7};
             case "statues" -> new int[]{15, 19, 8};
             case "memory" -> new int[]{13, 17, 7};
             case "plates" -> new int[]{15, 17, 7};
-            case "duel" -> new int[]{15, 19, 7};
-            case "twin" -> new int[]{17, 21, 7};
+            case "duel" -> new int[]{25, 31, 8};
+            case "twin" -> new int[]{27, 33, 8};
             case "vault" -> new int[]{9, 11, 6};
-            case "throne" -> new int[]{17, 25, 10};
-            case "stars" -> new int[]{17, 17, 7};
-            case "coffin" -> new int[]{15, 23, 7};
-            default -> new int[]{25, 25, 12};
+            case "throne" -> new int[]{27, 37, 11};
+            case "stars" -> new int[]{29, 29, 8};
+            case "coffin" -> new int[]{25, 37, 8};
+            default -> new int[]{35, 35, 13};
         };
         r.wd = d[0];
         r.ln = d[1];
@@ -254,23 +265,23 @@ final class RuinCastle extends RuinRun {
 
     private String[] info(Room r) {
         return switch (r.kind) {
-            case "hall" -> new String[]{"大廳混戰", "怪物分兩波從兩側湧進來"};
+            case "hall" -> new String[]{"大廳混戰", "怪物從三個方向不斷湧進來，殺滿數量才開門"};
             case "pillars" -> new String[]{"柱廳", "遠程怪站在後方高台，柱子可以擋"};
             case "bridge" -> new String[]{"斷橋", "窄橋兩頭都有怪；掉下去走兩端的台階回來，不會受傷"};
-            case "cages" -> new String[]{"牢籠", "每 10 秒打開一個籠子，打完 4 籠才開門"};
-            case "patrol" -> new String[]{"守衛巡邏", "巡邏隊還沒發現你，靠近或出手就會開打"};
+            case "cages" -> new String[]{"牢籠", "每 8 秒打開一個籠子，怪物從籠裡湧出，殺滿數量才開門"};
+            case "patrol" -> new String[]{"守衛巡邏", "巡邏隊還沒發現你，一開打援軍就會湧進來"};
             case "vents" -> new String[]{"噴火口走廊", "地上的噴口變紅 1 秒後噴火，從兩排之間走過去"};
             case "boulder" -> new String[]{"滾石坡道", "巨石會從坡頂滾下來，躲進兩側的凹槽，走到坡頂"};
             case "axes" -> new String[]{"擺錘斧", "地上的紅線是斧頭掃過的地方，看準空檔走過去"};
             case "statues" -> new String[]{"元素石像", "用相剋的元素技能打石像，4 座全亮就開門"};
             case "memory" -> new String[]{"記憶燈序", "記住牆上燈亮的順序，照順序踩地上同顏色的板子"};
             case "plates" -> new String[]{"壓力板", "兩塊壓力板要同時有人站 2 秒"};
-            case "duel" -> new String[]{"精英決鬥", "一隻精英帶兩隻小怪"};
+            case "duel" -> new String[]{"精英決鬥", "一隻精英帶著一群雜兵"};
             case "twin" -> new String[]{"雙精英", "兩隻精英靠太近會互相加持，把牠們拉開"};
             case "vault" -> new String[]{"寶庫", "右鍵打開寶箱（小心寶箱怪）"};
-            case "throne" -> new String[]{"王座廳", "先打倒侍從，王座守衛才會起身"};
+            case "throne" -> new String[]{"王座廳", "殺滿侍從的數量，王座守衛才會起身"};
             case "stars" -> new String[]{"觀星台", "天上會落下星光，看到地上的光圈就快走開"};
-            case "coffin" -> new String[]{"棺室", "棺材一具一具打開，打完才開門"};
+            case "coffin" -> new String[]{"棺室", "棺材一具一具打開，怪物從棺裡湧出，殺滿數量才開門"};
             default -> new String[]{RuinBoss.nameOf(RuinBoss.kindFor(element)), "副本王"};
         };
     }
@@ -451,8 +462,8 @@ final class RuinCastle extends RuinRun {
         Material acc = accent(), lt = lightMat();
         switch (r.kind) {
             case "pillars" -> {
-                for (int i = 0; i < 3; i++) for (int s : new int[]{-4, 4}) {
-                    int px = cx + s, pz = r.oz + 6 + i * 5;
+                for (int pz = r.oz + 6; pz < r.oz + r.ln - 8; pz += 6) for (int s : new int[]{-9, -4, 4, 9}) {
+                    int px = cx + s;
                     for (int ax = 0; ax <= 1; ax++) for (int az = 0; az <= 1; az++) for (int y = 1; y < r.ht; y++) set(px + ax, y0 + y, pz + az, acc);
                 }
                 for (int x = r.ox; x < r.ox + r.wd; x++) for (int z = r.oz + r.ln - 5; z < r.oz + r.ln; z++) {
@@ -469,7 +480,7 @@ final class RuinCastle extends RuinRun {
                     set(r.ox + r.wd, y0 - 3, z, wallMat());
                     for (int y = y0 - 4; y < y0; y++) { set(r.ox - 1, y, z, wallMat()); set(r.ox + r.wd, y, z, wallMat()); }
                 }
-                for (int z = r.oz + 4; z < r.oz + r.ln - 4; z++) for (int x = cx - 1; x <= cx + 1; x++) set(x, y0, z, acc);
+                for (int z = r.oz + 4; z < r.oz + r.ln - 4; z++) for (int x = cx - 2; x <= cx + 2; x++) set(x, y0, z, acc);
                 // 坑兩端的台階（靠牆）
                 int sx = r.ox + 1;
                 set(sx, y0 - 1, r.oz + 4, floorMat()); set(sx, y0 - 2, r.oz + 5, floorMat()); set(sx, y0 - 3, r.oz + 6, floorMat());
@@ -574,7 +585,7 @@ final class RuinCastle extends RuinRun {
 
     private List<Location> coffins(Room r) {
         List<Location> l = new ArrayList<>();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; r.oz + 4 + i * 6 < r.oz + r.ln - 6; i++) {
             l.add(new Location(w, r.ox + 1, r.oy + 1, r.oz + 4 + i * 6));
             l.add(new Location(w, r.ox + r.wd - 2, r.oy + 1, r.oz + 4 + i * 6));
         }
@@ -615,7 +626,7 @@ final class RuinCastle extends RuinRun {
     private void setupRoom(Room r) {
         int cx = r.wd / 2;
         switch (r.kind) {
-            case "hall" -> spawnGroup(r, waveSize(), 1, r.ln / 2.0, 6);
+            case "hall" -> startHorde(r, 1.0, gates3(r));
             case "pillars" -> {
                 int ranged = 2 + diff / 2;
                 List<WildService.Def> rd = new ArrayList<>();
@@ -630,17 +641,9 @@ final class RuinCastle extends RuinRun {
                     LivingEntity le = spawnMob(d, new Location(w, r.ox + 2 + i * (r.wd - 4.0) / Math.max(1, ranged - 1) + 0.5, r.oy + 3.1, r.oz + r.ln - 3 + 0.5), 1.0, false);
                     if (le != null) r.group.add(le.getUniqueId());
                 }
-                for (int i = 0; i < 2 + diff; i++) {
-                    double x = cx + (i % 2 == 0 ? -4 : 5) + 0.5;
-                    double z = 8 + (i / 2) * 5;
-                    LivingEntity le = spawnNormal(at(r, x, Math.min(z, r.ln - 7)));
-                    if (le != null) r.group.add(le.getUniqueId());
-                }
+                startHorde(r, 0.8, List.of(at(r, 1, r.ln * 0.3), at(r, 1, r.ln * 0.6), at(r, r.wd - 2, r.ln * 0.45)));
             }
-            case "bridge" -> {
-                spawnGroup(r, 2 + diff / 2 + 1, cx, r.ln * 0.45, 2);
-                spawnGroup(r, 2 + diff / 2 + 1, cx, r.ln - 3, 6);
-            }
+            case "bridge" -> startHorde(r, 1.0, List.of(at(r, cx - 4, r.ln - 2), at(r, cx + 4, r.ln - 2), at(r, cx, r.ln - 2)));
             case "patrol" -> {
                 waypoints.clear();
                 waypoints.add(at(r, 3, 4));
@@ -698,7 +701,7 @@ final class RuinCastle extends RuinRun {
             case "duel" -> {
                 LivingEntity e = spawnElite(at(r, cx, r.ln - 5), affixCount());
                 if (e != null) r.group.add(e.getUniqueId());
-                spawnGroup(r, 2, cx, r.ln - 7, 4);
+                startHorde(r, 0.5, gates3(r));
             }
             case "twin" -> {
                 LivingEntity a = spawnElite(at(r, 3, r.ln - 5), affixCount());
@@ -709,6 +712,7 @@ final class RuinCastle extends RuinRun {
                     twins.put(a.getUniqueId(), bb.getUniqueId());
                     twins.put(bb.getUniqueId(), a.getUniqueId());
                 }
+                startHorde(r, 0.5, gates3(r));
             }
             case "vault" -> {
                 mimic = svc.rng.nextDouble() < 0.25;
@@ -725,14 +729,20 @@ final class RuinCastle extends RuinRun {
                     g.customName(Component.text("【王座守衛】", NamedTextColor.GOLD).append(g.customName() == null ? Component.empty() : g.customName()));
                     r.group.add(g.getUniqueId());
                 }
-                spawnGroup(r, waveSize() - 1, 2, r.ln / 2.0, 4);
+                startHorde(r, 1.0, List.of(at(r, 1, r.ln * 0.35), at(r, r.wd - 2, r.ln * 0.35), at(r, 1, r.ln * 0.6), at(r, r.wd - 2, r.ln * 0.6)));
             }
             case "stars" -> {
                 for (Player p : active()) p.setPlayerTime(18000, false);
-                spawnGroup(r, waveSize(), cx, r.ln - 4, 8);
+                startHorde(r, 1.0, gates3(r));
             }
-            case "coffin" -> r.nextAt = System.currentTimeMillis() + 3000;
-            case "cages" -> r.nextAt = System.currentTimeMillis() + 3000;
+            case "coffin" -> {
+                r.nextAt = System.currentTimeMillis() + 3000;
+                startHorde(r, 1.0, List.of());
+            }
+            case "cages" -> {
+                r.nextAt = System.currentTimeMillis() + 3000;
+                startHorde(r, 1.0, List.of());
+            }
             case "vents", "boulder", "axes" -> startTrap(r);
             case "boss" -> {
                 r.nextAt = System.currentTimeMillis() + 2500;
@@ -745,39 +755,112 @@ final class RuinCastle extends RuinRun {
         return switch (el) { case "fire" -> "ice"; case "ice" -> "fire"; case "lightning" -> "earth"; default -> "lightning"; };
     }
 
+    // ------------------------------------------------------------ 割草（12/13）
+
+    /** 左、右、後方三個出怪口。 */
+    private List<Location> gates3(Room r) {
+        return List.of(at(r, 1, r.ln * 0.4), at(r, r.wd - 2, r.ln * 0.6), at(r, r.wd / 2.0, r.ln - 3));
+    }
+
+    private int hordeCap() { return 18 + 2 * (Math.max(1, partySize) - 1); }
+
+    private void startHorde(Room r, double share, List<Location> gates) {
+        r.quota = Math.max(1, (int) Math.round(HORDE_QUOTA[diff] * (1 + 0.2 * (Math.max(1, partySize) - 1)) * share));
+        r.spawned = 0;
+        r.lastKilled = 0;
+        r.horde.clear();
+        r.gates.clear();
+        r.gates.addAll(gates);
+        r.hordeNext = System.currentTimeMillis() + 1200;
+        r.barAt = 0;
+    }
+
+    private WildService.Def pickGrunt() {
+        List<WildService.Def> l = new ArrayList<>();
+        for (WildService.Def d : pool(WildService.Tier.WHITE)) {
+            EntityType bt = d.body();
+            if (bt == EntityType.SLIME || bt == EntityType.MAGMA_CUBE) continue;     // 會分裂，算不到擊殺
+            l.add(d);
+        }
+        return l.isEmpty() ? pick(WildService.Tier.WHITE) : l.get(svc.rng.nextInt(l.size()));
+    }
+
+    /** 每 tick 補怪、顯示擊殺數；殺滿而且場上清空就回傳 true。沒有割草的房間直接回傳 true。 */
+    private boolean hordeTick(Room r, long now) {
+        if (r.quota <= 0) return true;
+        r.horde.removeIf(u -> {
+            Entity e = Bukkit.getEntity(u);
+            return e == null || e.isDead() || !e.isValid();
+        });
+        int alive = r.horde.size();
+        int killed = r.spawned - alive;
+        if (killed != r.lastKilled) { r.lastKilled = killed; lastProgress = now; }
+        if (r.spawned < r.quota && alive < hordeCap() && now >= r.hordeNext && !r.gates.isEmpty()) {
+            int n = Math.min(3, Math.min(hordeCap() - alive, r.quota - r.spawned));
+            Location g = r.gates.get(svc.rng.nextInt(r.gates.size()));
+            for (int i = 0; i < n; i++) {
+                r.spawned++;
+                Location at = g.clone().add((svc.rng.nextDouble() - 0.5) * 2.4, 0, (svc.rng.nextDouble() - 0.5) * 2.4);
+                at.setX(Math.max(r.ox + 0.6, Math.min(r.ox + r.wd - 0.6, at.getX())));
+                at.setZ(Math.max(r.oz + 1.0, Math.min(r.oz + r.ln - 1.0, at.getZ())));
+                LivingEntity le;
+                if (r.spawned % CAPTAIN_EVERY == 0) {
+                    WildService.Def d = pick(WildService.Tier.BLUE);
+                    le = spawnMob(d, at, 1.0, false);
+                    if (le != null) {
+                        le.customName(Component.text("【小隊長】" + d.name(), NamedTextColor.AQUA));
+                        le.setCustomNameVisible(true);
+                    }
+                } else {
+                    le = spawnMob(pickGrunt(), at, GRUNT_HP, false, GRUNT_DMG);
+                }
+                if (le != null) {
+                    r.horde.add(le.getUniqueId());
+                    if (!element.isEmpty() && plugin.damage().elementOf(le).isEmpty()) plugin.damage().setElement(le, element);
+                }
+            }
+            r.hordeNext = now + 600;
+            alive = r.horde.size();
+        }
+        boolean allOut = r.spawned >= r.quota;
+        if (now >= r.barAt) {
+            r.barAt = now + 500;
+            Component bar = Component.text("擊殺 " + Math.min(killed, r.quota) + "／" + r.quota, NamedTextColor.GOLD)
+                    .append(Component.text(allOut ? "　剩 " + alive + " 隻" : "", NamedTextColor.GRAY));
+            for (Player p : active()) p.sendActionBar(bar);
+            if (allOut && alive <= 5) {
+                for (UUID u : r.horde) { Entity e = Bukkit.getEntity(u); if (e != null) e.setGlowing(true); }
+            }
+        }
+        return allOut && alive == 0;
+    }
+
     // ------------------------------------------------------------ 房間進行
 
     private void roomTick(Room r, long now) {
         switch (r.kind) {
             case "hall" -> {
-                if (!allDead(r.group)) return;
-                if (r.phase == 0) {
-                    r.phase = 1;
-                    spawnGroup(r, waveSize(), r.wd - 2, r.ln / 2.0, 6);
-                    broadcast(Component.text("第二波從另一側湧進來了！", NamedTextColor.RED));
-                    lastProgress = now;
-                } else roomCleared(r);
+                if (hordeTick(r, now)) roomCleared(r);
             }
             case "pillars", "bridge", "duel", "twin" -> {
                 if (r.kind.equals("twin")) twinLink();
-                if (allDead(r.group)) roomCleared(r);
+                boolean done = hordeTick(r, now);
+                if (done && allDead(r.group)) roomCleared(r);
             }
             case "cages" -> {
                 if (r.phase < 4 && now >= r.nextAt) {
                     Location c = cageCenters(r).get(r.phase);
                     cage(c, Material.AIR);
                     w.playSound(c, Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.6f);
-                    int n = 2 + diff / 2;
-                    for (int i = 0; i < n; i++) {
-                        LivingEntity le = spawnNormal(c.clone().add(svc.rng.nextDouble() - 0.5, 0.1, svc.rng.nextDouble() - 0.5));
-                        if (le != null) r.group.add(le.getUniqueId());
-                    }
+                    r.gates.add(c.clone().add(0.5, 0.1, 0.5));
+                    r.hordeNext = now;
                     r.phase++;
-                    r.nextAt = now + 10_000;
-                    broadcast(Component.text("籠子打開了（" + r.phase + "／4）", NamedTextColor.RED));
+                    r.nextAt = now + 8_000;
+                    broadcast(Component.text("籠子打開了（" + r.phase + "／4），怪物不斷湧出！", NamedTextColor.RED));
                     lastProgress = now;
                 }
-                if (r.phase >= 4 && allDead(r.group)) roomCleared(r);
+                boolean done = hordeTick(r, now);
+                if (r.phase >= 4 && done && allDead(r.group)) roomCleared(r);
             }
             case "patrol" -> patrolTick(r, now);
             case "vents", "boulder", "axes" -> {
@@ -799,12 +882,8 @@ final class RuinCastle extends RuinRun {
             case "throne" -> {
                 Set<UUID> others = new HashSet<>(r.group);
                 if (throneGuard != null) others.remove(throneGuard);
-                if (r.phase == 0 && allDead(others)) {
-                    r.phase = 1;
-                    spawnGroup(r, waveSize() - 1, r.wd - 3, r.ln / 2.0, 4);
-                    broadcast(Component.text("第二批侍從進來了！", NamedTextColor.RED));
-                    lastProgress = now;
-                } else if (r.phase == 1 && allDead(others)) {
+                boolean done = hordeTick(r, now);
+                if (r.phase < 2 && done && allDead(others)) {
                     r.phase = 2;
                     Entity g = throneGuard == null ? null : Bukkit.getEntity(throneGuard);
                     if (g instanceof LivingEntity le) {
@@ -823,14 +902,7 @@ final class RuinCastle extends RuinRun {
                     r.nextAt = now + 3000;
                     starfall(r);
                 }
-                if (allDead(r.group)) {
-                    if (r.phase == 0) {
-                        r.phase = 1;
-                        spawnGroup(r, waveSize(), r.wd / 2.0, 3, 8);
-                        broadcast(Component.text("第二波！", NamedTextColor.RED));
-                        lastProgress = now;
-                    } else roomCleared(r);
-                }
+                if (hordeTick(r, now)) roomCleared(r);
             }
             case "coffin" -> {
                 List<Location> cs = coffins(r);
@@ -845,22 +917,15 @@ final class RuinCastle extends RuinRun {
                     if (eliteCoffin) {
                         LivingEntity e = spawnElite(sp, affixCount());
                         if (e != null) r.group.add(e.getUniqueId());
-                    } else {
-                        for (int i = 0; i < 2; i++) {
-                            WildService.Def d = WildService.get(i == 0 ? "crypt_sword" : "crypt_archer");
-                            if (d == null || diff >= 2) d = pickNormal();
-                            LivingEntity le = spawnMob(d, sp, 1.0, false);
-                            if (le != null) {
-                                if (!element.isEmpty() && d.element().isEmpty()) plugin.damage().setElement(le, element);
-                                r.group.add(le.getUniqueId());
-                            }
-                        }
                     }
+                    r.gates.add(sp);
+                    r.hordeNext = now;
                     r.phase++;
-                    r.nextAt = now + 6000;
+                    r.nextAt = now + 4000;
                     lastProgress = now;
                 }
-                if (r.phase >= cs.size() && allDead(r.group)) roomCleared(r);
+                boolean done = hordeTick(r, now);
+                if (r.phase >= cs.size() && done && allDead(r.group)) roomCleared(r);
             }
             case "boss" -> {
                 if (boss == null && now >= r.nextAt) {
@@ -897,7 +962,12 @@ final class RuinCastle extends RuinRun {
     }
 
     private void patrolTick(Room r, long now) {
-        if (allDead(r.group)) { roomCleared(r); return; }
+        if (r.quota > 0) {
+            boolean done = hordeTick(r, now);
+            if (done && allDead(r.group)) roomCleared(r);
+            return;
+        }
+        if (allDead(r.group)) { startHorde(r, 0.8, gates3(r)); return; }
         boolean alarm = false;
         for (UUID u : r.group) {
             if (!passiveMobs.contains(u)) { alarm = true; break; }
@@ -912,7 +982,8 @@ final class RuinCastle extends RuinRun {
                 Entity e = Bukkit.getEntity(u);
                 if (e != null && passiveMobs.contains(u)) { aggro(e); any = true; }
             }
-            if (any) broadcast(Component.text("巡邏隊發現你們了！", NamedTextColor.RED));
+            if (any) broadcast(Component.text("巡邏隊發現你們了！援軍從四面湧進來！", NamedTextColor.RED));
+            startHorde(r, 0.8, gates3(r));
             return;
         }
         if (now < r.nextAt) return;
