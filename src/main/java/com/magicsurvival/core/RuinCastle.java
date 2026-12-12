@@ -422,6 +422,7 @@ final class RuinCastle extends RuinRun {
             for (int x = x0; x <= x1; x += 4) { set(x, y1, z0, lt); set(x, y1, z1, lt); }
         }
         decorate(r);
+        ensurePath(r);
     }
 
     private void buildSlope(Room r) {
@@ -455,6 +456,7 @@ final class RuinCastle extends RuinRun {
         set(pd.getBlockX(), pd.getBlockY() - 1, pd.getBlockZ(), Material.CRYING_OBSIDIAN);
         for (int z = r.oz + 3; z < r.oz + r.ln; z += 6) set(r.ox - 1, r.oy + slope(z - r.oz) + 4, z, lt);
         for (int z = r.oz + 3; z < r.oz + r.ln; z += 6) set(r.ox + r.wd, r.oy + slope(z - r.oz) + 4, z, lt);
+        ensurePath(r);
     }
 
     private void decorate(Room r) {
@@ -466,11 +468,15 @@ final class RuinCastle extends RuinRun {
                     int px = cx + s;
                     for (int ax = 0; ax <= 1; ax++) for (int az = 0; az <= 1; az++) for (int y = 1; y < r.ht; y++) set(px + ax, y0 + y, pz + az, acc);
                 }
-                for (int x = r.ox; x < r.ox + r.wd; x++) for (int z = r.oz + r.ln - 5; z < r.oz + r.ln; z++) {
-                    set(x, y0 + 1, z, wallMat());
-                    set(x, y0 + 2, z, floorMat());
+                // 遠程看台分在左右兩側，中間 7 格是通往出口的主通道（格局規則：擺設不擋主通道）
+                for (int x = r.ox; x < r.ox + r.wd; x++) {
+                    if (Math.abs(x - cx) <= 3) continue;
+                    for (int z = r.oz + r.ln - 5; z < r.oz + r.ln; z++) {
+                        set(x, y0 + 1, z, wallMat());
+                        set(x, y0 + 2, z, floorMat());
+                    }
                 }
-                for (int x = cx - 1; x <= cx + 1; x++) set(x, y0 + 1, r.oz + r.ln - 6, floorMat());
+                for (int s : new int[]{-5, -4, 4, 5}) set(cx + s, y0 + 1, r.oz + r.ln - 6, floorMat());
             }
             case "bridge" -> {
                 for (int x = r.ox; x < r.ox + r.wd; x++) for (int z = r.oz + 4; z < r.oz + r.ln - 4; z++) {
@@ -507,7 +513,7 @@ final class RuinCastle extends RuinRun {
                 }
             }
             case "statues" -> {
-                for (int i = 0; i < 4; i++) set(statueX(r, i), y0, r.oz + r.ln - 4, Material.CHISELED_STONE_BRICKS);
+                for (int i = 0; i < 4; i++) set(statueX(r, i), y0, r.oz + r.ln - 7, Material.CHISELED_STONE_BRICKS);
             }
             case "memory" -> {
                 for (int i = 0; i < 4; i++) {
@@ -531,7 +537,7 @@ final class RuinCastle extends RuinRun {
             }
             case "throne" -> {
                 // 王座台加寬；守衛站的地方前後左右 3 格、往上到天花板都淨空，大體型的怪才不會卡進方塊
-                int tz = r.oz + r.ln - 4;
+                int tz = throneZ(r);
                 for (int x = cx - 4; x <= cx + 4; x++) for (int z = tz - 3; z <= tz + 3; z++) set(x, y0 + 1, z, Material.POLISHED_BLACKSTONE);
                 set(cx, y0 + 2, tz + 3, Material.GOLD_BLOCK);
                 set(cx, y0 + 3, tz + 3, Material.GOLD_BLOCK);
@@ -638,7 +644,9 @@ final class RuinCastle extends RuinRun {
                 }
                 for (int i = 0; i < ranged; i++) {
                     WildService.Def d = rd.isEmpty() ? pickNormal() : rd.get(svc.rng.nextInt(rd.size()));
-                    LivingEntity le = spawnMob(d, new Location(w, r.ox + 2 + i * (r.wd - 4.0) / Math.max(1, ranged - 1) + 0.5, r.oy + 3.1, r.oz + r.ln - 3 + 0.5), 1.0, false);
+                    int k = i / 2, sx = Math.min(cx - 4, 2 + k * 4);
+                    double x = i % 2 == 0 ? r.ox + sx : r.ox + r.wd - 1 - sx;
+                    LivingEntity le = spawnMob(d, new Location(w, x + 0.5, r.oy + 3.1, r.oz + r.ln - 3 + 0.5), 1.0, false);
                     if (le != null) r.group.add(le.getUniqueId());
                 }
                 startHorde(r, 0.8, List.of(at(r, 1, r.ln * 0.3), at(r, 1, r.ln * 0.6), at(r, r.wd - 2, r.ln * 0.45)));
@@ -664,7 +672,7 @@ final class RuinCastle extends RuinRun {
                     String el = els[i];
                     String need = opposite(el);
                     boolean any = !mains.contains(need);
-                    Location l = new Location(w, statueX(r, i) + 0.5, r.oy + 1, r.oz + r.ln - 4 + 0.5);
+                    Location l = new Location(w, statueX(r, i) + 0.5, r.oy + 1, r.oz + r.ln - 7 + 0.5);
                     l.setYaw(180);
                     IronGolem g = w.spawn(l, IronGolem.class, e -> {
                         e.setAI(false);
@@ -720,7 +728,7 @@ final class RuinCastle extends RuinRun {
                 mimicId = null;
             }
             case "throne" -> {
-                Location tl = new Location(w, r.ox + cx + 0.5, r.oy + 2, r.oz + r.ln - 4 + 0.5);
+                Location tl = new Location(w, r.ox + cx + 0.5, r.oy + 2, throneZ(r) + 0.5);
                 tl.setYaw(180);
                 LivingEntity g = spawnElite(tl, Math.max(1, affixCount()));
                 if (g != null) {
@@ -753,6 +761,74 @@ final class RuinCastle extends RuinRun {
 
     static String opposite(String el) {
         return switch (el) { case "fire" -> "ice"; case "ice" -> "fire"; case "lightning" -> "earth"; default -> "lightning"; };
+    }
+
+    /** 王座台的中心：離出口 14 格，門前留淨空區。 */
+    private static int throneZ(Room r) { return r.oz + r.ln - 14; }
+
+    // ------------------------------------------------------------ 格局規則：自動檢查路徑（12/13）
+
+    private boolean passable(int x, int y, int z, int doorZ) {
+        Material m = w.getBlockAt(x, y, z).getType();
+        if (m == Material.IRON_BARS && z == doorZ) return true;      // 出口的鐵柵欄當作已經打開
+        return !m.isSolid();
+    }
+
+    private boolean standable(int x, int y, int z, int doorZ) {
+        return w.getBlockAt(x, y - 1, z).getType().isSolid() && passable(x, y, z, doorZ) && passable(x, y + 1, z, doorZ);
+    }
+
+    /** 從入口落點模擬玩家走到傳送踏板（可上一格台階、可往下跳三格）；走得到回傳 true。 */
+    boolean pathOk(Room r) {
+        int doorZ = r.oz + r.ln;
+        Location s = entry(r), t = pad(r);
+        int sx = s.getBlockX(), sy = s.getBlockY(), sz = s.getBlockZ();
+        int tx = t.getBlockX(), ty = t.getBlockY(), tz = t.getBlockZ();
+        int minX = r.ox - 3, maxX = r.ox + r.wd + 2, minZ = r.oz - 1, maxZ = r.oz + r.ln + VEST;
+        int minY = r.oy - 6, maxY = r.oy + r.ht + 1;
+        java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        q.add(new int[]{sx, sy, sz});
+        seen.add(key(sx, sy, sz));
+        int[][] dir = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!q.isEmpty() && seen.size() < 200_000) {
+            int[] c = q.poll();
+            if (c[0] == tx && c[2] == tz && Math.abs(c[1] - ty) <= 1) return true;
+            for (int[] d : dir) {
+                int nx = c[0] + d[0], nz = c[2] + d[1];
+                if (nx < minX || nx > maxX || nz < minZ || nz > maxZ) continue;
+                for (int dy = 1; dy >= -3; dy--) {
+                    int ny = c[1] + dy;
+                    if (ny < minY || ny > maxY) continue;
+                    if (dy == 1 && !passable(c[0], c[1] + 2, c[2], doorZ)) continue;   // 往上踩需要頭頂有空間
+                    if (dy < 0) {
+                        boolean clear = true;
+                        for (int yy = ny + 1; yy <= c[1]; yy++) if (!passable(nx, yy + 1, nz, doorZ) || !passable(nx, yy, nz, doorZ)) { clear = false; break; }
+                        if (!clear) continue;
+                    }
+                    if (!standable(nx, ny, nz, doorZ)) continue;
+                    if (seen.add(key(nx, ny, nz))) q.add(new int[]{nx, ny, nz});
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static long key(int x, int y, int z) {
+        return (((long) x & 0x3FFFFFL) << 42) | (((long) (y + 512) & 0xFFFL) << 30) | ((long) z & 0x3FFFFFFFL);
+    }
+
+    /** 蓋好房間後檢查；走不到出口就沿中線挖出 3 格寬、3 格高的通道，並記錄是哪種房間。 */
+    private void ensurePath(Room r) {
+        if (r.kind.equals("boss") || r.kind.equals("boulder")) return;
+        if (pathOk(r)) return;
+        int cx = r.ox + r.wd / 2;
+        for (int z = r.oz; z < r.oz + r.ln; z++) for (int x = cx - 1; x <= cx + 1; x++) {
+            set(x, r.oy, z, floorMat());
+            for (int y = r.oy + 1; y <= r.oy + 3; y++) set(x, y, z, Material.AIR);
+        }
+        plugin.getLogger().warning("一般副本格局檢查：「" + r.kind + "」房走不到出口，已自動挖出中央通道（請修這種房間的格局）");
     }
 
     // ------------------------------------------------------------ 割草（12/13）
