@@ -9,6 +9,10 @@ public final class Kits {
             case "minotaur" -> new MinotaurKit(a);
             case "satyr" -> new SatyrKit(a);
             case "draugr" -> new DraugrKit(a);
+            case "centaur" -> new CentaurKit(a);
+            case "sphinx" -> new SphinxKit(a);
+            case "frost_giant" -> new FrostGiantKit(a);
+            case "valkyrie" -> new ValkyrieKit(a);
             default -> null;
         };
     }
