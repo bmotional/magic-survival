@@ -54,18 +54,18 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 劇情副本第一章「承環之人」：新手教學。
+ * 劇情副本序章「承環之人」：新手教學。
  * 主城南門的傳送門 → 副本世界裡每人一份的「根脈聖所」，12 步教會選主修、平 A、寶石施放、魔法石、
  * 升級寶石、輔助、修為，最後打一隻會預警重砸的小首領「裂隙看守」。只能單人。
  * 通關前不能用傳送使者出城、不能用主城傳送祭壇；回城詠唱照常。
  * 【草稿】台詞、數值、場地全部暫定，等實測。
  */
 public final class StoryService implements Listener {
-    public static final String CH1 = "1";
+    public static final String CH1 = "0";      // 序章（舊資料的 "1" 在 PlayerData 轉成 "0"）
     public static final int STEPS = 12;
-    /** 第一章教的輔助：快速施放（六顆入門寶石都有「法術」標籤，都能裝）。 */
+    /** 序章教的輔助：快速施放（六顆入門寶石都有「法術」標籤，都能裝）。 */
     public static final String TEACH_SUPPORT = "fast_cast";
-    /** 第一章給的初階魔法石：升 2 級 2 顆 ＋ 第一個輔助 10 顆。 */
+    /** 序章給的初階魔法石：升 2 級 2 顆 ＋ 第一個輔助 10 顆。 */
     private static final int STONES = 12;
     private static final int WRAITH_STONES = 4;
 
@@ -146,7 +146,7 @@ public final class StoryService implements Listener {
 
     public boolean trying(Player p) { return tries.contains(p.getUniqueId()); }
 
-    /** 還沒通過第一章：不能出城。 */
+    /** 還沒通過序章：不能出城。 */
     public boolean lockedOut(Player p) {
         PlayerData d = plugin.data().get(p);
         return d != null && !cleared(d);
@@ -155,11 +155,11 @@ public final class StoryService implements Listener {
     /** 出城鎖：被擋下時順便告訴玩家要做什麼。 */
     public boolean blockExit(Player p) {
         if (!lockedOut(p)) return false;
-        p.sendMessage(Component.text("先走進主城傳送門完成第一章（主城南門內）。", NamedTextColor.RED));
+        p.sendMessage(Component.text("先走進主城傳送門完成序章（主城南門內）。", NamedTextColor.RED));
         return true;
     }
 
-    /** 第一章教的輔助在章節裡視為已解鎖。 */
+    /** 序章教的輔助在章節裡視為已解鎖。 */
     public boolean teaches(Player p, String supportId) {
         return TEACH_SUPPORT.equals(supportId) && inRun(p);
     }
@@ -177,7 +177,7 @@ public final class StoryService implements Listener {
         if (f.exists()) restore(p, false);
     }
 
-    /** 還沒通過第一章的新玩家：站到傳送門前。 */
+    /** 還沒通過序章的新玩家：站到傳送門前。 */
     public void sendToPortal(Player p) {
         World w = plugin.cityBuilder().world();
         if (w == null) {
@@ -189,9 +189,9 @@ public final class StoryService implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
             p.showTitle(Title.title(Component.text("走進前方的傳送門", NamedTextColor.LIGHT_PURPLE),
-                    Component.text("劇情副本　第一章「承環之人」", NamedTextColor.GOLD),
+                    Component.text("劇情　序章「承環之人」", NamedTextColor.GOLD),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(600))));
-            p.sendMessage(Component.text("歡迎來到主城。走進前方的紫色傳送門開始第一章，學會戰鬥之後才能出城冒險。", NamedTextColor.LIGHT_PURPLE));
+            p.sendMessage(Component.text("歡迎來到主城。走進前方的紫色傳送門開始序章，學會戰鬥之後才能出城冒險。", NamedTextColor.LIGHT_PURPLE));
         }, 20L);
     }
 
@@ -271,7 +271,7 @@ public final class StoryService implements Listener {
             restore(p, true);
             return;
         }
-        p.sendMessage(Component.text("你離開了第一章，進度停在第 " + r.step + " 步。走進主城傳送門可以接著玩。", NamedTextColor.YELLOW));
+        p.sendMessage(Component.text("你離開了序章，進度停在第 " + r.step + " 步。走進主城傳送門可以接著玩。", NamedTextColor.YELLOW));
     }
 
     public void shutdown() {
@@ -344,7 +344,7 @@ public final class StoryService implements Listener {
         d.storyStep = s;
         if (r.vera != null && r.vera.isValid()) r.vera.teleport(veraSpot(r, s));
         p.showTitle(Title.title(Component.text(NAMES[s], NamedTextColor.GOLD),
-                Component.text("第一章　第 " + s + "／" + STEPS + " 步", NamedTextColor.GRAY),
+                Component.text("序章　第 " + s + "／" + STEPS + " 步", NamedTextColor.GRAY),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1800), Duration.ofMillis(400))));
         say(p, s);
         switch (s) {
@@ -367,7 +367,7 @@ public final class StoryService implements Listener {
             case 10 -> {
                 if (d.storyXp.add(CH1)) {
                     d.xpTotal += 1;
-                    p.sendMessage(Component.text("獲得 1 點修為（第一章）。", NamedTextColor.GOLD));
+                    p.sendMessage(Component.text("獲得 1 點修為（序章）。", NamedTextColor.GOLD));
                 }
                 plugin.stats().sync(p, d);
                 plugin.sidebar().update(p);
@@ -496,18 +496,18 @@ public final class StoryService implements Listener {
             Long last = portalMsg.get(p.getUniqueId());
             if (last == null || now - last > 5000) {
                 portalMsg.put(p.getUniqueId(), now);
-                p.sendMessage(Component.text("你已經完成第一章了。第二章之後還在準備中。", NamedTextColor.GRAY));
+                p.sendMessage(Component.text("你已經完成序章了。劇情章節在主城東南角的世界之樹傳送台。", NamedTextColor.GRAY));
             }
             return;
         }
         if (plugin.death().blocked(p)) return;
-        plugin.getLogger().info("[劇情] " + p.getName() + " 走進主城傳送門，開始第一章" + (trying(p) ? "（試玩）" : ""));
+        plugin.getLogger().info("[劇情] " + p.getName() + " 走進主城傳送門，開始序章" + (trying(p) ? "（試玩）" : ""));
         if (!safeStart(p) && !runs.containsKey(p.getUniqueId())) {
             Long last = portalMsg.get(p.getUniqueId());
             long now = System.currentTimeMillis();
             if (last == null || now - last > 5000) {
                 portalMsg.put(p.getUniqueId(), now);
-                p.sendMessage(Component.text("第一章現在打不開。", NamedTextColor.RED));
+                p.sendMessage(Component.text("序章現在打不開。", NamedTextColor.RED));
             }
         }
     }
@@ -517,12 +517,12 @@ public final class StoryService implements Listener {
         try {
             return start(p);
         } catch (Throwable ex) {
-            plugin.getLogger().log(java.util.logging.Level.SEVERE, "[劇情] 開第一章時出錯（" + p.getName() + "）", ex);
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "[劇情] 開序章時出錯（" + p.getName() + "）", ex);
             Run r = runs.get(p.getUniqueId());
             if (r != null) {
                 try { end(r); } catch (Throwable ignored) { runs.remove(p.getUniqueId()); }
             }
-            p.sendMessage(Component.text("第一章開啟時出錯了，錯誤已寫進伺服器後台紀錄（logs/latest.log，搜尋「劇情」）。", NamedTextColor.RED));
+            p.sendMessage(Component.text("序章開啟時出錯了，錯誤已寫進伺服器後台紀錄（logs/latest.log，搜尋「劇情」）。", NamedTextColor.RED));
             return false;
         }
     }
@@ -853,16 +853,17 @@ public final class StoryService implements Listener {
         plugin.guide().giveJournal(p);
         plugin.sidebar().update(p);
         plugin.data().save(plugin.data().get(p));
-        p.showTitle(Title.title(Component.text("第一章完成", NamedTextColor.GOLD, TextDecoration.BOLD),
+        p.showTitle(Title.title(Component.text("序章完成", NamedTextColor.GOLD, TextDecoration.BOLD),
                 Component.text("到北側神殿找傳送使者，出發冒險吧", NamedTextColor.YELLOW),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofMillis(800))));
         cityGuide(p);
     }
 
     private void cityGuide(Player p) {
-        p.sendMessage(Component.text("第一章完成！你拿到了旅者日誌，右鍵可以隨時查看提示。主城的人能幫你：", NamedTextColor.GOLD));
+        p.sendMessage(Component.text("序章完成！你拿到了旅者日誌，右鍵可以隨時查看提示。主城的人能幫你：", NamedTextColor.GOLD));
         String[][] rows = {
                 {"傳送使者（北側神殿）", "出城去野外、更換主修元素、領取傳送祭壇"},
+                {"世界之樹傳送台（東南角）", "選擇劇情章節：序章要先首殺任一白階首領"},
                 {"寶石商人（東側神殿）", "買技能寶石（主修的入門寶石也在這裡賣）"},
                 {"防具商人（東側神殿）", "買防具、維修防具"},
                 {"工藝石商人（東側神殿）", "買工藝石，改造裝備詞綴"},
@@ -944,7 +945,7 @@ public final class StoryService implements Listener {
         plugin.stats().fill(p);
         plugin.stats().sync(p, d);
         plugin.sidebar().update(p);
-        p.sendMessage(Component.text("試玩模式：你現在是全新角色。打完第一章、輸入 /ms story try exit，或下線，都會還原原本的角色（不記錄通關）。", NamedTextColor.LIGHT_PURPLE));
+        p.sendMessage(Component.text("試玩模式：你現在是全新角色。打完序章、輸入 /ms story try exit，或下線，都會還原原本的角色（不記錄通關）。", NamedTextColor.LIGHT_PURPLE));
         sendToPortal(p);
         return true;
     }

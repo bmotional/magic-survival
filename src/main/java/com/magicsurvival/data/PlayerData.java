@@ -100,7 +100,7 @@ public class PlayerData {
     public final Map<String, Integer> questProg = new LinkedHashMap<>();
     /** 開局 NPC 走訪：0＝還沒看過，1＝看完或跳過。 */
     public int tourDone = 0;
-    /** 劇情副本：已通關的章節、已領過修為的章節、第一章目前做到第幾步（0＝還沒開始）。 */
+    /** 劇情副本：已通關的章節、已領過修為的章節、序章目前做到第幾步（0＝還沒開始）。 */
     public final Set<String> storyCleared = new LinkedHashSet<>();
     public final Set<String> storyXp = new LinkedHashSet<>();
     public int storyStep = 0;
@@ -298,10 +298,16 @@ public class PlayerData {
         storyXp.clear();
         storyXp.addAll(c.getStringList("story.xp"));
         storyStep = c.getInt("story.step", 0);
-        // 第一章上線前就選好主修的老玩家：視為已通過第一章，補 1 點修為（只做一次）
-        if (c.getInt("story.ver", 0) < 1 && !element.isEmpty()) {
-            storyCleared.add("1");
-            if (storyXp.add("1")) xpTotal += 1;
+        // 序章上線前就選好主修的老玩家：視為已通過序章，補 1 點修為（只做一次）
+        int storyVer = c.getInt("story.ver", 0);
+        if (storyVer < 1 && !element.isEmpty()) {
+            storyCleared.add("0");
+            if (storyXp.add("0")) xpTotal += 1;
+        }
+        // 2026-12-13 教學改叫序章（id "0"），世界之樹的劇情從第一章（id "1"）開始：舊紀錄的 "1" 其實是序章
+        if (storyVer >= 1 && storyVer < 2) {
+            if (storyCleared.remove("1")) storyCleared.add("0");
+            if (storyXp.remove("1")) storyXp.add("0");
         }
         hintsSeen.clear();
         hintsSeen.addAll(c.getStringList("hints.seen"));
@@ -360,7 +366,7 @@ public class PlayerData {
             c.set("quests." + e.getKey() + ".prog", questProg.getOrDefault(e.getKey(), 0));
         }
         c.set("tour.done", tourDone);
-        c.set("story.ver", 1);
+        c.set("story.ver", 2);
         c.set("story.cleared", new ArrayList<>(storyCleared));
         c.set("story.xp", new ArrayList<>(storyXp));
         c.set("story.step", storyStep);

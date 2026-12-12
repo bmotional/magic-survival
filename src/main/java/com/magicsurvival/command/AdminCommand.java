@@ -221,9 +221,9 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     case "pass" -> {
                         Player t = target(s, a, 2);
                         if (t == null) return true;
-                        String ch = a.length > 3 ? a[3] : "1";
+                        String ch = a.length > 3 ? a[3] : "0";
                         st.pass(t, ch);
-                        msg(s, t.getName() + " 已記錄通過第 " + ch + " 章。", NamedTextColor.GREEN);
+                        msg(s, t.getName() + " 已記錄通過" + ("0".equals(ch) ? "序章" : "第 " + ch + " 章（只記錄通關，不給修為）") + "。", NamedTextColor.GREEN);
                     }
                     case "reset" -> {
                         Player t = target(s, a, 2);
@@ -233,20 +233,28 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                             return true;
                         }
                         st.reset(t);
-                        msg(s, t.getName() + " 的第一章已重置（修為不會再給一次），並送到主城傳送門前。", NamedTextColor.GREEN);
+                        msg(s, t.getName() + " 的序章已重置（修為不會再給一次），並送到主城傳送門前。", NamedTextColor.GREEN);
                     }
                     case "step" -> {
                         if (!(s instanceof Player p)) return true;
                         Integer n = number(s, a, 2, "/ms story step <1-12>");
                         if (n == null) return true;
-                        if (!st.jump(p, n)) msg(s, "你要先在第一章裡，步驟是 1 到 12。", NamedTextColor.RED);
+                        if (!st.jump(p, n)) msg(s, "你要先在序章裡，步驟是 1 到 12。", NamedTextColor.RED);
+                    }
+                    case "tree" -> {
+                        if (!(s instanceof Player p)) return true;
+                        if (st.inRun(p)) {
+                            msg(s, "你在序章裡，先離開再去。", NamedTextColor.RED);
+                            return true;
+                        }
+                        plugin.worldTree().teleport(p);
                     }
                     case "enter" -> {
                         if (!(s instanceof Player p)) return true;
                         if (st.inRun(p)) {
-                            msg(s, "你已經在第一章裡了。", NamedTextColor.YELLOW);
+                            msg(s, "你已經在序章裡了。", NamedTextColor.YELLOW);
                         } else if (!st.safeStart(p) && !st.inRun(p)) {
-                            msg(s, "沒能開始第一章（倒地、靈界中不行；有錯誤的話已寫進後台紀錄）。", NamedTextColor.RED);
+                            msg(s, "沒能開始序章（倒地、靈界中不行；有錯誤的話已寫進後台紀錄）。", NamedTextColor.RED);
                         }
                     }
                     case "try" -> {
@@ -263,9 +271,9 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                         Player t = target(s, a, 1);
                         if (t == null) return true;
                         PlayerData d = plugin.data().get(t);
-                        msg(s, t.getName() + "　第一章：" + (d.storyCleared.contains("1") ? "已通過" : "未通過")
+                        msg(s, t.getName() + "　序章：" + (d.storyCleared.contains("0") ? "已通過" : "未通過")
                                 + "　目前步驟 " + d.storyStep + (st.inRun(t) ? "（在副本裡）" : "") + (st.trying(t) ? "　試玩中" : "")
-                                + "　已給修為的章節 " + d.storyXp, NamedTextColor.YELLOW);
+                                + "　已通過的章節 " + d.storyCleared + "（0＝序章）　已給修為的章節 " + d.storyXp, NamedTextColor.YELLOW);
                     }
                 }
             }
@@ -718,7 +726,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         PlayerData d = plugin.data().get(t);
         msg(s, t.getName() + " 的進度　首領首殺 " + d.bossKills.size() + "/" + BossRegistry.ALL.size()
                 + (d.questsDone > 0 ? "　舊任務修為 " + d.questsDone + " 點（保留）" : "")
-                + "　劇情第一章：" + (d.storyCleared.contains("1") ? "已通過" : d.storyStep > 0 ? "做到第 " + d.storyStep + " 步" : "還沒開始"), NamedTextColor.YELLOW);
+                + "　劇情序章：" + (d.storyCleared.contains("0") ? "已通過" : d.storyStep > 0 ? "做到第 " + d.storyStep + " 步" : "還沒開始"), NamedTextColor.YELLOW);
         for (String tier : BossRegistry.TIERS) {
             Component line = Component.text(tier + "階：", NamedTextColor.WHITE);
             for (BossRegistry.Boss b : BossRegistry.ALL) {
@@ -745,7 +753,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms dungeon [all] <首領代號> [簡單|中等|困難|夢魘]（進入副本；all＝全體在線玩家）　/ms dungeon stop", NamedTextColor.GRAY);
         msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]", NamedTextColor.GRAY);
-        msg(s, "/ms story（看狀態）　/ms story pass <玩家> [章節]　/ms story reset <玩家>　/ms story step <1-12>（自己在第一章裡跳步）　/ms story try｜try exit（全新角色試玩第一章，結束還原）　/ms story enter（不走傳送門，直接進第一章）", NamedTextColor.GRAY);
+        msg(s, "/ms story（看狀態）　/ms story pass <玩家> [章節，0＝序章]　/ms story reset <玩家>　/ms story step <1-12>（自己在序章裡跳步）　/ms story try｜try exit（全新角色試玩序章，結束還原）　/ms story enter（不走傳送門，直接進序章）　/ms story tree（傳送到世界之樹）", NamedTextColor.GRAY);
         msg(s, "/ms zone（目前所在元素生態域）　/ms landmark <temple|outpost|lab|camp> [元素]　/ms wonder <island|cave|crater> [元素]　/ms landmark list|reset", NamedTextColor.GRAY);
     }
 
@@ -810,7 +818,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         } else if (a.length == 3 && (a[0].equalsIgnoreCase("landmark") || a[0].equalsIgnoreCase("wonder"))) {
             out.addAll(List.of("fire", "ice", "lightning", "earth", "poison", "summon", "none"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("story")) {
-            out.addAll(List.of("pass", "reset", "step", "try", "enter"));
+            out.addAll(List.of("pass", "reset", "step", "try", "enter", "tree"));
         } else if (a.length == 3 && a[0].equalsIgnoreCase("story") && a[1].equalsIgnoreCase("try")) {
             out.add("exit");
         } else if (a.length == 3 && a[0].equalsIgnoreCase("story") && (a[1].equalsIgnoreCase("pass") || a[1].equalsIgnoreCase("reset"))) {

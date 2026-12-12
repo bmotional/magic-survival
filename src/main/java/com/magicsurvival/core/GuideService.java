@@ -29,7 +29,7 @@ import java.util.Map;
 
 /**
  * 新手引導：旅者日誌（系統說明與 NPC 名錄）與情境提示。
- * 2026-12-13 起拿掉主城 4 個修為任務與開局走訪，新手教學改由劇情副本第一章負責；
+ * 2026-12-13 起拿掉主城 4 個修為任務與開局走訪，新手教學改由劇情序章負責；
  * 已拿過任務修為的玩家資料保留不回收（PlayerData 的 quest 欄位照舊讀寫）。
  */
 public class GuideService implements Listener {

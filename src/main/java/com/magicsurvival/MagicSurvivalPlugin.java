@@ -28,6 +28,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.FortressService fort;
     private SidebarService sidebar;
     private com.magicsurvival.core.StoryService story;
+    private com.magicsurvival.core.WorldTreeService worldTree;
     private com.magicsurvival.core.CityBuilder cityBuilder;
     private com.magicsurvival.core.AltarService altars;
     private com.magicsurvival.core.DummyService dummies;
@@ -89,6 +90,9 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         // 副本限定效果的總清除與保險（任何方式離開副本都清掉，登入、重生、換世界時再檢查一次）
         guard = new com.magicsurvival.core.InstanceGuard(this);
         Bukkit.getPluginManager().registerEvents(guard, this);
+        worldTree = new com.magicsurvival.core.WorldTreeService(this);
+        Bukkit.getPluginManager().registerEvents(worldTree, this);
+        worldTree.start();
 
         Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
@@ -165,6 +169,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (story != null) story.shutdown();
+        if (worldTree != null) worldTree.shutdown();
         if (menus != null) menus.shutdown();
         if (shop != null) shop.shutdown();
         if (dungeon != null) dungeon.shutdown();
@@ -186,7 +191,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         sidebar.create(p);
         stats.sync(p, d);
         death.onJoin(p);
-        // 還沒通過劇情第一章：站到主城傳送門前（第一章裡選主修、拿入門寶石）
+        // 還沒通過劇情序章：站到主城傳送門前（序章裡選主修、拿入門寶石）
         boolean needStory = !story.cleared(d);
         if (needStory) {
             d.visited = true;
@@ -236,6 +241,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.StoryService story() { return story; }
     private com.magicsurvival.core.InstanceGuard guard;
     public com.magicsurvival.core.InstanceGuard guard() { return guard; }
+
+    public com.magicsurvival.core.WorldTreeService worldTree() { return worldTree; }
     public com.magicsurvival.core.BackupService backup() { return backup; }
     public com.magicsurvival.core.PregenService pregen() { return pregen; }
     public com.magicsurvival.core.MinimapService minimap() { return minimap; }

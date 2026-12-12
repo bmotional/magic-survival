@@ -761,7 +761,7 @@ public final class WildService implements Listener {
 
     // ------------------------------------------------------------ 掉落
 
-    /** 掉落金幣或魔法石（撿起來直接進餘額）。劇情第一章也用。 */
+    /** 掉落金幣或魔法石（撿起來直接進餘額）。劇情序章也用。 */
     public void dropItem(Location at, String kind, int amount) {
         if (amount <= 0) return;
         Material m;

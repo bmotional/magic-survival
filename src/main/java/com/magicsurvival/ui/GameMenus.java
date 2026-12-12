@@ -183,7 +183,7 @@ public class GameMenus implements Listener {
         List<Component> lines = new ArrayList<>();
         lines.add(t(talentHeader(d), NamedTextColor.GREEN));
         if (plugin.story() != null && plugin.story().step(p) == 10 && d.talentPointsUsed() == 0) {
-            lines.add(t("▶ 第一章：你有 " + d.xpAvailable() + " 點修為可用。點下面任一個分類，再點一項天賦加 1 點。", NamedTextColor.GOLD));
+            lines.add(t("▶ 序章：你有 " + d.xpAvailable() + " 點修為可用。點下面任一個分類，再點一項天賦加 1 點。", NamedTextColor.GOLD));
         }
         if (pack) lines.add(talentPicture(d, null));
         lines.add(t("生命 " + fmt(d.maxHp()) + "　魔力 " + fmt(d.maxMana()) + "（每秒 " + fmt(d.manaRegen()) + "）　平 A " + fmt(d.baseAttack())

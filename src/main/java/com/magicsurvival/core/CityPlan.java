@@ -11,7 +11,9 @@ import java.util.Map;
  * 地面表層方塊 Y=64，玩家站在 Y=65。
  */
 public final class CityPlan {
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
+    /** 世界之樹傳送台中心（東南角，見 WorldTreeService）。 */
+    public static final int TREE_PAD_X = 20, TREE_PAD_Z = 20;
     /** 主城傳送祭壇（青金石磁石方塊）的位置。 */
     public static final int ALTAR_X = 0, ALTAR_Y = 65, ALTAR_Z = 26;
     public static final int FLOOR = 64;
@@ -39,6 +41,7 @@ public final class CityPlan {
         p.arrival();
         p.cityAltar();
         p.storyPortal();
+        p.treePad();
         p.pavilion(0, 1, "star");
         p.pavilion(-1, 0, "gems");
         p.pavilion(1, 0, "refine");
@@ -278,6 +281,33 @@ public final class CityPlan {
             put(x, FLOOR + 2, z, "AMETHYST_CLUSTER", "[facing=up]");
         }
         for (int x = -2; x <= 2; x++) for (int dz = 1; dz <= 3; dz++) put(x, FLOOR, z - dz, dz == 1 ? "AMETHYST_BLOCK" : "SMOOTH_QUARTZ");
+    }
+
+    /** 世界之樹傳送台：5×5，四角木柱撐一片杜鵑葉頂，中間 3×3 站上去一秒就傳送。 */
+    private void treePad() {
+        int cx = TREE_PAD_X, cz = TREE_PAD_Z;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                boolean inner = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
+                put(cx + dx, FLOOR, cz + dz, inner ? (dx == 0 && dz == 0 ? "MOSSY_COBBLESTONE" : "ROOTED_DIRT") : "MOSS_BLOCK");
+            }
+        }
+        for (int dx : new int[]{-2, 2}) {
+            for (int dz : new int[]{-2, 2}) {
+                for (int y = FLOOR + 1; y <= FLOOR + 3; y++) put(cx + dx, y, cz + dz, "OAK_WOOD", "[axis=y]");
+            }
+        }
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                if (Math.abs(dx) == 3 && Math.abs(dz) == 3) continue;
+                boolean bloom = ((dx * 7 + dz * 3) & 3) == 0;
+                put(cx + dx, FLOOR + 4, cz + dz, bloom ? "FLOWERING_AZALEA_LEAVES" : "AZALEA_LEAVES", "[persistent=true]");
+                if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) put(cx + dx, FLOOR + 5, cz + dz, "AZALEA_LEAVES", "[persistent=true]");
+            }
+        }
+        put(cx, FLOOR + 3, cz, "SPORE_BLOSSOM");
+        // 往廣場的小徑
+        for (int i = 3; i <= 6; i++) put(cx - i, FLOOR, cz - i, "ROOTED_DIRT");
     }
 
     private void cityAltar() {

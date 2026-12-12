@@ -33,7 +33,7 @@ public final class ElementMenu {
         open(plugin, p, false);
     }
 
-    /** 劇情第一章：右鍵根脈石碑（可以按 Esc 關掉，再點一次石碑就好）。 */
+    /** 劇情序章：右鍵根脈石碑（可以按 Esc 關掉，再點一次石碑就好）。 */
     public static void openStele(MagicSurvivalPlugin plugin, Player p, String stele) {
         open(plugin, p, false, true, stele);
     }
@@ -113,7 +113,7 @@ public final class ElementMenu {
         p.playSound(p.getLocation(), "ice".equals(element) ? Sound.BLOCK_AMETHYST_BLOCK_CHIME : Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
         p.sendMessage(Component.text("你的主修元素是" + Elements.name(element) + "系。", Elements.color(element)));
         plugin.sidebar().update(p);
-        // 入門寶石改在劇情第一章第 4 步給；旅者日誌在第一章通關時給
+        // 入門寶石改在劇情序章第 4 步給；旅者日誌在序章通關時給
         if (!reselect) {
             if (plugin.story() != null && plugin.story().inRun(p)) plugin.story().onElementChosen(p);
             else if (plugin.story() != null && plugin.story().cleared(d)) plugin.guide().giveJournal(p);
