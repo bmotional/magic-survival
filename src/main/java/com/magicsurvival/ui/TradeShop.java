@@ -252,19 +252,18 @@ public class TradeShop implements Listener {
     // ------------------------------------------------------------ 新手入門寶石
 
     /**
-     * 主修元素的入門寶石。【暫定】劇情副本第一章還沒做，先在選完主修元素時直接給；
-     * 第一章做好後改成在第一章第 4 步給（freeGemUsed 記錄是否已經給過）。
+     * 主修元素的入門寶石：劇情副本第一章第 4 步由先知薇拉給（弄丟了薇拉會再給）。
+     * 寶石商人照常賣 40 金幣（跨元素或換主修用）。回傳寶石名稱，找不到回傳 null。
      */
-    public void giveStarter(Player p, PlayerData d) {
-        if (d.freeGemUsed || d.element.isEmpty()) return;
+    public String giveStarterFor(Player p, String element) {
         for (String id : STARTER) {
             Skills.Def def = Skills.get(id);
-            if (def == null || !def.element().equals(d.element)) continue;
-            d.freeGemUsed = true;
+            if (def == null || !def.element().equals(element)) continue;
             give(p, Gems.create(id));
             p.sendMessage(t("你拿到了入門寶石「" + def.name() + "」。拿在手上左鍵施放，右鍵設定。", NamedTextColor.GREEN));
-            return;
+            return def.name();
         }
+        return null;
     }
 
     // ------------------------------------------------------------ 交易畫面的事件

@@ -182,6 +182,9 @@ public class GameMenus implements Listener {
         boolean pack = plugin.stats().usesOrb(p);
         List<Component> lines = new ArrayList<>();
         lines.add(t(talentHeader(d), NamedTextColor.GREEN));
+        if (plugin.story() != null && plugin.story().step(p) == 10 && d.talentPointsUsed() == 0) {
+            lines.add(t("▶ 第一章：你有 " + d.xpAvailable() + " 點修為可用。點下面任一個分類，再點一項天賦加 1 點。", NamedTextColor.GOLD));
+        }
         if (pack) lines.add(talentPicture(d, null));
         lines.add(t("生命 " + fmt(d.maxHp()) + "　魔力 " + fmt(d.maxMana()) + "（每秒 " + fmt(d.manaRegen()) + "）　平 A " + fmt(d.baseAttack())
                 + "　元素 ×" + fmt(d.elementMult()) + "　暴擊 " + fmt(d.critChance() * 100) + "% ×" + fmt(d.critMult()), NamedTextColor.GRAY));
@@ -396,6 +399,7 @@ public class GameMenus implements Listener {
         }
         if (bs.isEmpty()) lines.add(t("你還沒有技能寶石。去主城東邊的寶石商人買一顆吧。", NamedTextColor.YELLOW));
         show(p, Component.text("我的技能寶石", NamedTextColor.GOLD), lines, bs, 1, null);
+        if (plugin.story() != null) plugin.story().onGemsOpened(p);
     }
 
     /** 右鍵寶石：升級、購買輔助、啟用／停用輔助。 */
@@ -459,7 +463,7 @@ public class GameMenus implements Listener {
                 final String sid = sd.id();
                 if (!sd.enabled()) {
                     bs.add(btn(p, "？" + sd.name() + "（未開放）", NamedTextColor.DARK_GRAY, sd.desc(), 190, who -> openGem(who, uid)));
-                } else if (!d.bossKills.contains(sd.unlockBoss())) {
+                } else if (!d.bossKills.contains(sd.unlockBoss()) && !plugin.story().teaches(p, sd.id())) {
                     var boss = com.magicsurvival.core.BossRegistry.find(sd.unlockBoss());
                     bs.add(btn(p, "？" + sd.name() + "（首殺" + (boss == null ? sd.unlockBoss() : boss.name()) + "解鎖）", NamedTextColor.DARK_GRAY, sd.desc(), 190, who -> openGem(who, uid)));
                 } else {
@@ -515,7 +519,7 @@ public class GameMenus implements Listener {
         if (d == null || slot < 0 || sd == null) return;
         var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
         if (g == null || g.supports().size() >= com.magicsurvival.core.Gems.MAX_SUPPORTS || !sd.enabled()
-                || !d.bossKills.contains(sd.unlockBoss())) return;
+                || (!d.bossKills.contains(sd.unlockBoss()) && !plugin.story().teaches(p, sd.id()))) return;
         int cost = com.magicsurvival.core.Supports.cost(sd, g.supports().size());
         if (d.stones(sd.tier()) < cost) {
             p.sendMessage(t("需要 " + cost + " 個" + PlayerData.tierName(sd.tier()) + "，目前只有 " + d.stones(sd.tier()), NamedTextColor.RED));

@@ -11,7 +11,7 @@ import java.util.Map;
  * 地面表層方塊 Y=64，玩家站在 Y=65。
  */
 public final class CityPlan {
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     /** 主城傳送祭壇（青金石磁石方塊）的位置。 */
     public static final int ALTAR_X = 0, ALTAR_Y = 65, ALTAR_Z = 26;
     public static final int FLOOR = 64;
@@ -38,6 +38,7 @@ public final class CityPlan {
         p.lampPosts();
         p.arrival();
         p.cityAltar();
+        p.storyPortal();
         p.pavilion(0, 1, "star");
         p.pavilion(-1, 0, "gems");
         p.pavilion(1, 0, "refine");
@@ -261,6 +262,22 @@ public final class CityPlan {
             put(dx, FLOOR + 8, 34, "LANTERN", "[hanging=false]");
         }
         for (int x = -4; x <= 4; x++) put(x, FLOOR + 7, 34, x == -4 || x == 4 ? "CHISELED_QUARTZ_BLOCK" : "QUARTZ_SLAB", x == -4 || x == 4 ? "" : "[type=bottom]");
+    }
+
+    /** 劇情副本傳送門：南門內、柱廊與城牆之間，門面朝北（見 StoryService.PORTAL_*）。 */
+    private void storyPortal() {
+        int z = StoryService.PORTAL_Z;
+        for (int x = -2; x <= 2; x++) {
+            for (int y = FLOOR; y <= FLOOR + 4; y++) {
+                boolean frame = x == -2 || x == 2 || y == FLOOR || y == FLOOR + 4;
+                put(x, y, z, frame ? "OBSIDIAN" : "NETHER_PORTAL", frame ? "" : "[axis=x]");
+            }
+        }
+        for (int x : new int[]{-3, 3}) {
+            put(x, FLOOR + 1, z, "CRYING_OBSIDIAN");
+            put(x, FLOOR + 2, z, "AMETHYST_CLUSTER", "[facing=up]");
+        }
+        for (int x = -2; x <= 2; x++) for (int dz = 1; dz <= 3; dz++) put(x, FLOOR, z - dz, dz == 1 ? "AMETHYST_BLOCK" : "SMOOTH_QUARTZ");
     }
 
     private void cityAltar() {

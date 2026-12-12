@@ -23,7 +23,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "bossoffset", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "testkit", "report", "fort",
-            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin", "backup", "pregen", "zone", "landmark", "wonder");
+            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin", "backup", "pregen", "zone", "landmark", "wonder", "story");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -213,6 +213,53 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     if (t.isOnline() && now != null && now.element.isEmpty()) ElementMenu.open(plugin, t);
                 }, 10L);
                 msg(s, t.getName() + " 已回到未選擇元素的狀態，送回主城並重新開啟選擇介面。", NamedTextColor.GREEN);
+            }
+            case "story" -> {
+                String sub = a.length > 1 ? a[1].toLowerCase() : "";
+                var st = plugin.story();
+                switch (sub) {
+                    case "pass" -> {
+                        Player t = target(s, a, 2);
+                        if (t == null) return true;
+                        String ch = a.length > 3 ? a[3] : "1";
+                        st.pass(t, ch);
+                        msg(s, t.getName() + " 已記錄通過第 " + ch + " 章。", NamedTextColor.GREEN);
+                    }
+                    case "reset" -> {
+                        Player t = target(s, a, 2);
+                        if (t == null) return true;
+                        if (st.trying(t)) {
+                            msg(s, t.getName() + " 正在試玩，先用 /ms story try exit 結束。", NamedTextColor.RED);
+                            return true;
+                        }
+                        st.reset(t);
+                        msg(s, t.getName() + " 的第一章已重置（修為不會再給一次），並送到主城傳送門前。", NamedTextColor.GREEN);
+                    }
+                    case "step" -> {
+                        if (!(s instanceof Player p)) return true;
+                        Integer n = number(s, a, 2, "/ms story step <1-12>");
+                        if (n == null) return true;
+                        if (!st.jump(p, n)) msg(s, "你要先在第一章裡，步驟是 1 到 12。", NamedTextColor.RED);
+                    }
+                    case "try" -> {
+                        if (!(s instanceof Player p)) return true;
+                        if (a.length > 2 && a[2].equalsIgnoreCase("exit")) {
+                            if (!st.exitTry(p)) msg(s, "你現在沒有在試玩。", NamedTextColor.YELLOW);
+                        } else if (st.trying(p)) {
+                            msg(s, "你已經在試玩了。要結束請用 /ms story try exit。", NamedTextColor.YELLOW);
+                        } else if (!st.beginTry(p)) {
+                            msg(s, "現在不能開始試玩（倒地、靈界或副本中不行）。", NamedTextColor.RED);
+                        }
+                    }
+                    default -> {
+                        Player t = target(s, a, 1);
+                        if (t == null) return true;
+                        PlayerData d = plugin.data().get(t);
+                        msg(s, t.getName() + "　第一章：" + (d.storyCleared.contains("1") ? "已通過" : "未通過")
+                                + "　目前步驟 " + d.storyStep + (st.inRun(t) ? "（在副本裡）" : "") + (st.trying(t) ? "　試玩中" : "")
+                                + "　已給修為的章節 " + d.storyXp, NamedTextColor.YELLOW);
+                    }
+                }
             }
             case "dummy" -> {
                 if (!(s instanceof Player p)) {
@@ -662,7 +709,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     private void showProgress(CommandSender s, Player t) {
         PlayerData d = plugin.data().get(t);
         msg(s, t.getName() + " 的進度　首領首殺 " + d.bossKills.size() + "/" + BossRegistry.ALL.size()
-                + (d.questsDone > 0 ? "　舊任務修為 " + d.questsDone + " 點（保留）" : ""), NamedTextColor.YELLOW);
+                + (d.questsDone > 0 ? "　舊任務修為 " + d.questsDone + " 點（保留）" : "")
+                + "　劇情第一章：" + (d.storyCleared.contains("1") ? "已通過" : d.storyStep > 0 ? "做到第 " + d.storyStep + " 步" : "還沒開始"), NamedTextColor.YELLOW);
         for (String tier : BossRegistry.TIERS) {
             Component line = Component.text(tier + "階：", NamedTextColor.WHITE);
             for (BossRegistry.Boss b : BossRegistry.ALL) {
@@ -689,6 +737,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms dungeon [all] <首領代號> [簡單|中等|困難|夢魘]（進入副本；all＝全體在線玩家）　/ms dungeon stop", NamedTextColor.GRAY);
         msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]", NamedTextColor.GRAY);
+        msg(s, "/ms story（看狀態）　/ms story pass <玩家> [章節]　/ms story reset <玩家>　/ms story step <1-12>（自己在第一章裡跳步）　/ms story try｜try exit（全新角色試玩第一章，結束還原）", NamedTextColor.GRAY);
         msg(s, "/ms zone（目前所在元素生態域）　/ms landmark <temple|outpost|lab|camp> [元素]　/ms wonder <island|cave|crater> [元素]　/ms landmark list|reset", NamedTextColor.GRAY);
     }
 
@@ -752,6 +801,12 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             out.addAll(List.of("island", "cave", "crater", "list", "reset"));
         } else if (a.length == 3 && (a[0].equalsIgnoreCase("landmark") || a[0].equalsIgnoreCase("wonder"))) {
             out.addAll(List.of("fire", "ice", "lightning", "earth", "poison", "summon", "none"));
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("story")) {
+            out.addAll(List.of("pass", "reset", "step", "try"));
+        } else if (a.length == 3 && a[0].equalsIgnoreCase("story") && a[1].equalsIgnoreCase("try")) {
+            out.add("exit");
+        } else if (a.length == 3 && a[0].equalsIgnoreCase("story") && (a[1].equalsIgnoreCase("pass") || a[1].equalsIgnoreCase("reset"))) {
+            for (Player op : Bukkit.getOnlinePlayers()) out.add(op.getName());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("element")) {
             out.addAll(List.of("fire", "ice", "lightning", "earth", "none"));
         }

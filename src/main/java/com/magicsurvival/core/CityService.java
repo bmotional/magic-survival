@@ -72,6 +72,7 @@ public class CityService {
 
     /** 離開主城去野外：主世界出生點的地表。 */
     public void goWild(Player p) {
+        if (plugin.story() != null && plugin.story().blockExit(p)) return;
         if (plugin.death().blocked(p)) {
             p.sendMessage(Component.text("現在不能傳送。", NamedTextColor.RED));
             return;
@@ -99,6 +100,7 @@ public class CityService {
     /** 主世界死亡（測試版簡化）：直接回主城，狀態補滿，不掉物品。 */
     public void onDeath(Player p) {
         cancelCast(p, null);
+        if (plugin.story() != null && plugin.story().handleDeath(p)) return;
         if (plugin.dungeon() != null && plugin.dungeon().handleDeath(p)) return;
         if (plugin.ruins() != null && plugin.ruins().handleDeath(p)) return;
         if (plugin.death() != null && plugin.death().onDeath(p)) return;

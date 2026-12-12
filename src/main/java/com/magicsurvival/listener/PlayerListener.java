@@ -64,6 +64,7 @@ public class PlayerListener implements Listener {
         Player p = e.getPlayer();
         PlayerData d = plugin.data().get(p);
         if (d == null || !d.element.isEmpty()) return;
+        if (plugin.story() != null && plugin.story().inRun(p)) return;     // 劇情第一章裡才選主修
         Location to = e.getTo();
         if (plugin.city().inCityRange(to)) return;
         e.setCancelled(true);

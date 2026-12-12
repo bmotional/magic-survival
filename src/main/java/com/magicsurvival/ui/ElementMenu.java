@@ -33,8 +33,17 @@ public final class ElementMenu {
         open(plugin, p, false);
     }
 
+    /** 劇情第一章：右鍵根脈石碑（可以按 Esc 關掉，再點一次石碑就好）。 */
+    public static void openStele(MagicSurvivalPlugin plugin, Player p, String stele) {
+        open(plugin, p, false, true, stele);
+    }
+
     /** reselect＝在主城更換主修元素（可以按 Esc 關掉；有冷卻）。 */
     public static void open(MagicSurvivalPlugin plugin, Player p, boolean reselect) {
+        open(plugin, p, reselect, reselect, null);
+    }
+
+    private static void open(MagicSurvivalPlugin plugin, Player p, boolean reselect, boolean escapable, String stele) {
         PlayerData d = plugin.data().get(p);
         Component icon = Component.text(Character.toString(0xE600)).font(GUI_FONT).color(NamedTextColor.WHITE);
         // 大圖示比一行文字高，後面補空行把位置留出來（每行 9 像素，圖高 72）
@@ -55,8 +64,10 @@ public final class ElementMenu {
         Dialog dialog = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Component.text(reselect ? "更換主修元素" : "選擇你的主修元素", NamedTextColor.GOLD)
                                 .decoration(TextDecoration.BOLD, true))
-                        .canCloseWithEscape(reselect)
+                        .canCloseWithEscape(escapable)
                         .body(List.of(
+                                DialogBody.plainMessage(stele == null ? Component.empty()
+                                        : Component.text("你把手放上" + Elements.name(stele) + "之根脈。六條根脈任選一條，之後回主城也能換。", Elements.color(stele)), 300),
                                 DialogBody.plainMessage(Component.text("主修元素決定魔法陣平 A 的元素。和主修相同的寶石有增傷與魔力折扣，其他元素的寶石照樣能用。", NamedTextColor.GRAY), 300),
                                 DialogBody.plainMessage(iconBlock, 300),
                                 DialogBody.plainMessage(Component.text("元素相剋是雙向的：火 ↔ 冰、風暴 ↔ 地，互剋的雙方對彼此傷害都 +25%；毒、召喚不剋也不被剋", NamedTextColor.YELLOW), 300)))
@@ -100,12 +111,12 @@ public final class ElementMenu {
         }
         d.element = element;
         p.playSound(p.getLocation(), "ice".equals(element) ? Sound.BLOCK_AMETHYST_BLOCK_CHIME : Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
-        p.sendMessage(Component.text("你的主修元素是" + Elements.name(element) + "系"
-                + (reselect ? "。" : "，現在可以離開主城了。"), Elements.color(element)));
+        p.sendMessage(Component.text("你的主修元素是" + Elements.name(element) + "系。", Elements.color(element)));
         plugin.sidebar().update(p);
+        // 入門寶石改在劇情第一章第 4 步給；旅者日誌在第一章通關時給
         if (!reselect) {
-            plugin.guide().giveJournal(p);
-            plugin.shop().giveStarter(p, d);
+            if (plugin.story() != null && plugin.story().inRun(p)) plugin.story().onElementChosen(p);
+            else if (plugin.story() != null && plugin.story().cleared(d)) plugin.guide().giveJournal(p);
         }
     }
 }

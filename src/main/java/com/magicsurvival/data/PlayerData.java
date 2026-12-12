@@ -100,6 +100,10 @@ public class PlayerData {
     public final Map<String, Integer> questProg = new LinkedHashMap<>();
     /** 開局 NPC 走訪：0＝還沒看過，1＝看完或跳過。 */
     public int tourDone = 0;
+    /** 劇情副本：已通關的章節、已領過修為的章節、第一章目前做到第幾步（0＝還沒開始）。 */
+    public final Set<String> storyCleared = new LinkedHashSet<>();
+    public final Set<String> storyXp = new LinkedHashSet<>();
+    public int storyStep = 0;
     /** 已經出現過的情境提示（每種一生一次）。 */
     public final Set<String> hintsSeen = new LinkedHashSet<>();
     /** 圓球左緣離畫面中央的距離（遊戲介面像素）。-1＝使用設定檔預設值。 */
@@ -289,6 +293,16 @@ public class PlayerData {
             }
         }
         tourDone = c.getInt("tour.done", 0);
+        storyCleared.clear();
+        storyCleared.addAll(c.getStringList("story.cleared"));
+        storyXp.clear();
+        storyXp.addAll(c.getStringList("story.xp"));
+        storyStep = c.getInt("story.step", 0);
+        // 第一章上線前就選好主修的老玩家：視為已通過第一章，補 1 點修為（只做一次）
+        if (c.getInt("story.ver", 0) < 1 && !element.isEmpty()) {
+            storyCleared.add("1");
+            if (storyXp.add("1")) xpTotal += 1;
+        }
         hintsSeen.clear();
         hintsSeen.addAll(c.getStringList("hints.seen"));
         hudX = c.getInt("hud.x", -1);
@@ -346,6 +360,10 @@ public class PlayerData {
             c.set("quests." + e.getKey() + ".prog", questProg.getOrDefault(e.getKey(), 0));
         }
         c.set("tour.done", tourDone);
+        c.set("story.ver", 1);
+        c.set("story.cleared", new ArrayList<>(storyCleared));
+        c.set("story.xp", new ArrayList<>(storyXp));
+        c.set("story.step", storyStep);
         c.set("hints.seen", new ArrayList<>(hintsSeen));
         c.set("hud.x", hudX);
         c.set("gear.gloves", gearGloves);

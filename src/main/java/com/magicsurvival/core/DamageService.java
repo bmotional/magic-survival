@@ -190,6 +190,7 @@ public class DamageService {
         if (plugin.targetBar() != null) plugin.targetBar().touch(src, target);
         if (plugin.death() != null) plugin.death().noteHit(src, target);
         if (plugin.dungeon() != null) plugin.dungeon().noteHit(src, target, amount, burnTick ? "fire" : element);
+        if (plugin.story() != null) plugin.story().noteHit(src, target, basicHit);
         PlayerData d = plugin.data().get(src);
         if (d != null) d.markCombat();
         return true;
