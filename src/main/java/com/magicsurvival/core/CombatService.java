@@ -311,6 +311,10 @@ public class CombatService {
             hint(p, "暈眩中，無法施放技能", NamedTextColor.RED);
             return false;
         }
+        if (Status.isSilenced(p) && !def.has("aura")) {
+            hint(p, "被沉默了，只能平 A", NamedTextColor.LIGHT_PURPLE);
+            return false;
+        }
         if (plugin.cityBuilder().isCity(p.getWorld())) {
             hint(p, "主城是安全地區，不能施放技能", NamedTextColor.YELLOW);
             return false;

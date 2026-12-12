@@ -1,0 +1,15 @@
+package com.magicsurvival.core.boss;
+
+/** 首領 id → 專屬招式。巨魔、哈耳庇厄沿用 DungeonService 內建的招式；九頭蛇的本體招式也在那裡，這裡只補斷頸與螃蟹。 */
+public final class Kits {
+    private Kits() {}
+
+    public static BossKit create(String id, BossArena a) {
+        return switch (id) {
+            case "minotaur" -> new MinotaurKit(a);
+            case "satyr" -> new SatyrKit(a);
+            case "draugr" -> new DraugrKit(a);
+            default -> null;
+        };
+    }
+}

@@ -214,6 +214,7 @@ public class DungeonService implements Listener {
 
     @EventHandler
     public void onDeath(EntityDeathEvent e) {
+        if (com.magicsurvival.core.boss.Fx.isFx(e.getEntity())) { e.getDrops().clear(); e.setDroppedExp(0); }
         for (Run r : new ArrayList<>(runs)) {
             if (r.troll != null && e.getEntity().equals(r.troll)) {
                 r.onBossDeath(e);
@@ -237,14 +238,29 @@ public class DungeonService implements Listener {
         }
     }
 
-    /** 九頭蛇喘息時身體虛弱：受到的傷害 +30%。 */
+    /** 首領受到的傷害倍率：九頭蛇喘息 +30%；各首領的易傷、無敵（海拉萬物同泣）等由專屬招式決定。 */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onHydraTired(EntityDamageByEntityEvent e) {
+    public void onBossTaken(EntityDamageByEntityEvent e) {
         for (Run r : runs) {
-            if (r.hyTired && r.troll != null && e.getEntity().equals(r.troll)) {
-                e.setDamage(e.getDamage() * 1.3);
+            if (r.troll != null && e.getEntity().equals(r.troll)) {
+                double m = r.hyTired ? 1.3 : 1.0;
+                if (r.kit != null) {
+                    Player src = e.getDamager() instanceof Player pl ? pl : null;
+                    double k = r.kit.takenMult(src);
+                    if (k <= 0) { e.setCancelled(true); return; }
+                    m *= k;
+                }
+                if (m != 1.0) e.setDamage(e.getDamage() * m);
                 return;
             }
+        }
+    }
+
+    /** 玩家技能打中東西（DamageService 呼叫）：記錄輸出、交給首領的專屬機制（例如九頭蛇的火燒斷頸）。 */
+    public void noteHit(Player src, LivingEntity target, double amount, String element) {
+        for (Run r : runs) {
+            if (r.troll == null) continue;
+            if (target == r.troll || (r.kit != null && r.kit.owns(target))) { r.noteHit(src, target, amount, element); return; }
         }
     }
 
@@ -257,12 +273,26 @@ public class DungeonService implements Listener {
                 return;
             }
         }
+        if (com.magicsurvival.core.boss.Fx.isFx(e.getDamager())) e.setCancelled(true);     // 召喚物的原版攻擊也取消
     }
 
     // ================================================================ 單一場副本
 
-    private final class Run {
+    private final class Run implements com.magicsurvival.core.boss.BossArena {
         final int slot;
+        com.magicsurvival.core.boss.BossKit kit;
+        com.magicsurvival.core.boss.Fx fx;
+        boolean kitHold = false;
+        int castTok = 0;
+        // ---- 戰後報告 ----
+        final java.util.Map<String, double[]> rMove = new java.util.LinkedHashMap<>();      // 招式 → {實際扣血, 命中次數}
+        final java.util.Map<java.util.UUID, double[]> rPlayer = new java.util.LinkedHashMap<>(); // 玩家 → {輸出, 承受, 倒下}
+        final java.util.Map<java.util.UUID, String> rLastMove = new java.util.HashMap<>();
+        final java.util.Map<java.util.UUID, String> rNames = new java.util.HashMap<>();
+        final java.util.Map<String, Integer> rDeathBy = new java.util.LinkedHashMap<>();
+        double rField, rBody;
+        long rStart;
+        boolean reported;
 
         Run(int slot) {
             this.slot = slot;
@@ -347,12 +377,102 @@ public class DungeonService implements Listener {
         }
     }
 
-    /** 首領傷害玩家：首領元素與玩家主修元素互剋時 ×1.25（雙向，你打它也 ×1.25）。 */
-    private void hurt(Player p, double amount) {
+    /** 首領傷害玩家：首領元素與玩家主修元素互剋時 ×1.25（雙向，你打它也 ×1.25）。move＝招式名稱（戰後報告用）。 */
+    private void hurt(Player p, double amount, String move) { hurt(p, amount, move, false); }
+
+    @Override
+    public void hurt(Player p, double amount, String move, boolean field) {
         PlayerData pd = plugin.data().get(p);
         double mult = pd == null ? 1.0 : Elements.incoming(Elements.ofBoss(bossId), pd.element) * pd.resistMult(Elements.damageType(Elements.ofBoss(bossId)));
+        double before = pd == null ? 0 : pd.hp;
+        rLastMove.put(p.getUniqueId(), move);
         plugin.stats().damage(p, amount * mult);
+        double after = pd == null ? before : pd.hp;
+        double lost = after > before ? before : before - after;     // 被打倒（血量重置）時算到歸零為止
+        if (lost <= 0) return;
+        double[] m = rMove.computeIfAbsent(move, k -> new double[2]);
+        m[0] += lost; m[1]++;
+        if (field) rField += lost; else rBody += lost;
+        rPlayer.computeIfAbsent(p.getUniqueId(), k -> new double[3])[1] += lost;
+        rNames.put(p.getUniqueId(), p.getName());
     }
+
+    /** 玩家打中首領（或首領的召喚物）。 */
+    void noteHit(Player src, LivingEntity target, double amount, String element) {
+        if (target == troll) {
+            rPlayer.computeIfAbsent(src.getUniqueId(), k -> new double[3])[0] += amount;
+            rNames.put(src.getUniqueId(), src.getName());
+        }
+        if (kit != null) kit.onPlayerHit(src, target, amount, element);
+    }
+
+    /** 戰後報告：發給參加者，並寫進 plugins/MagicSurvival/reports.log。 */
+    void report(String outcome) {
+        if (reported || rStart == 0) return;
+        reported = true;
+        long sec = (System.currentTimeMillis() - rStart) / 1000;
+        List<String> lines = new ArrayList<>();
+        lines.add("──── 戰後報告：" + bossName + "（" + DIFF_NAME[difficulty] + "）" + outcome + "，用時 " + (sec / 60) + " 分 " + (sec % 60) + " 秒 ────");
+        lines.add("首領造成的實際扣血：本體招式 " + Math.round(rBody) + "、場地 " + Math.round(rField));
+        List<java.util.Map.Entry<String, double[]>> mv = new ArrayList<>(rMove.entrySet());
+        mv.sort((x, y) -> Double.compare(y.getValue()[0], x.getValue()[0]));
+        int k = 0;
+        for (var e : mv) {
+            if (++k > 8) break;
+            lines.add("  " + k + ". " + e.getKey() + "：" + Math.round(e.getValue()[0]) + "（命中 " + (int) e.getValue()[1] + " 次）");
+        }
+        if (!rDeathBy.isEmpty()) {
+            StringBuilder sb = new StringBuilder("倒下的原因：");
+            for (var e : rDeathBy.entrySet()) sb.append(e.getKey()).append(" ×").append(e.getValue()).append("　");
+            lines.add(sb.toString().trim());
+        }
+        for (var e : rPlayer.entrySet()) {
+            double[] v = e.getValue();
+            lines.add("  " + rNames.getOrDefault(e.getKey(), "?") + "：輸出 " + Math.round(v[0]) + "／承受 " + Math.round(v[1]) + "／倒下 " + (int) v[2] + " 次");
+        }
+        java.util.Set<java.util.UUID> to = new java.util.HashSet<>(rPlayer.keySet());
+        to.addAll(origin.keySet());
+        for (java.util.UUID u : to) {
+            Player q = Bukkit.getPlayer(u);
+            if (q == null || !q.isOnline()) continue;
+            for (int i = 0; i < lines.size(); i++) q.sendMessage(Component.text(lines.get(i), i == 0 ? NamedTextColor.GOLD : NamedTextColor.GRAY));
+        }
+        try {
+            java.io.File f = new java.io.File(plugin.getDataFolder(), "reports.log");
+            f.getParentFile().mkdirs();
+            try (java.io.FileWriter w = new java.io.FileWriter(f, java.nio.charset.StandardCharsets.UTF_8, true)) {
+                w.write(java.time.LocalDateTime.now().withNano(0) + "\n");
+                for (String l : lines) w.write(l + "\n");
+                w.write("\n");
+            }
+        } catch (Exception ex) {
+            plugin.getLogger().warning("寫入戰後報告失敗: " + ex);
+        }
+    }
+
+    // ───────── BossArena：給專屬招式用的介面 ─────────
+    @Override public MagicSurvivalPlugin plugin() { return plugin; }
+    @Override public Mob boss() { return troll; }
+    @Override public String bossId() { return bossId; }
+    @Override public Location center() { return center; }
+    @Override public int half() { return half; }
+    @Override public int ceil() { return ceilH; }
+    @Override public int difficulty() { return difficulty; }
+    @Override public Player nearest() { return troll == null ? null : nearestIn(); }
+    @Override public double hpFrac() {
+        if (troll == null) return 0;
+        return troll.getHealth() / troll.getAttribute(Attribute.MAX_HEALTH).getValue();
+    }
+    @Override public boolean casting() { return casting; }
+    @Override public void casting(boolean b) { casting = b; }
+    @Override public void place(Location l) {
+        if (troll == null) return;
+        troll.teleport(l, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
+    }
+    @Override public void chaseSpeed(double mul) { speedMul = mul; }
+    @Override public void hold(boolean b) { kitHold = b; }
+    @Override public com.magicsurvival.core.boss.Fx fx() { return fx; }
+    @Override public double bodyRadius() { return troll == null ? 1 : troll.getWidth() / 2.0; }
 
     /** 管理用：強制結束這一場，參加者送回原位置。 */
     void abortRun() {
@@ -416,6 +536,8 @@ public class DungeonService implements Listener {
 
     private void sendBack(Player p) {
         Location o = origin.remove(p.getUniqueId());
+        Status.clearBossEffects(p);
+        p.removePotionEffect(org.bukkit.potion.PotionEffectType.DARKNESS);
         p.setFallDistance(0);
         p.setFireTicks(0);
         resetEnv(p);
@@ -499,6 +621,16 @@ public class DungeonService implements Listener {
         for (Player pp : party) chancesOf.put(pp.getUniqueId(), maxChances);
         nextMelee = nextSlam = nextRock = System.currentTimeMillis() + 3000;
         casting = false;
+        kitHold = false;
+        speedMul = 1.0;
+        fx = new com.magicsurvival.core.boss.Fx(plugin);
+        rMove.clear(); rPlayer.clear(); rLastMove.clear(); rNames.clear(); rDeathBy.clear();
+        rField = rBody = 0; rStart = System.currentTimeMillis(); reported = false;
+        for (Player pp : party) { rPlayer.put(pp.getUniqueId(), new double[3]); rNames.put(pp.getUniqueId(), pp.getName()); }
+        kit = com.magicsurvival.core.boss.Kits.create(bossId, this);
+        if (kit != null) {
+            try { kit.start(); } catch (Throwable ex) { plugin.getLogger().warning("[首領] " + bossId + " 開場例外: " + ex); }
+        }
         ai = new BukkitRunnable() {
             @Override
             public void run() {
@@ -510,7 +642,8 @@ public class DungeonService implements Listener {
         return null;
     }
 
-    private List<Player> inside() {
+    @Override
+    public List<Player> inside() {
         List<Player> out = new ArrayList<>();
         if (center == null) return out;
         for (Player p : center.getWorld().getPlayers()) {
@@ -578,15 +711,21 @@ public class DungeonService implements Listener {
             }
         }
         if (near == null) return;
+        long now = System.currentTimeMillis();
+        double dist = Math.sqrt(best);
+        if (kit != null) {
+            try { kit.field(in, now); } catch (Throwable ex) { plugin.getLogger().warning("[首領] " + bossId + " 場地例外: " + ex); }
+            if (troll == null || troll.isDead()) return;
+        }
         if (spec().flier()) {
-            harpyDecide(in);
+            if (kit != null) { if (!casting && hMode.equals("hover")) safeDecide(in, near, dist, now); }
+            else harpyDecide(in);
             return;
         }
         troll.setTarget(near);
         if (casting) return;
-        long now = System.currentTimeMillis();
-        double dist = Math.sqrt(best);
         if (bossId.equals("hydra")) { hydraSkills(in, near, dist, now); return; }
+        if (kit != null) { safeDecide(in, near, dist, now); return; }
         if (now >= nextSlam && dist < 6) {
             slam();
         } else if (now >= nextRock && dist > 5) {
@@ -598,11 +737,16 @@ public class DungeonService implements Listener {
             BossVisual.act(troll, "melee");
             for (Player p : in) {
                 if (p.getLocation().distance(troll.getLocation()) < 3.6) {
-                    hurt(p, 2.5);
+                    hurt(p, 2.5, "重敲");
                     knock(p, troll.getLocation(), 0.8);
                 }
             }
         }
+    }
+
+    private void safeDecide(List<Player> in, Player near, double dist, long now) {
+        try { kit.decide(in, near, dist, now); }
+        catch (Throwable ex) { casting = false; plugin.getLogger().warning("[首領] " + bossId + " 招式例外: " + ex); ex.printStackTrace(); }
     }
 
     // ───────────── 地面首領的追擊：自己走位並繞開障礙（原生尋路會在石柱間原地打轉） ─────────────
@@ -624,7 +768,7 @@ public class DungeonService implements Listener {
                     cancel();
                     return;
                 }
-                if (casting || hyHold) { stuckT = 0; stuckRef = null; return; }
+                if (casting || hyHold || kitHold || (kit != null && !kit.chases())) { stuckT = 0; stuckRef = null; return; }
                 final double speed = speed0 * speedMul;
                 Player near = nearestIn();
                 if (near == null) return;
@@ -669,7 +813,8 @@ public class DungeonService implements Listener {
     }
 
     /** 地面首領用傳送移動（AI 關閉的生物吃不到速度）：水平走一步，高度貼著地面，一格高的台階直接踩上去。 */
-    private void groundStep(org.bukkit.util.Vector v) {
+    @Override
+    public void groundStep(org.bukkit.util.Vector v) {
         Location l = troll.getLocation();
         double nx = l.getX() + v.getX(), nz = l.getZ() + v.getZ();
         double lim = half - 2;
@@ -755,7 +900,8 @@ public class DungeonService implements Listener {
         return near;
     }
 
-    private void face(Location toward) {
+    @Override
+    public void face(Location toward) {
         Location l = troll.getLocation();
         double dx = toward.getX() - l.getX(), dz = toward.getZ() - l.getZ();
         if (dx * dx + dz * dz < 1e-4) return;
@@ -847,7 +993,7 @@ public class DungeonService implements Listener {
                 troll.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, l, 6, 0.6, 0.4, 0.6, 0.1);
                 for (Player p : inside()) {
                     if (p.getLocation().distance(l.clone().add(0, 0.8, 0)) < 2.8 && hHit.add(p.getUniqueId())) {
-                        hurt(p, 5);
+                        hurt(p, 5, "俯衝");
                         knock(p, l, 1.2);
                         Status.stun(plugin, p, 20 + 4 * difficulty, "被俯衝撞暈");   // 暫定
                     }
@@ -968,7 +1114,7 @@ public class DungeonService implements Listener {
                         double rx = p.getLocation().getX() - from.getX(), rz = p.getLocation().getZ() - from.getZ();
                         double along = rx * cx + rz * cz, perp = Math.abs(rx * cz - rz * cx);
                         if (along > 0 && along < 18 && perp < 0.95) {
-                            hurt(p, 3.5);
+                            hurt(p, 3.5, "羽刃連射");
                         }
                     }
                 }
@@ -1011,7 +1157,7 @@ public class DungeonService implements Listener {
                 for (Player p : inside()) {
                     double dx = p.getLocation().getX() - c0.getX(), dz = p.getLocation().getZ() - c0.getZ();
                     if (dx * dx + dz * dz <= 8 * 8) {
-                        hurt(p, 2);
+                        hurt(p, 2, "陣風");
                         knock(p, c0, 1.6);
                         Status.stun(plugin, p, 12 + 3 * difficulty, "被強風吹暈");   // 暫定
                     }
@@ -1023,7 +1169,8 @@ public class DungeonService implements Listener {
     }
 
     /** 擊退：從 from 往外推，並稍微挑起。 */
-    private void knock(Player p, Location from, double strength) {
+    @Override
+    public void knock(Player p, Location from, double strength) {
         org.bukkit.util.Vector v = p.getLocation().toVector().subtract(from.toVector()).setY(0);
         if (v.lengthSquared() < 1e-4) v = new org.bukkit.util.Vector(0, 0, 1);
         p.setVelocity(v.normalize().multiply(strength).setY(0.35));
@@ -1063,7 +1210,7 @@ public class DungeonService implements Listener {
                 c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.6f);
                 for (Player p : inside()) {
                     if (p.getLocation().distance(c) <= 3.5) {
-                        hurt(p, 4);
+                        hurt(p, 4, "震地");
                         knock(p, c, 1.1);
                         Status.stun(plugin, p, 24 + 6 * difficulty, "被重擊震暈");
                     }
@@ -1107,10 +1254,10 @@ public class DungeonService implements Listener {
                     troll.getWorld().spawnParticle(Particle.CLOUD, troll.getLocation(), 6, 0.6, 0.1, 0.6, 0.02);
                     for (Player p : inside()) {
                         if (p.getLocation().distance(troll.getLocation()) < 2.6 && hit.add(p.getUniqueId())) {
-                            hurt(p, 5);
+                            hurt(p, 5, "衝撞");
                             p.setVelocity(d.clone().multiply(1.9).setY(0.35));          // 被撞飛
                             Status.watchWall(plugin, p, d, 14, () -> {                  // 撞上牆或柱子：額外傷害＋暈眩
-                                hurt(p, 3);
+                                hurt(p, 3, "衝撞（撞牆）");
                                 p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 0.6f);
                                 p.getWorld().spawnParticle(Particle.EXPLOSION, p.getLocation().add(0, 1, 0), 1);
                                 Status.stun(plugin, p, 36 + 10 * difficulty, "被撞上牆壁");
@@ -1160,7 +1307,7 @@ public class DungeonService implements Listener {
                 spot.getWorld().playSound(spot, Sound.BLOCK_STONE_BREAK, 1.5f, 0.5f);
                 for (Player p : inside()) {
                     if (p.getLocation().distance(spot) <= 2.2) {
-                        hurt(p, 3);
+                        hurt(p, 3, "投石");
                         knock(p, spot, 0.9);
                     }
                 }
@@ -1213,7 +1360,8 @@ public class DungeonService implements Listener {
     }
 
     /** 第三人稱旁白（不直接說「現在是第幾階段」）。 */
-    private void narrate(String s) {
+    @Override
+    public void narrate(String s) {
         Component c = Component.text(s, NamedTextColor.GRAY, net.kyori.adventure.text.format.TextDecoration.ITALIC);
         net.kyori.adventure.title.Title t = net.kyori.adventure.title.Title.title(Component.empty(), c,
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(300), java.time.Duration.ofMillis(2600), java.time.Duration.ofMillis(500)));
@@ -1286,7 +1434,8 @@ public class DungeonService implements Listener {
         return g;
     }
 
-    private Location groundNear(Location base, double minD, double maxD) {
+    @Override
+    public Location groundNear(Location base, double minD, double maxD) {
         java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
         World w = base.getWorld();
         for (int k = 0; k < 8; k++) {
@@ -1305,7 +1454,8 @@ public class DungeonService implements Listener {
         return null;
     }
 
-    private List<Player> near(Location c, double r) {
+    @Override
+    public List<Player> near(Location c, double r) {
         List<Player> out = new ArrayList<>();
         for (Player p : inside()) {
             Location pl = p.getLocation();
@@ -1370,7 +1520,7 @@ public class DungeonService implements Listener {
                         spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.6f, 0.5f);
                         spot.getWorld().playSound(spot, Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 1.6f, 0.6f);
                         spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1.6, 0), 90, 0.9, 1.7, 0.9, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(140, 255, 40), 2.2f));
-                        for (Player q : near(spot, 3.4)) { hurt(q, 4.5 * mm); knock(q, spot, 0.5); }
+                        for (Player q : near(spot, 3.4)) { hurt(q, 4.5 * mm, "毒氣噴發（場地）", true); knock(q, spot, 0.5); }
                         addGas(spot, 2.0, 0, 2000, 0.6 * mm);
                     });
                 }
@@ -1410,7 +1560,7 @@ public class DungeonService implements Listener {
                 gasSince.putIfAbsent(id, now);
                 if (now >= gasHitAt.getOrDefault(id, 0L)) {            // 毒氣傷害每秒一次，多個毒氣重疊只取最高
                     gasHitAt.put(id, now + 1000);
-                    hurt(p, dmg.get(id));
+                    hurt(p, dmg.get(id), "毒氣（場地）", true);
                     p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SLIME_SQUISH_SMALL, 0.6f, 0.7f);
                 }
                 if (now - gasSince.get(id) >= 4000) {                  // 待太久：緩速＋提示
@@ -1474,8 +1624,10 @@ public class DungeonService implements Listener {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private void unlock(int ticks) {
-        Bukkit.getScheduler().runTaskLater(plugin, () -> casting = false, ticks);
+    @Override
+    public void unlock(int ticks) {
+        final int tk = ++castTok;          // 只有最後一次 unlock 會解除（連續招式不會被前一招的計時器提早解鎖）
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (castTok == tk) casting = false; }, ticks);
     }
 
     /** 首領本體技能（地面追擊由 startChase 負責）。 */
@@ -1492,7 +1644,7 @@ public class DungeonService implements Listener {
                 troll.swingMainHand();
                 BossVisual.act(troll, "melee");
                 for (Player p : in) {
-                    if (p.getLocation().distance(troll.getLocation()) < 4.2) { hurt(p, 3.5 * m); knock(p, troll.getLocation(), 0.9); }
+                    if (p.getLocation().distance(troll.getLocation()) < 4.2) { hurt(p, 3.5 * m, "撕咬"); knock(p, troll.getLocation(), 0.9); }
                 }
             }
         } else {
@@ -1511,7 +1663,7 @@ public class DungeonService implements Listener {
             spot.getWorld().playSound(spot, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.4f);
             spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.6, 0), 50, 1.0, 0.6, 1.0, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 2.0f));
             spot.getWorld().spawnParticle(Particle.CRIT, spot.clone().add(0, 0.8, 0), 25, 1.0, 0.5, 1.0, 0.2);
-            for (Player q : near(spot, 2.6)) { hurt(q, 4.5 * m); knock(q, spot, 0.6); }
+            for (Player q : near(spot, 2.6)) { hurt(q, 4.5 * m, "毒液噴射"); knock(q, spot, 0.6); }
             addGas(spot, 2.0, 0, 3000, 0.6 * m);
         });
         unlock(34);
@@ -1555,7 +1707,7 @@ public class DungeonService implements Listener {
                     Location c = troll.getLocation();
                     c.getWorld().spawnParticle(Particle.EXPLOSION, c, 3, 1.5, 0.2, 1.5, 0);
                     c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.6f);
-                    for (Player q : near(c, rad)) { hurt(q, 5.0 * m); knock(q, c, 1.2); }
+                    for (Player q : near(c, rad)) { hurt(q, 5.0 * m, "蛇躍撲咬"); knock(q, c, 1.2); }
                     cancel();
                 }
             }
@@ -1580,7 +1732,7 @@ public class DungeonService implements Listener {
                 strike(p, 2.2, 18, 30, spot -> {
                     spot.getWorld().playSound(spot, Sound.ENTITY_PLAYER_ATTACK_STRONG, 1.2f, 0.6f);
                     spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.8, 0), 30, 0.8, 0.5, 0.8, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 1.8f));
-                    for (Player q : near(spot, 2.2)) { hurt(q, 3.5 * m); knock(q, spot, 0.6); }
+                    for (Player q : near(spot, 2.2)) { hurt(q, 3.5 * m, "九頭齊噬"); knock(q, spot, 0.6); }
                 });
             }, delay);
         }
@@ -1599,7 +1751,7 @@ public class DungeonService implements Listener {
             spot.getWorld().spawnParticle(Particle.CLOUD, spot.clone().add(0, 1, 0), 40, 1.6, 0.8, 1.6, 0.02);
             spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1, 0), 50, 1.6, 0.8, 1.6, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 2.0f));
             for (Player q : near(spot, 3.4)) {
-                hurt(q, 1.2 * m);
+                hurt(q, 1.2 * m, "毒霧彈");
                 q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 100, 1, false, true, true));
                 q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, 40 + 10 * tier, 0, false, false, true));
                 q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NAUSEA, 120, 0, false, false, true));
@@ -1622,7 +1774,7 @@ public class DungeonService implements Listener {
             c.getWorld().spawnParticle(Particle.EXPLOSION, c, 4, 2.5, 0.2, 2.5, 0);
             c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.7f);
             for (Player q : near(c, 5.5)) {
-                hurt(q, 1.5 * m);
+                hurt(q, 1.5 * m, "尾鞭橫掃");
                 knock(q, c, 1.4);
                 Status.stun(plugin, q, 22 + 6 * tier + 6 * difficulty, "被尾巴橫掃");
             }
@@ -1665,6 +1817,8 @@ public class DungeonService implements Listener {
             p.teleport(reviveCenter().clone().add(0.5, 0.2, 0.5));
             return true;
         }
+        rPlayer.computeIfAbsent(id, k -> new double[3])[2]++;
+        rDeathBy.merge(rLastMove.getOrDefault(id, "其他"), 1, Integer::sum);
         int left = chancesOf.getOrDefault(id, maxChances) - 1;
         chancesOf.put(id, left);
         if (d != null) {
@@ -1755,6 +1909,7 @@ public class DungeonService implements Listener {
             if (q != null && q.isOnline() && !in.contains(q)) in.add(q);       // 休息區裡的人也一起送回
         }
         if (!in.contains(last)) in.add(last);
+        report("失敗");
         end(true);
         consumeFort();
         for (Player q : in) {
@@ -1774,6 +1929,8 @@ public class DungeonService implements Listener {
         if (ai != null) ai.cancel();
         if (flight != null) flight.cancel();
         hydraStop();
+        if (abandoned) report("（隊伍離開或中止）");
+        stopKit();
         if (bar != null) {
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         }
@@ -1782,6 +1939,20 @@ public class DungeonService implements Listener {
         troll = null;
         casting = false;
         if (abandoned) release();
+    }
+
+    /** 停止專屬招式、清掉所有特效零件與場上殘留的顯示實體，解除玩家身上的首領狀態。 */
+    private void stopKit() {
+        if (kit != null) { try { kit.stop(); } catch (Throwable ignored) { } }
+        kit = null;
+        kitHold = false;
+        if (fx != null) fx.clear();
+        if (troll != null) BossVisual.detach(troll);
+        if (center != null) com.magicsurvival.core.boss.Fx.sweep(center, half, ceilH);
+        for (java.util.UUID u : origin.keySet()) {
+            Player q = Bukkit.getPlayer(u);
+            if (q != null) { Status.clearBossEffects(q); q.removePotionEffect(org.bukkit.potion.PotionEffectType.DARKNESS); }
+        }
     }
 
 
@@ -1793,11 +1964,13 @@ public class DungeonService implements Listener {
             deathLoc = e.getEntity().getLocation().clone();
             List<Player> in = inside();
             if (bossId.equals("hydra")) hydraDeath(in);
+            if (kit != null) { try { kit.onDeath(in); } catch (Throwable ex) { plugin.getLogger().warning("[首領] 死亡演出例外: " + ex); } }
             if (ai != null) ai.cancel();
             if (flight != null) flight.cancel();
             for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
-            if (troll != null) BossVisual.detach(troll);
+            stopKit();
             troll = null;
+            report("勝利");
             consumeFort();
             // 不在競技場裡的參加者也有獎勵：復活室裡的人全額，死亡機會用完留在休息區的人減半
             final String bId0 = bossId, bName0 = bossName;
@@ -1811,6 +1984,7 @@ public class DungeonService implements Listener {
         }
 
         void release() {
+            if (center != null) com.magicsurvival.core.boss.Fx.sweep(center, half, ceilH);
             runs.remove(this);
         }
 

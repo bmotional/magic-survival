@@ -161,6 +161,13 @@ public final class BossVisual {
         e.actionT = 0;
     }
 
+    /** 模型膨脹／縮回（亡靈戰士的膨脹劈砍）：每 tick 往目標倍率靠近一點。 */
+    public static void grow(Mob mob, double to) {
+        if (mob == null) return;
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e != null) e.growTo = (float) to;
+    }
+
     /** 副本結束或首領死亡時由 DungeonService 呼叫，立刻移除模型。 */
     public static void detach(Mob mob) {
         Entry e = BY_MOB.remove(mob.getUniqueId());
@@ -190,6 +197,7 @@ public final class BossVisual {
 
     private static final class Entry {
         final MagicSurvivalPlugin plugin; final Mob mob; final List<Bone> bones; final float s, lift;
+        float grow = 1f, growTo = 1f;
         boolean done = false, detached = false;
         Location last;
         double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
@@ -337,6 +345,7 @@ public final class BossVisual {
             }
 
             if (flier && action == null && sp > 0.9) { wingF = -0.7; lean = -0.9; legL = legR = 0.7; }   // 俯衝中：收翅、身體前傾
+            grow += (growTo - grow) * 0.12f;
             float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.02 * (1 - move));
             double wpnRel = wpnT != null ? wpnT - armR : base - armR * 0.3;
             for (Bone b : bones) {
@@ -348,7 +357,7 @@ public final class BossVisual {
                         .rotateX((float) -lean)
                         .rotateZ((float) sway)
                         .translate(0, lift, 0)
-                        .scale(s * breathe);
+                        .scale(s * breathe * grow);
                 switch (b.key) {
                     case "legL" -> joint(m, b, legL);
                     case "legR" -> joint(m, b, legR);

@@ -35,6 +35,7 @@ public class DamageService {
     private final Map<UUID, Burn> burns = new HashMap<>();
     /** 我們自己造成傷害的瞬間為 true，讓監聽器不要把它當成玩家的左鍵攻擊。 */
     public boolean hitting = false;
+    private boolean burnTick = false;
 
     /** dps 是每秒傷害的實際數值（施放當下快照）。 */
     private static final class Burn {
@@ -150,6 +151,7 @@ public class DamageService {
         number(src, target, amount, crit, rel > 1.0);
         if (plugin.targetBar() != null) plugin.targetBar().touch(src, target);
         if (plugin.death() != null) plugin.death().noteHit(src, target);
+        if (plugin.dungeon() != null) plugin.dungeon().noteHit(src, target, amount, burnTick ? "fire" : element);
         PlayerData d = plugin.data().get(src);
         if (d != null) d.markCombat();
         return true;
@@ -231,7 +233,10 @@ public class DamageService {
                 it.remove();
                 continue;
             }
-            if (e instanceof LivingEntity le) hit(owner, le, b.dps, false);
+            if (e instanceof LivingEntity le) {
+                burnTick = true;          // 燃燒跳傷害本身不帶元素（不吃相剋），但對首領機制（九頭蛇斷頸）算火焰傷害
+                try { hit(owner, le, b.dps, false); } finally { burnTick = false; }
+            }
         }
     }
 }

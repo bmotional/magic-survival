@@ -35,6 +35,45 @@ public final class Status {
 
     /** 暈眩 ticks 個 tick；免疫中或已暈眩（更長者優先）回傳 false。 */
     public static boolean stun(MagicSurvivalPlugin plugin, Player p, int ticks, String reason) {
+        return hold(plugin, p, ticks, "§e§l暈眩！", reason);
+    }
+
+    // ---- 沉默與易傷（首領招式用；不存檔） ----
+    private static final Map<UUID, Long> SILENT_UNTIL = new HashMap<>();
+    private static final Map<UUID, double[]> VULN = new HashMap<>();
+
+    /** 沉默：可以平 A，不能施放技能。 */
+    public static void silence(Player p, int ticks) {
+        long until = System.currentTimeMillis() + ticks * 50L;
+        SILENT_UNTIL.merge(p.getUniqueId(), until, Math::max);
+        p.sendTitle("§5§l沉默", "§7只能平 A，暫時不能施放技能", 0, Math.min(ticks, 30), 6);
+    }
+
+    public static boolean isSilenced(Player p) {
+        Long u = SILENT_UNTIL.get(p.getUniqueId());
+        return u != null && u > System.currentTimeMillis();
+    }
+
+    /** 易傷：ms 毫秒內受到的傷害 ×mult（取較高者）。 */
+    public static void vulnerable(Player p, long ms, double mult) {
+        long until = System.currentTimeMillis() + ms;
+        double[] cur = VULN.get(p.getUniqueId());
+        if (cur == null || cur[1] < System.currentTimeMillis() || cur[0] <= mult) VULN.put(p.getUniqueId(), new double[]{mult, until});
+    }
+
+    public static double takenMult(Player p) {
+        double[] v = VULN.get(p.getUniqueId());
+        return v != null && v[1] > System.currentTimeMillis() ? v[0] : 1.0;
+    }
+
+    /** 清除首領戰附加的沉默與易傷（首領死亡、離開副本時）。 */
+    public static void clearBossEffects(Player p) {
+        SILENT_UNTIL.remove(p.getUniqueId());
+        VULN.remove(p.getUniqueId());
+    }
+
+    /** 定身類控制（暈眩、凍結、石化），共用 3 秒免疫窗；title 是畫面中央的大字。 */
+    public static boolean hold(MagicSurvivalPlugin plugin, Player p, int ticks, String title, String reason) {
         long now = System.currentTimeMillis();
         UUID id = p.getUniqueId();
         Long imm = IMMUNE_UNTIL.get(id);
@@ -46,7 +85,7 @@ public final class Status {
         STUN_UNTIL.put(id, until);
         IMMUNE_UNTIL.put(id, until + IMMUNE_MS);
         apply(p, ticks + 4);
-        p.sendTitle("§e§l暈眩！", "§7" + reason, 0, Math.min(ticks, 30), 6);
+        p.sendTitle(title, "§7" + reason, 0, Math.min(ticks, 30), 6);
         if (fresh) {
             new BukkitRunnable() {
                 int k = 0;
@@ -66,7 +105,7 @@ public final class Status {
                         }
                     }
                     long left = STUN_UNTIL.getOrDefault(p.getUniqueId(), 0L) - System.currentTimeMillis();
-                    p.sendActionBar(Component.text("暈眩中 " + String.format("%.1f", Math.max(0, left) / 1000.0) + " 秒", NamedTextColor.YELLOW));
+                    p.sendActionBar(Component.text((title.contains("暈眩") ? "暈眩中 " : "無法動彈 ") + String.format("%.1f", Math.max(0, left) / 1000.0) + " 秒", NamedTextColor.YELLOW));
                     apply(p, 6);       // 持續補上，免得延長暈眩時效果先到期
                 }
             }.runTaskTimer(plugin, 1L, 1L);

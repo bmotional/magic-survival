@@ -46,7 +46,7 @@ public class StatsService {
         if (plugin.cityBuilder() != null && plugin.cityBuilder().isCity(p.getWorld())) return;   // 主城是安全地區
         if (System.currentTimeMillis() < d.invulnUntilMs) return;
         d.markCombat();
-        d.hp -= amount * d.takenMult();
+        d.hp -= amount * d.takenMult() * Status.takenMult(p);
         plugin.armor().onHit(p);
         plugin.city().cancelCast(p, "受到傷害，回城詠唱中斷");
         if (d.hp <= 0) {
