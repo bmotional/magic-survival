@@ -59,6 +59,20 @@ public class PlayerData {
     public int curseSel() { return Math.max(0, Math.min(curseLevel, curseCap())); }
     /** 防具護甲換成的減傷（0~0.25），由 ArmorService 定時更新，不存檔。 */
     public double armorReduction = 0.0;
+    /** 裝備詞綴加總（GearService 每 0.5 秒重算，不存檔）。百分比都用小數（0.15＝15%）。 */
+    public double eqHp, eqMana, eqSpell, eqSummon, eqMove, eqFlat, eqCast, eqMregen, eqHregenPct, eqCdr;
+    /** 傳奇腰帶的即時效果（GearService 重算，不存檔）。 */
+    public double beltHp, beltHpPct, beltSpell, beltCdr, beltCdrCap, beltMove, beltTakenMult = 1.0, beltRootDr,
+            beltHealMult = 1.0, beltGeneral, beltWildTaken = 1.0, beltLoot, beltBasicMult = 1.0;
+    public boolean beltNoHregen, beltBurn;
+    /** 盾女之誓的減免、世界樹根帶正在生效的每秒回復、緩速時間倍率、赫爾墨斯二段跳冷卻（秒，0＝沒有）。 */
+    public double beltShield, beltRootRegen, beltSlowMult = 1.0, beltJumpCd;
+    /** 元素抗性上限（約頓之腰可提高到 80%）。 */
+    public double resCapElem = 0.75;
+    /** 手套、項鍊、腰帶（序列化後的物品，Base64；空字串＝沒穿）。 */
+    public String gearGloves = "", gearNeck = "", gearBelt = "";
+    /** 外觀開關：true＝身上看不到頭、胸、腿、鞋（效果照常）。 */
+    public boolean hideArmor = false;
     public int spiritLeft = 0;
     public int spiritTotal = 0;
     public int xpSpent = 0;
@@ -109,9 +123,9 @@ public class PlayerData {
     public int tl(String id) { return talents.getOrDefault(id, 0); }
     public int skillLevel(String id) { return skills.getOrDefault(id, 0); }
 
-    public double maxHp() { return 20.0 + 10.0 * tl("vitality"); }
+    public double maxHp() { return Math.max(1.0, (20.0 + 10.0 * tl("vitality") + eqHp + beltHp) * (1.0 - beltHpPct)); }
     /** 沒扣掉光環保留之前的最大魔力。 */
-    public double totalMana() { return 100.0 + 50.0 * tl("mana_cap"); }
+    public double totalMana() { return 100.0 + 50.0 * tl("mana_cap") + eqMana; }
     /** 光環保留的魔力比例（暫停時為 0）。 */
     public double reserveFrac() {
         if (auraSuspended) return 0.0;
@@ -127,15 +141,20 @@ public class PlayerData {
         for (var e : auras.entrySet()) m *= 1.0 - com.magicsurvival.core.Auras.reduction(e.getKey(), e.getValue());
         return m;
     }
-    public double manaRegen() { return 1.0 + 1.0 * tl("mana_regen"); }
+    public double manaRegen() { return 1.0 + 1.0 * tl("mana_regen") + eqMregen; }
     /** 平 A 基礎傷害。 */
-    public double baseAttack() { return 1.0 + 0.5 * tl("spell_mastery"); }
+    public double baseAttack() { return 1.0 + 0.5 * tl("spell_mastery") + eqFlat; }
     public double elementMult() { return 1.0 + 0.25 * tl("element_boost"); }
 
-    /** 元素增傷只加給和主修元素相同的技能。 */
+    /** 元素增傷區：天賦元素強化只加給和主修元素相同的技能；法術傷害詞綴、焚身帶不分元素都吃；召喚物傷害只加給召喚技能。 */
     public double elementMultFor(String skillElement) {
-        return skillElement != null && skillElement.equals(element) ? elementMult() : 1.0;
+        double v = skillElement != null && skillElement.equals(element) ? elementMult() : 1.0;
+        v += eqSpell + beltSpell;
+        if ("summon".equals(skillElement)) v += eqSummon;
+        return v;
     }
+    /** 通用增傷區（狂戰士之帶：生命低於 50% 時加成）。 */
+    public double generalMult() { return 1.0 + (beltGeneral > 0 && hp < maxHp() * 0.5 ? beltGeneral : 0.0); }
     public double critChance() { return Math.min(1.0, 0.05 + 0.15 * tl("crit_rate")); }
     public double critMult() { return 1.5 + 0.50 * tl("crit_damage"); }
     /** 受傷乘區（有下限 0.2）。 */
@@ -144,7 +163,8 @@ public class PlayerData {
     /** 抗性：上限 75%，可被詛咒壓到負值（最低 −100%）。鍵：fire ice lightning poison physical。詞綴會寫進這裡（尚未實作）。 */
     public final java.util.Map<String, Double> resists = new java.util.HashMap<>();
     public double resist(String type) {
-        return Math.max(-1.0, Math.min(0.75, resists.getOrDefault(type, 0.0)));
+        double cap = "fire".equals(type) || "ice".equals(type) || "lightning".equals(type) ? resCapElem : 0.75;
+        return Math.max(-1.0, Math.min(cap, resists.getOrDefault(type, 0.0)));
     }
     /** 抗性乘區：和減傷不同乘區，相乘計算。 */
     public double resistMult(String type) { return 1.0 - resist(type); }
@@ -153,13 +173,13 @@ public class PlayerData {
         if ("physical".equals(type)) curseMinus = 0;
         return 1.0 - Math.max(-1.0, resist(type) - curseMinus);
     }
-    public double takenMult() { return Math.max(TAKEN_FLOOR, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult()); }
-    public double cooldownMult() { return 1.0 - Math.min(0.6, 0.10 * tl("cooldown")); }
+    public double takenMult() { return Math.max(TAKEN_FLOOR, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult() * (1.0 - beltRootDr) * beltTakenMult); }
+    public double cooldownMult() { return 1.0 - Math.min(beltCdrCap > 0 ? beltCdrCap : 0.6, 0.10 * tl("cooldown") + eqCdr + beltCdr); }
     /** 施放速度倍率（裝備、天賦、輔助寶石之後會加進來）。 */
-    public double castSpeed() { return 1.0 + com.magicsurvival.core.Auras.castBonus(this); }
+    public double castSpeed() { return 1.0 + com.magicsurvival.core.Auras.castBonus(this) + eqCast; }
     public double manaCostMult() { return Math.max(0.4, 1.0 - 0.10 * tl("mana_save")); }
     public double rangeBonus() { return Math.min(6.0, 1.0 * tl("range")); }
-    public double moveSpeedBonus() { return 0.08 * tl("move_speed"); }
+    public double moveSpeedBonus() { return 0.08 * tl("move_speed") + eqMove + beltMove; }
 
     public int xpAvailable() { return xpTotal - talentPointsUsed(); }
 
@@ -264,6 +284,10 @@ public class PlayerData {
         hintsSeen.clear();
         hintsSeen.addAll(c.getStringList("hints.seen"));
         hudX = c.getInt("hud.x", -1);
+        gearGloves = c.getString("gear.gloves", "");
+        gearNeck = c.getString("gear.neck", "");
+        gearBelt = c.getString("gear.belt", "");
+        hideArmor = c.getBoolean("gear.hide-armor", false);
         skills.clear();
         if (c.isConfigurationSection("skills")) {
             for (String k : c.getConfigurationSection("skills").getKeys(false)) skills.put(k, c.getInt("skills." + k));
@@ -315,6 +339,10 @@ public class PlayerData {
         c.set("tour.done", tourDone);
         c.set("hints.seen", new ArrayList<>(hintsSeen));
         c.set("hud.x", hudX);
+        c.set("gear.gloves", gearGloves);
+        c.set("gear.neck", gearNeck);
+        c.set("gear.belt", gearBelt);
+        c.set("gear.hide-armor", hideArmor);
         c.set("skills", null);
         for (Map.Entry<String, Integer> e : skills.entrySet()) c.set("skills." + e.getKey(), e.getValue());
         c.set("skill-slots", java.util.Arrays.asList(slots));

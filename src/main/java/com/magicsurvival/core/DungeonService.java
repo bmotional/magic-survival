@@ -2222,6 +2222,7 @@ public class DungeonService implements Listener {
             d.stoneMid += mid;
             plugin.sidebar().update(p);
         }
+        if (plugin.gear() != null) plugin.gear().bossRewards(p, bId, difficulty, mult);   // 高階工藝石、傳奇腰帶
         Location c = settleCenter();
         p.teleport(c.clone().add(0, 0.2, 2));
         settled.add(p.getUniqueId());

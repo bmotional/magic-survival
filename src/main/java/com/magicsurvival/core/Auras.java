@@ -64,11 +64,12 @@ public final class Auras {
     public static void applyMove(Player p, PlayerData d) {
         var attr = p.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
         if (attr == null) return;
-        double want = moveBonus(d);
+        // 光環、天賦、鞋子詞綴、腰帶相加；總移速上限 1.8 倍（+80%），最低 0.5 倍
+        double want = Math.max(-0.5, Math.min(0.8, moveBonus(d) + d.moveSpeedBonus()));
         var cur = attr.getModifier(SPEED_KEY);
         if (cur != null && Math.abs(cur.getAmount() - want) < 1e-9) return;
         if (cur != null) attr.removeModifier(SPEED_KEY);
-        if (want > 0) attr.addModifier(new org.bukkit.attribute.AttributeModifier(SPEED_KEY, want, org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR));
+        if (Math.abs(want) > 1e-9) attr.addModifier(new org.bukkit.attribute.AttributeModifier(SPEED_KEY, want, org.bukkit.attribute.AttributeModifier.Operation.ADD_SCALAR));
     }
 
     public static String describe(String skillId, int level) {

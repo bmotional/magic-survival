@@ -61,8 +61,11 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         targetBar = new com.magicsurvival.core.TargetBarService(this);
         death = new com.magicsurvival.core.DeathService(this);
         wild = new com.magicsurvival.core.WildService(this);
+        gear = new com.magicsurvival.core.GearService(this);
+        Bukkit.getPluginManager().registerEvents(gear, this);
         armor = new com.magicsurvival.core.ArmorService(this);
         armor.start();
+        gear.start();
         guide = new com.magicsurvival.core.GuideService(this);
         Bukkit.getPluginManager().registerEvents(guide, this);
         guide.start();
@@ -168,6 +171,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.DeathService death() { return death; }
     public com.magicsurvival.core.WildService wild() { return wild; }
     public com.magicsurvival.core.ArmorService armor() { return armor; }
+    private com.magicsurvival.core.GearService gear;
+    public com.magicsurvival.core.GearService gear() { return gear; }
     public com.magicsurvival.core.GuideService guide() { return guide; }
     public SidebarService sidebar() { return sidebar; }
 }

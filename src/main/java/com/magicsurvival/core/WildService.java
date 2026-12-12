@@ -189,7 +189,7 @@ public final class WildService implements Listener {
         PlayerData pd = plugin.data().get(p);
         if (pd == null || pd.spirit || p.isDead() || plugin.death().isDowned(p)) return 0;
         String el = lv.def.element();
-        double dmg = lv.def.dmg() * mult * dmgFactor(lv.factor) * curseTaken(pd.curseSel())
+        double dmg = lv.def.dmg() * mult * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * pd.beltWildTaken
                 * (el.isEmpty() ? 1.0 : Elements.incoming(el, pd.element))
                 * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(pd.curseSel()));
         plugin.stats().damage(p, dmg);
@@ -459,6 +459,14 @@ public final class WildService implements Listener {
      */
     public static double curseOutput(int c) { return 1.0 / (1.0 + PlayerData.CURSE_OUT * c); }
     public static double curseTaken(int c) { return 1.0 + PlayerData.CURSE_TAKEN * c; }
+    /** 法夫納寶藏帶：魔法石數量加成，小數部分用機率進位。 */
+    private static int lootRound(int n, double loot) {
+        if (n <= 0 || loot <= 0) return n;
+        double v = n * (1 + loot);
+        int base = (int) Math.floor(v);
+        return base + (Math.random() < v - base ? 1 : 0);
+    }
+
     private static double curseGold(int c) { return 1.0 + PlayerData.CURSE_GOLD * c; }
     private static double curseStone(int c) { return 1.0 + PlayerData.CURSE_STONE * c; }
 
@@ -645,7 +653,7 @@ public final class WildService implements Listener {
                 if (p.getLocation().distanceSquared(c) > radius * radius) continue;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit) continue;
-                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * Elements.incoming(el, pd.element) * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(pd.curseSel()));
+                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * pd.beltWildTaken * Elements.incoming(el, pd.element) * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(pd.curseSel()));
                 plugin.stats().damage(p, dmg);
                 switch (el) {
                     case "ice" -> p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 70, 1, false, true, true));
@@ -670,7 +678,7 @@ public final class WildService implements Listener {
         Double dmg = damageOf(src);
         if (dmg == null) return -1;
         String el = plugin.damage().elementOf(src);
-        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el), PlayerData.curseResist(victim.curseSel())) * curseTaken(victim.curseSel());
+        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el), PlayerData.curseResist(victim.curseSel())) * curseTaken(victim.curseSel()) * victim.beltWildTaken;
         if (plugin.damage().isBlurred(src)) v *= 0.6;       // 模糊：傷害 -40%
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
@@ -743,11 +751,12 @@ public final class WildService implements Listener {
         // 貢獻者：金幣依傷害占比、各乘自己的詛咒倍率，直接進帳號；魔法石掉地上共用，數量看貢獻者中詛咒最高的人。
         double total = 0;
         int maxCurse = 0;
+        double loot = 0;
         for (var en : lv.dealt.entrySet()) {
             total += en.getValue();
             Player pl = Bukkit.getPlayer(en.getKey());
             PlayerData pd = pl == null ? null : plugin.data().get(pl);
-            if (pd != null) maxCurse = Math.max(maxCurse, pd.curseSel());
+            if (pd != null) { maxCurse = Math.max(maxCurse, pd.curseSel()); loot = Math.max(loot, pd.beltLoot); }
         }
         int[] dr = rollDrops(lv.def.tier(), lv.factor * (FAR.contains(lv.def.id()) ? FAR_BUDGET : 1.0), maxCurse);
         if (total > 0) {
@@ -755,7 +764,7 @@ public final class WildService implements Listener {
                 Player pl = Bukkit.getPlayer(en.getKey());
                 PlayerData pd = pl == null ? null : plugin.data().get(pl);
                 if (pd == null) continue;
-                long g = Math.round(dr[0] * (en.getValue() / total) * curseGold(pd.curseSel()));
+                long g = Math.round(dr[0] * (en.getValue() / total) * curseGold(pd.curseSel()) * (1 + pd.beltLoot));
                 if (g <= 0) continue;
                 pd.gold += g;
                 plugin.stats().flash(pl, Component.text("+" + g + " 金幣", NamedTextColor.GOLD), 2);
@@ -772,9 +781,9 @@ public final class WildService implements Listener {
                 if (pl != null) plugin.guide().event(pl, "blue_kill");
             }
         }
-        dropItem(at, "low", dr[1]);
-        dropItem(at, "mid", dr[2]);
-        dropItem(at, "high", dr[3]);
+        dropItem(at, "low", lootRound(dr[1], loot));
+        dropItem(at, "mid", lootRound(dr[2], loot));
+        dropItem(at, "high", lootRound(dr[3], loot));
         ItemStack stoneDrop = plugin.armor().rollStoneDrop(lv.def.tier());
         if (stoneDrop == null && lv.def.id().equals("lost_dwarf")) stoneDrop = plugin.armor().rollStoneDrop(lv.def.tier());     // 矮人礦工：工藝石掉率較高
         if (stoneDrop != null) at.getWorld().dropItemNaturally(at, stoneDrop);

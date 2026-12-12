@@ -232,7 +232,7 @@ public class CombatService {
     private void basicAttack(Player p, PlayerData d) {
         long now = System.currentTimeMillis();
         Long last = lastBasic.get(p.getUniqueId());
-        if (last != null && now - last < BASIC_INTERVAL_MS) return;
+        if (last != null && now - last < BASIC_INTERVAL_MS * d.beltBasicMult) return;
         lastBasic.put(p.getUniqueId(), now);
 
         Location eye = p.getEyeLocation();
@@ -417,6 +417,7 @@ public class CombatService {
     /** 前搖結束：扣魔力、記冷卻（有冷卻的技能）、真正放出技能。 */
     private void fire(Player p, PlayerData d, Skills.Def def, int lv, Supports.Mods m) {
         d.mana -= manaOf(d, def, m);
+        if (plugin.gear() != null) plugin.gear().onSkillCast(p);
         if (def.cd() > 0) {
             cooldowns.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>())
                     .put(def.id(), System.currentTimeMillis() + (long) (def.cd() * 1000 * d.cooldownMult()));

@@ -190,6 +190,7 @@ public class GameMenus implements Listener {
         lines.add(t("詛咒：" + (d.curseSel() > 0 ? d.curseSel() + " 級「" + PlayerData.curseName(d.curseSel()) + "」" : "關閉")
                 + "　（上限 " + d.curseCap() + " 級）", d.curseSel() > 0 ? NamedTextColor.DARK_PURPLE : NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(p, "裝備欄 ▶", NamedTextColor.GOLD, "手套、項鍊、傳奇腰帶，與防具外觀開關", 200, who -> plugin.gear().openEquip(who)));
         bs.add(btn(p, "詛咒設定 ▶", NamedTextColor.DARK_PURPLE, "查看與調整詛咒等級（只能在主城調整）", 200, who -> openCurse(who)));
         for (String cat : Talents.CATEGORIES) {
             int used = 0;
@@ -399,12 +400,38 @@ public class GameMenus implements Listener {
                 }));
             }
         }
+        for (int tier = 0; tier < 3; tier++) {               // 手套、項鍊（沒有耐久）【暫定：商人賣，等確認】
+            final int tr = tier;
+            boolean open = d.xpTotal >= com.magicsurvival.core.ArmorService.REQ_XP[tier];
+            final int price = com.magicsurvival.core.GearService.ACC_PRICE[tier];
+            for (int part = 4; part <= 5; part++) {
+                final int pt = part;
+                String nm = com.magicsurvival.core.ArmorService.SERIES[tier] + com.magicsurvival.core.GearService.ACC_NAME[part - 4];
+                String tip = open ? "放進裝備欄（天賦選單 ▶ 裝備欄），沒有耐久" : "需要累積修為 " + com.magicsurvival.core.ArmorService.REQ_XP[tier] + " 以上";
+                bs.add(btn(p, nm + "　" + price + " 金幣", open && d.gold >= price ? NamedTextColor.GREEN : NamedTextColor.GRAY, tip, 150, who -> {
+                    PlayerData dd = plugin.data().get(who);
+                    if (dd == null) return;
+                    if (dd.xpTotal < com.magicsurvival.core.ArmorService.REQ_XP[tr]) {
+                        who.sendMessage(t("累積修為不夠（需要 " + com.magicsurvival.core.ArmorService.REQ_XP[tr] + "）。", NamedTextColor.RED));
+                    } else if (dd.gold < price) {
+                        who.sendMessage(t("金幣不夠（需要 " + price + "）。", NamedTextColor.RED));
+                    } else {
+                        dd.gold -= price;
+                        var left = who.getInventory().addItem(plugin.gear().createAccessory(tr, pt));
+                        for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
+                        who.playSound(who.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+                        who.sendMessage(t("買到了「" + nm + "」。", NamedTextColor.GREEN));
+                    }
+                    openArmorShop(who);
+                }));
+            }
+        }
         for (var st : com.magicsurvival.core.ArmorService.STONES) {
             if (st.price() <= 0) continue;
             final String sid = st.id();
             final int price = st.price();
             bs.add(btn(p, st.name() + "　" + price + " 金幣", d.gold >= price ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.GRAY,
-                    "工藝石頭（詞綴系統開發中，暫時還不能使用）", 150, who -> {
+                    com.magicsurvival.core.GearService.stoneDesc(sid) + "（放進工藝台使用）", 150, who -> {
                         PlayerData dd = plugin.data().get(who);
                         if (dd == null) return;
                         if (dd.gold < price) {
@@ -752,7 +779,40 @@ public class GameMenus implements Listener {
         }));
         bs.add(btn(p, "元素假人蛋 ▶", NamedTextColor.YELLOW, "測試相剋用的訓練假人", 150, who -> openDummyEggs(who)));
         bs.add(btn(p, "魔法陣", NamedTextColor.LIGHT_PURPLE, null, 150, who -> com.magicsurvival.core.MagicCircle.giveIfMissing(who)));
+        bs.add(btn(p, "裝備與工藝 ▶", NamedTextColor.GOLD, "工藝台、工藝石、手套、項鍊、傳奇腰帶", 150, who -> openGearCatalog(who)));
         show(p, Component.text("物品目錄", NamedTextColor.GOLD), lines, bs, 3, null);
+    }
+
+    private void giveItem(Player who, org.bukkit.inventory.ItemStack it) {
+        if (it == null) return;
+        var left = who.getInventory().addItem(it);
+        for (var x : left.values()) who.getWorld().dropItem(who.getLocation(), x);
+    }
+
+    public void openGearCatalog(Player p) {
+        var g = plugin.gear();
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("創造模式：裝備與工藝的測試物品，點一下拿一個（工藝石一次 10 顆）。", NamedTextColor.GRAY));
+        List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(p, "工藝台", NamedTextColor.GOLD, null, 150, who -> { giveItem(who, g.createTable()); openGearCatalog(who); }));
+        for (var st : com.magicsurvival.core.ArmorService.STONES) {
+            final String sid = st.id();
+            bs.add(btn(p, st.name() + " ×10", NamedTextColor.LIGHT_PURPLE, com.magicsurvival.core.GearService.stoneDesc(sid), 150,
+                    who -> { giveItem(who, plugin.armor().createStone(sid, 10)); openGearCatalog(who); }));
+        }
+        for (int tier = 0; tier < 3; tier++) {
+            for (int part = 4; part <= 5; part++) {
+                final int tr = tier, pt = part;
+                bs.add(btn(p, com.magicsurvival.core.ArmorService.SERIES[tier] + com.magicsurvival.core.GearService.ACC_NAME[part - 4], NamedTextColor.WHITE, null, 150,
+                        who -> { giveItem(who, g.createAccessory(tr, pt)); openGearCatalog(who); }));
+            }
+        }
+        for (var b : com.magicsurvival.core.Belts.ALL) {
+            final String id = b.id();
+            bs.add(btn(p, b.name(), NamedTextColor.GOLD, String.join("；", b.lines()), 150, who -> { giveItem(who, g.createBelt(id)); openGearCatalog(who); }));
+        }
+        bs.add(btn(p, "返回物品目錄", NamedTextColor.GRAY, null, 150, who -> openItems(who)));
+        show(p, Component.text("裝備與工藝", NamedTextColor.GOLD), lines, bs, 3, null);
     }
 
     // ------------------------------------------------------------ 提煉所

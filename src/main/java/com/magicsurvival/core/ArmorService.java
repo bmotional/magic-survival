@@ -62,6 +62,10 @@ public final class ArmorService {
         kStone = new NamespacedKey(plugin, "craft_stone");
     }
 
+    public NamespacedKey tierKey() { return kTier; }
+    public NamespacedKey partKey() { return kPart; }
+    public NamespacedKey stoneKey() { return kStone; }
+
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -108,7 +112,7 @@ public final class ArmorService {
         return st;
     }
 
-    private void relore(ItemStack st) {
+    public void relore(ItemStack st) {
         ItemMeta m = st.getItemMeta();
         var pdc = m.getPersistentDataContainer();
         Integer tier = pdc.get(kTier, PersistentDataType.INTEGER);
@@ -120,6 +124,7 @@ public final class ArmorService {
         lore.add(line("護甲 " + armorValue(tier, part), NamedTextColor.AQUA));
         lore.add(line("耐久 " + dur + "/" + max, dur <= 0 ? NamedTextColor.RED : dur < max * 0.25 ? NamedTextColor.YELLOW : NamedTextColor.GRAY));
         if (dur <= 0) lore.add(line("已鎖定：到主城商人維修後才有效果", NamedTextColor.RED));
+        if (plugin.gear() != null) plugin.gear().decorate(m, lore, partName(tier, part));
         m.lore(lore);
         st.setItemMeta(m);
     }
@@ -138,7 +143,7 @@ public final class ArmorService {
             ItemStack st = new ItemStack(s.icon(), amount);
             ItemMeta m = st.getItemMeta();
             m.customName(Component.text(s.name(), NamedTextColor.LIGHT_PURPLE).decoration(TextDecoration.ITALIC, false));
-            m.lore(List.of(line("工藝石頭：用來改造防具的詞綴", NamedTextColor.GRAY), line("（詞綴系統開發中，暫時還不能使用）", NamedTextColor.DARK_GRAY)));
+            m.lore(List.of(line("工藝石頭：放進工藝台改造裝備的詞綴", NamedTextColor.GRAY), line(GearService.stoneDesc(id), NamedTextColor.DARK_AQUA)));
             m.getPersistentDataContainer().set(kStone, PersistentDataType.STRING, id);
             st.setItemMeta(m);
             return st;
@@ -173,8 +178,9 @@ public final class ArmorService {
         return st.getItemMeta().getPersistentDataContainer().getOrDefault(kDur, PersistentDataType.INTEGER, 0);
     }
 
-    /** 重新計算身上有效的護甲，換成減傷。鎖定（耐久 0）的不算。 */
+    /** 重新計算身上有效的護甲與詞綴，換成減傷。鎖定（耐久 0）的不算。 */
     public void refresh(Player p, PlayerData d) {
+        double dr = plugin.gear() == null ? 0 : plugin.gear().recompute(p, d);
         int total = 0;
         for (ItemStack st : worn(p)) {
             if (!isArmor(st) || durOf(st) <= 0) continue;
@@ -182,8 +188,12 @@ public final class ArmorService {
             int tier = pdc.getOrDefault(kTier, PersistentDataType.INTEGER, 0);
             total += armorValue(tier, partIndex(pdc.get(kPart, PersistentDataType.STRING)));
         }
-        d.armorReduction = Math.min(MAX_REDUCTION, total / 400.0);
+        d.armorReduction = Math.min(MAX_REDUCTION, total / 400.0 + dr);
+        Auras.applyMove(p, d);
     }
+
+    /** 防具是否鎖定（耐久 0）。 */
+    public boolean locked(ItemStack st) { return isArmor(st) && durOf(st) <= 0; }
 
     /** 被打到：每件穿著的防具耐久 −1（0.5 秒內只算一次，避免持續傷害瞬間磨光）。 */
     public void onHit(Player p) {

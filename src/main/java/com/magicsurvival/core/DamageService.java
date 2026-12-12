@@ -117,7 +117,7 @@ public class DamageService {
     }
 
     public Roll roll(PlayerData d, double coefficient, boolean canCrit, String element) {
-        double v = d.baseAttack() * coefficient * d.elementMultFor(element);
+        double v = d.baseAttack() * coefficient * d.elementMultFor(element) * d.generalMult();
         boolean crit = canCrit && rng.nextDouble() < d.critChance();
         if (crit) v *= d.critMult();
         return new Roll(v, crit);
@@ -212,7 +212,7 @@ public class DamageService {
     public void ignite(Player src, LivingEntity target) {
         PlayerData d = plugin.data().get(src);
         if (d == null || !isTarget(target)) return;
-        double dps = d.baseAttack() * d.elementMultFor("fire") * BURN_PER_SEC;
+        double dps = d.baseAttack() * d.elementMultFor("fire") * d.generalMult() * BURN_PER_SEC;
         burns.put(target.getUniqueId(), new Burn(src.getUniqueId(), dps, System.currentTimeMillis() + BURN_MS));
         target.setFireTicks(20 * 6);
     }

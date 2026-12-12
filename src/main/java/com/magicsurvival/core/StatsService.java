@@ -46,7 +46,12 @@ public class StatsService {
         if (plugin.cityBuilder() != null && plugin.cityBuilder().isCity(p.getWorld())) return;   // 主城是安全地區
         if (System.currentTimeMillis() < d.invulnUntilMs) return;
         d.markCombat();
-        d.hp -= amount * d.takenMult() * Status.takenMult(p);
+        double fin = amount * d.takenMult() * Status.takenMult(p);
+        if (d.beltShield > 0) {                    // 盾女腰帶：單次超過 20% 最大生命的部分減免
+            double cap = d.maxHp() * 0.20;
+            if (fin > cap) fin = cap + (fin - cap) * (1 - d.beltShield);
+        }
+        d.hp -= fin;
         plugin.armor().onHit(p);
         plugin.city().cancelCast(p, "受到傷害，回城詠唱中斷");
         if (d.hp <= 0) {
@@ -60,7 +65,7 @@ public class StatsService {
         PlayerData d = plugin.data().get(p);
         if (d == null || amount <= 0) return;
         if (plugin.death() != null && plugin.death().isDowned(p)) return;   // 倒地者只能被拉起
-        d.hp = Math.min(d.maxHp(), d.hp + amount);
+        d.hp = Math.min(d.maxHp(), d.hp + amount * d.beltHealMult);
         sync(p, d);
     }
 
@@ -130,8 +135,13 @@ public class StatsService {
             double mult = combat ? 1.0 : outMult;
             d.mana = Math.min(d.maxMana(), d.mana + d.manaRegen() * TICK_SECONDS * mult);
             if (plugin.death() != null && plugin.death().isDowned(p)) { p.sendActionBar(Component.text("倒地中", NamedTextColor.RED)); continue; }
-            if (!combat && d.hp < d.maxHp()) {
-                d.hp = Math.min(d.maxHp(), d.hp + d.maxHp() * hpPct * TICK_SECONDS);
+            double regen = (combat || d.beltNoHregen ? 0 : hpPct) + (d.beltNoHregen ? 0 : d.eqHregenPct) + d.beltRootRegen;
+            if (regen > 0 && d.hp < d.maxHp()) {
+                d.hp = Math.min(d.maxHp(), d.hp + d.maxHp() * regen * d.beltHealMult * TICK_SECONDS);
+                sync(p, d);
+            }
+            if (d.beltBurn && combat && d.hp > d.maxHp() * 0.10) {   // 蘇爾特爾焰帶：戰鬥中每秒失去 1% 最大生命
+                d.hp = Math.max(d.maxHp() * 0.10, d.hp - d.maxHp() * 0.01 * TICK_SECONDS);
                 sync(p, d);
             }
             p.sendActionBar(usesOrb(p) ? orb(p, d) : manaBar(p, d));
