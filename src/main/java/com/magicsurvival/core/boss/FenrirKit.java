@@ -53,7 +53,7 @@ final class FenrirKit extends BossKit {
             phase = 2;
             say("鎖鏈斷了。諸神黃昏開始了。");
             sound(a.center(), Sound.ENTITY_WITHER_BREAK_BLOCK, 3f, 0.5f);
-            sound(a.center(), Sound.ENTITY_WOLF_HOWL, 3f, 0.5f);
+            sound(a.center(), Sound.ENTITY_WOLF_GROWL, 3f, 0.5f);
             a.leash(0);
             a.chaseSpeed(1.2);
         }
@@ -89,7 +89,7 @@ final class FenrirKit extends BossKit {
             double r = 7 + a.bodyRadius() * 0.4;
             cone(o, f, r, 60, 12);
             later(12, () -> {
-                sound(bossLoc(), Sound.ENTITY_POLAR_BEAR_ATTACK, 2f, 0.5f);
+                sound(bossLoc(), Sound.ENTITY_IRON_GOLEM_ATTACK, 2f, 0.5f);
                 for (Player p : inCone(a.inside(), bossLoc(), f, r, 60)) {
                     hit(p, 3.0, "冰爪拍擊");
                     a.knock(p, bossLoc(), 1.0);
@@ -173,7 +173,7 @@ final class FenrirKit extends BossKit {
         nHowl = now + 24000;
         cast(24);
         act("gust");
-        sound(bossLoc(), Sound.ENTITY_WOLF_HOWL, 3f, 0.4f);
+        sound(bossLoc(), Sound.ENTITY_WOLF_GROWL, 3f, 0.4f);
         say("芬里爾仰天長嚎，芬布爾之冬降臨了。別停下腳步！");
         blizzard = true;
         lastPos.clear(); stillSince.clear();
@@ -190,7 +190,7 @@ final class FenrirKit extends BossKit {
     private void hunt(long now) {
         nHunt = now + 30000;
         cast(16);
-        sound(bossLoc(), Sound.ENTITY_WOLF_HOWL, 3f, 1.2f);
+        sound(bossLoc(), Sound.ENTITY_WOLF_GROWL, 3f, 1.2f);
         say("天空中的狼影落了下來：斯庫爾追著太陽，哈提追著月亮。");
         Location c = a.center();
         double R = a.half() - 6;
