@@ -107,7 +107,7 @@ final class WildAbilities {
         if (dist > 8 || now < lv.nextRing) return;
         lv.nextRing = now + 9000;
         Location c = k.getLocation();
-        k.getWorld().playSound(c, Sound.ENTITY_WOLF_HOWL, 2f, 0.6f);
+        k.getWorld().playSound(c, Sound.ENTITY_POLAR_BEAR_WARNING, 2f, 0.6f);
         warnCircle(k, c, 6, Particle.SNOWFLAKE, 24, () -> {
             for (Player p : near(c, 6)) {
                 wild.skillDamage(lv, p, 0.6);
