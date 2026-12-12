@@ -34,7 +34,7 @@ import java.util.UUID;
 
 /**
  * 古堡、孤塔、地下墓窟：一層一層的房間。房間都是程式蓋的，進到哪一間才蓋哪一間。
- * 防呆引路：清完的房間出口打開，地上有往傳送踏板的粒子路線、動作列顯示距離；站上踏板 3 秒後整隊傳到下一間；
+ * 防呆引路：清完的房間出口打開，地上有往傳送踏板的粒子路線、動作列顯示距離；站上踏板就整隊傳到下一間；
  * 60 秒沒進展會在聊天欄給「回到房間入口」；掉出地圖自動傳回入口。
  */
 final class RuinCastle extends RuinRun {
@@ -58,7 +58,7 @@ final class RuinCastle extends RuinRun {
     private final List<List<Room>> floors = new ArrayList<>();
     private int curF = 0, curR = 0;
     private Room cur;
-    private long lastProgress, tpAt;
+    private long lastProgress;
     private boolean countdown;
     private ItemDisplay padBeam;
     private BukkitRunnable roomTask;
@@ -295,7 +295,7 @@ final class RuinCastle extends RuinRun {
         w.playSound(pd, Sound.BLOCK_IRON_DOOR_OPEN, 1.2f, 0.8f);
         for (Player p : active()) {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
-            p.sendMessage(Component.text("房間清完了！出口打開，跟著地上的光點走到發光的踏板，站上去 3 秒後全隊一起傳送。", NamedTextColor.GREEN));
+            p.sendMessage(Component.text("房間清完了！出口打開，跟著地上的光點走到發光的踏板，站上去就全隊一起傳送。", NamedTextColor.GREEN));
         }
         if (lastOfFloor(r)) offerBlessings();
     }
@@ -348,13 +348,12 @@ final class RuinCastle extends RuinRun {
             Location l = p.getLocation();
             if (Math.abs(l.getX() - pd.getX()) < 1.4 && Math.abs(l.getZ() - pd.getZ()) < 1.4 && Math.abs(l.getY() - pd.getY()) < 2) on = true;
         }
+        // 有人站上踏板就整隊傳送（12/13 實測：不再刻意等 3 秒）
         if (on && !countdown) {
             countdown = true;
-            tpAt = now + 3000;
-            for (Player p : active()) p.sendActionBar(Component.text("3 秒後全隊傳送", NamedTextColor.AQUA));
             w.playSound(pd, Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1.2f);
+            advance();
         }
-        if (countdown && now >= tpAt) advance();
     }
 
     // ------------------------------------------------------------ 蓋房間
@@ -520,13 +519,13 @@ final class RuinCastle extends RuinRun {
                 set(cx + 2, y0 + 1, r.oz + r.ln / 2 + 2, Material.GOLD_BLOCK);
             }
             case "throne" -> {
+                // 王座台加寬；守衛站的地方前後左右 3 格、往上到天花板都淨空，大體型的怪才不會卡進方塊
                 int tz = r.oz + r.ln - 4;
-                for (int x = cx - 3; x <= cx + 3; x++) for (int z = tz - 2; z <= tz + 2; z++) set(x, y0 + 1, z, Material.POLISHED_BLACKSTONE);
-                set(cx, y0 + 2, tz + 1, Material.GOLD_BLOCK);
-                set(cx, y0 + 3, tz + 1, Material.GOLD_BLOCK);
-                set(cx - 1, y0 + 2, tz, Material.QUARTZ_PILLAR);
-                set(cx + 1, y0 + 2, tz, Material.QUARTZ_PILLAR);
-                for (int z = r.oz + 2; z < tz - 2; z++) set(cx, y0, z, Material.RED_WOOL);
+                for (int x = cx - 4; x <= cx + 4; x++) for (int z = tz - 3; z <= tz + 3; z++) set(x, y0 + 1, z, Material.POLISHED_BLACKSTONE);
+                set(cx, y0 + 2, tz + 3, Material.GOLD_BLOCK);
+                set(cx, y0 + 3, tz + 3, Material.GOLD_BLOCK);
+                for (int s : new int[]{-4, 4}) for (int y = 2; y <= 4; y++) set(cx + s, y0 + y, tz + 3, Material.QUARTZ_PILLAR);
+                for (int z = r.oz + 2; z < tz - 3; z++) set(cx, y0, z, Material.RED_WOOL);
             }
             case "coffin" -> {
                 for (Location c : coffins(r)) {

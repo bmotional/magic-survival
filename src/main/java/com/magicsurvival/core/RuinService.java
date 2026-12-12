@@ -340,6 +340,69 @@ public class RuinService implements Listener {
         if (near(e.getBlock().getLocation(), 0.5) != null) e.setCancelled(true);
     }
 
+    // 外殼（地表的建築本體）：爆炸、水桶、點火、燃燒、流水、活塞、非玩家搬方塊也擋掉（12/13 實測後補上）
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onShellExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
+        e.blockList().removeIf(bl -> near(bl.getLocation(), 0.5) != null);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onShellBlockExplode(org.bukkit.event.block.BlockExplodeEvent e) {
+        e.blockList().removeIf(bl -> near(bl.getLocation(), 0.5) != null);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellBucket(org.bukkit.event.player.PlayerBucketEmptyEvent e) {
+        if (mayBuild(e.getPlayer())) return;
+        if (near(e.getBlock().getLocation(), 1.5) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellBucketFill(org.bukkit.event.player.PlayerBucketFillEvent e) {
+        if (mayBuild(e.getPlayer())) return;
+        if (near(e.getBlock().getLocation(), 0.5) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellIgnite(org.bukkit.event.block.BlockIgniteEvent e) {
+        if (e.getPlayer() != null && mayBuild(e.getPlayer())) return;
+        if (near(e.getBlock().getLocation(), 0.5) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellBurn(org.bukkit.event.block.BlockBurnEvent e) {
+        if (near(e.getBlock().getLocation(), 0.5) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        if (near(e.getToBlock().getLocation(), 0.5) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellPistonExtend(org.bukkit.event.block.BlockPistonExtendEvent e) {
+        for (Block bl : e.getBlocks()) {
+            if (near(bl.getLocation(), 0.5) != null || near(bl.getRelative(e.getDirection()).getLocation(), 0.5) != null) { e.setCancelled(true); return; }
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellPistonRetract(org.bukkit.event.block.BlockPistonRetractEvent e) {
+        for (Block bl : e.getBlocks()) if (near(bl.getLocation(), 0.5) != null) { e.setCancelled(true); return; }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShellChange(org.bukkit.event.entity.EntityChangeBlockEvent e) {
+        if (e.getEntity() instanceof Player) return;
+        if (near(e.getBlock().getLocation(), 0.5) != null) e.setCancelled(true);
+    }
+
+    /** 副本的怪一律不吃窒息傷害（大體型的怪生在牆邊或王座上不會卡死）。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onMobSuffocate(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (e.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.SUFFOCATION && owns(e.getEntity())) e.setCancelled(true);
+    }
+
     private static boolean mayBuild(Player p) {
         return p.isOp() && p.getGameMode() == GameMode.CREATIVE;
     }
