@@ -1190,10 +1190,13 @@ public class DungeonService implements Listener {
     private static final double[] HY_DMG = {1.0, 1.2, 1.45, 1.7};            // 毒傷倍率
     private static final double[] HY_COVER = {0.20, 0.30, 0.40, 0.45};       // 毒氣覆蓋率上限
     private static final int[] HY_CYC = {18, 15, 12, 10};                    // A、B 各自的秒數
-    private static final double[] HY_R = {3.5, 3.8, 4.1, 4.4};               // 毒氣區半徑
-    private static final long[] HY_SP = {2000, 1700, 1400, 1200};            // A：玩家腳下毒氣間隔
-    private static final long[] HY_SR = {3000, 2500, 2000, 1600};            // A：隨機毒氣間隔
-    private static final long[] HY_ER = {1600, 1400, 1200, 1000};            // B：每位玩家腳下噴發間隔
+    private static final double[] HY_R = {4.5, 4.8, 5.1, 5.4};               // 毒氣區半徑（大而慢）
+    private static final long[] HY_SP = {3500, 3000, 2500, 2200};            // A：玩家腳下毒氣間隔
+    private static final long[] HY_SR = {5000, 4200, 3500, 3000};            // A：隨機毒氣間隔
+    private static final long[] HY_ER = {2200, 1900, 1600, 1300};            // B：噴發期間，每位玩家腳下噴發間隔
+    // 張弛節奏：每個階段內分「緊」與「鬆」，緊的時候毒氣密集，鬆的時候不再生成新毒氣（血越低越緊）
+    private static final long[] HY_ACT_A = {6000, 6500, 7000, 7500}, HY_CALM_A = {3500, 3000, 2500, 2000};
+    private static final long[] HY_ACT_B = {3000, 3500, 4000, 4500}, HY_CALM_B = {4000, 3000, 2200, 1500};
     private static final double HY_REF_AREA = Math.PI * 28 * 28;             // 覆蓋率的基準面積
 
     private final class HGas {
@@ -1278,8 +1281,7 @@ public class DungeonService implements Listener {
 
     private HGas addGas(Location c, double r, long warnMs, long lifeMs, double dps) {
         long now = System.currentTimeMillis();
-        org.bukkit.entity.ItemDisplay mk = warnMs > 0 ? Markers.disc(plugin, c, r * 2, null) : null;
-        HGas g = new HGas(c.clone(), r, dps, now + warnMs, now + warnMs + lifeMs, mk);
+        HGas g = new HGas(c.clone(), r, dps, now + warnMs, now + warnMs + lifeMs, null);   // 場地毒氣不用紅圓盤，用綠色收縮圈，和首領本體的紅色預警區分
         gases.add(g);
         return g;
     }
@@ -1334,37 +1336,42 @@ public class DungeonService implements Listener {
             case 'A' -> {
                 if (now - hyModeAt >= dur) { setHyMode('T', now); break; }
                 double cap = HY_COVER[hyTier] * HY_REF_AREA;
-                if (!in.isEmpty() && now >= hNextGasP) {         // 輪流針對每位玩家腳下
+                long per = HY_ACT_A[hyTier] + HY_CALM_A[hyTier];
+                boolean act = (now - hyModeAt) % per < HY_ACT_A[hyTier];          // 鬆的時候不生成新毒氣
+                if (act && !in.isEmpty() && now >= hNextGasP) {         // 輪流針對每位玩家腳下
                     hNextGasP = now + HY_SP[hyTier];
                     if (gasArea() < cap) {
                         Player p = in.get(hyRot++ % in.size());
                         Location l = p.getLocation().clone();
                         Location g = groundNear(l, 0.0, 0.1);
-                        addGas(g != null ? g : l, HY_R[hyTier], 1200, 9000, 0.7 * m);
+                        addGas(g != null ? g : l, HY_R[hyTier], 2000, 7000, 0.7 * m);
                     }
                 }
-                if (!in.isEmpty() && now >= hNextGasR) {         // 隨機一處
+                if (act && !in.isEmpty() && now >= hNextGasR) {         // 隨機一處
                     hNextGasR = now + HY_SR[hyTier];
                     if (gasArea() < cap) {
                         Player p = in.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(in.size()));
                         Location g = groundNear(p.getLocation(), 5, 16);
-                        if (g != null) addGas(g, HY_R[hyTier], 1200, 9000, 0.7 * m);
+                        if (g != null) addGas(g, HY_R[hyTier], 2000, 7000, 0.7 * m);
                     }
                 }
             }
             case 'T' -> { if (now - hyModeAt >= 2000) setHyMode('B', now); }
             case 'B' -> {
                 if (now - hyModeAt >= dur) { setHyMode('R', now); break; }
-                for (Player p : in) {                             // 毒氣主動追蹤每一位玩家
+                long perB = HY_ACT_B[hyTier] + HY_CALM_B[hyTier];
+                boolean actB = (now - hyModeAt) % perB < HY_ACT_B[hyTier];        // 緊／鬆交替
+                for (Player p : (actB ? in : new ArrayList<Player>())) {          // 毒氣主動追蹤每一位玩家
                     long nx = nextErupt.getOrDefault(p.getUniqueId(), hyModeAt + 900);
                     if (now < nx) continue;
                     nextErupt.put(p.getUniqueId(), now + HY_ER[hyTier] + java.util.concurrent.ThreadLocalRandom.current().nextInt(300));
                     final double mm = m;
-                    strike(p, 2.6, 10, 18, spot -> {
-                        spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.4f, 0.6f);
-                        spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1, 0), 60, 1.2, 1.2, 1.2, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(130, 255, 50), 2.0f));
-                        for (Player q : near(spot, 2.6)) { hurt(q, 4.5 * mm); knock(q, spot, 0.5); }
-                        addGas(spot, 2.2, 0, 3000, 0.8 * mm);
+                    strike(p, 3.4, 16, 30, true, spot -> {           // 場地噴發：綠色收縮圈，約 1.5 秒（追蹤 0.8 秒＋鎖定 0.7 秒）
+                        spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.6f, 0.5f);
+                        spot.getWorld().playSound(spot, Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 1.6f, 0.6f);
+                        spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1.6, 0), 90, 0.9, 1.7, 0.9, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(140, 255, 40), 2.2f));
+                        for (Player q : near(spot, 3.4)) { hurt(q, 4.5 * mm); knock(q, spot, 0.5); }
+                        addGas(spot, 2.0, 0, 2000, 0.6 * mm);
                     });
                 }
             }
@@ -1382,12 +1389,9 @@ public class DungeonService implements Listener {
             if (now >= g.end) { if (g.mark != null) g.mark.remove(); it.remove(); continue; }
             World w = g.c.getWorld();
             if (now < g.warnEnd) {                                 // 警示：只有圈，不扣血
-                int n = (int) (g.r * 8);
-                for (int i = 0; i < n; i += 2) {
-                    double a = 2 * Math.PI * i / n;
-                    w.spawnParticle(Particle.DUST, g.c.clone().add(Math.cos(a) * g.r, 0.15, Math.sin(a) * g.r), 1, 0, 0, 0, 0,
-                            new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 80, 40), 1.2f));
-                }
+                ring(w, g.c, g.r, 1.0, org.bukkit.Color.fromRGB(190, 255, 60));
+                double left = Math.max(0, (g.warnEnd - now)) / 2000.0;          // 內圈由外往中心收縮，收到中心就是生效
+                ring(w, g.c, g.r * left, 0.8, org.bukkit.Color.fromRGB(120, 255, 90));
                 continue;
             }
             if (g.mark != null && now >= g.warnEnd) { g.mark.remove(); }
@@ -1422,10 +1426,23 @@ public class DungeonService implements Listener {
         }
     }
 
-    /** 落點先追著目標、之後鎖定，圓形地面預警，時間到呼叫 impact。 */
+    private void ring(World w, Location c, double r, double dens, org.bukkit.Color col) {
+        if (r < 0.4) return;
+        int n = (int) (r * 8 * dens);
+        for (int i = 0; i < n; i += 2) {
+            double a = 2 * Math.PI * i / n;
+            w.spawnParticle(Particle.DUST, c.clone().add(Math.cos(a) * r, 0.15, Math.sin(a) * r), 1, 0, 0, 0, 0, new Particle.DustOptions(col, 1.4f));
+        }
+    }
+
     private void strike(Player tgt, double radius, int follow, int total, java.util.function.Consumer<Location> impact) {
+        strike(tgt, radius, follow, total, false, impact);
+    }
+
+    /** 落點先追著目標、之後鎖定，時間到呼叫 impact。boss 本體技能＝紅色圓盤；場地(field)＝綠色收縮圈。 */
+    private void strike(Player tgt, double radius, int follow, int total, boolean field, java.util.function.Consumer<Location> impact) {
         final Location spot = tgt.getLocation().clone();
-        final org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, spot, radius * 2, null);
+        final org.bukkit.entity.ItemDisplay mark = field ? null : Markers.disc(plugin, spot, radius * 2, null);
         new BukkitRunnable() {
             int t = 0;
 
@@ -1442,6 +1459,10 @@ public class DungeonService implements Listener {
                         spot.setY(tgt.getLocation().getY());
                         spot.setZ(tgt.getLocation().getZ());
                         if (mark != null) Markers.moveTo(mark, spot, 0f);
+                    }
+                    if (field) {
+                        ring(spot.getWorld(), spot, radius, 1.0, org.bukkit.Color.fromRGB(190, 255, 60));
+                        ring(spot.getWorld(), spot, radius * (1.0 - (double) t / total), 0.8, org.bukkit.Color.fromRGB(120, 255, 90));
                     }
                     t++;
                     return;
@@ -1486,13 +1507,14 @@ public class DungeonService implements Listener {
         hNextSpit = System.currentTimeMillis() + 5000 - 400L * hyTier;
         BossVisual.act(troll, "rock");
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_LLAMA_SPIT, 1.6f, 0.5f);
-        strike(target, 1.8, 12, 17, spot -> {
-            spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.4f, 0.5f);
-            spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.6, 0), 40, 0.8, 0.5, 0.8, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(130, 255, 50), 1.8f));
-            for (Player q : near(spot, 1.8)) { hurt(q, 4.5 * m); knock(q, spot, 0.6); }
-            addGas(spot, 2.0, 0, 5000, 0.7 * m);
+        strike(target, 2.6, 18, 26, spot -> {
+            spot.getWorld().playSound(spot, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.4f);
+            spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.6, 0), 50, 1.0, 0.6, 1.0, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 2.0f));
+            spot.getWorld().spawnParticle(Particle.CRIT, spot.clone().add(0, 0.8, 0), 25, 1.0, 0.5, 1.0, 0.2);
+            for (Player q : near(spot, 2.6)) { hurt(q, 4.5 * m); knock(q, spot, 0.6); }
+            addGas(spot, 2.0, 0, 3000, 0.6 * m);
         });
-        unlock(24);
+        unlock(34);
     }
 
     /** 蛇躍撲咬（近戰）：鎖定落點後整隻撲過去，落地範圍傷害。 */
@@ -1501,7 +1523,7 @@ public class DungeonService implements Listener {
         hNextPounce = System.currentTimeMillis() + 8000 - 500L * hyTier;
         BossVisual.act(troll, "slam");
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1.6f, 0.9f);
-        final double rad = 3.2;
+        final double rad = 4.2;
         final Location spot = target.getLocation().clone();
         final org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, spot, rad * 2, null);
         new BukkitRunnable() {
@@ -1515,7 +1537,7 @@ public class DungeonService implements Listener {
                     return;
                 }
                 t++;
-                if (t <= 10 && target.isOnline() && !target.isDead()) {          // 前 0.5 秒追蹤，之後鎖定
+                if (t <= 14 && target.isOnline() && !target.isDead()) {          // 前 0.5 秒追蹤，之後鎖定
                     spot.setX(target.getLocation().getX());
                     spot.setZ(target.getLocation().getZ());
                     spot.setY(target.getLocation().getY());
@@ -1523,12 +1545,12 @@ public class DungeonService implements Listener {
                 }
                 Location b = troll.getLocation();
                 troll.setRotation((float) Math.toDegrees(Math.atan2(-(spot.getX() - b.getX()), spot.getZ() - b.getZ())), 0f);
-                if (t > 20 && t <= 30) {                                         // 起跳：十步撲到落點
-                    int left = 31 - t;
+                if (t > 28 && t <= 38) {                                         // 起跳：十步撲到落點
+                    int left = 39 - t;
                     groundStep(new org.bukkit.util.Vector((spot.getX() - b.getX()) / left, 0, (spot.getZ() - b.getZ()) / left));
                     return;
                 }
-                if (t > 30) {
+                if (t > 38) {
                     if (mark != null) mark.remove();
                     Location c = troll.getLocation();
                     c.getWorld().spawnParticle(Particle.EXPLOSION, c, 3, 1.5, 0.2, 1.5, 0);
@@ -1538,7 +1560,7 @@ public class DungeonService implements Listener {
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
-        unlock(40);
+        unlock(48);
     }
 
     /** 九頭齊噬：幾顆頭同時各咬一個目標（人少時咬同一個人附近）。 */
@@ -1552,17 +1574,17 @@ public class DungeonService implements Listener {
         int heads = 3 + hyTier / 2;
         for (int i = 0; i < heads; i++) {
             Player p = sorted.get(i % sorted.size());
-            final long delay = i * 3L;                                           // 各顆頭錯開一點點
+            final long delay = i * 4L;                                           // 各顆頭錯開一點點
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (troll == null || troll.isDead() || !p.isOnline() || p.isDead()) return;
-                strike(p, 1.6, 12, 22, spot -> {
+                strike(p, 2.2, 18, 30, spot -> {
                     spot.getWorld().playSound(spot, Sound.ENTITY_PLAYER_ATTACK_STRONG, 1.2f, 0.6f);
-                    spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.8, 0), 25, 0.6, 0.5, 0.6, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(110, 230, 50), 1.6f));
-                    for (Player q : near(spot, 1.6)) { hurt(q, 3.5 * m); knock(q, spot, 0.6); }
+                    spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.8, 0), 30, 0.8, 0.5, 0.8, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 1.8f));
+                    for (Player q : near(spot, 2.2)) { hurt(q, 3.5 * m); knock(q, spot, 0.6); }
                 });
             }, delay);
         }
-        unlock(34);
+        unlock(46);
     }
 
     /** 毒霧彈（B 階段遠程）：低傷害，但緩速、致盲、視線搖晃。 */
@@ -1572,17 +1594,18 @@ public class DungeonService implements Listener {
         BossVisual.act(troll, "rock");
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_LLAMA_SPIT, 1.6f, 0.4f);
         final int tier = hyTier;
-        strike(target, 2.6, 14, 22, spot -> {
+        strike(target, 3.4, 20, 30, spot -> {
             spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.4f, 0.4f);
-            spot.getWorld().spawnParticle(Particle.CLOUD, spot.clone().add(0, 1, 0), 40, 1.3, 0.8, 1.3, 0.02);
-            for (Player q : near(spot, 2.6)) {
+            spot.getWorld().spawnParticle(Particle.CLOUD, spot.clone().add(0, 1, 0), 40, 1.6, 0.8, 1.6, 0.02);
+            spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1, 0), 50, 1.6, 0.8, 1.6, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 2.0f));
+            for (Player q : near(spot, 3.4)) {
                 hurt(q, 1.2 * m);
                 q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 100, 1, false, true, true));
                 q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, 40 + 10 * tier, 0, false, false, true));
                 q.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.NAUSEA, 120, 0, false, false, true));
             }
         });
-        unlock(28);
+        unlock(36);
     }
 
     /** 尾鞭橫掃（B 階段近戰）：低傷害、暈眩、重擊退。 */
@@ -1592,7 +1615,7 @@ public class DungeonService implements Listener {
         BossVisual.act(troll, "slam");
         final Location c = troll.getLocation().clone();
         troll.getWorld().playSound(c, Sound.ENTITY_RAVAGER_ROAR, 1.4f, 0.7f);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 11.0, null), 16);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 11.0, null), 26);
         final int tier = hyTier;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (troll == null || troll.isDead()) return;
@@ -1603,8 +1626,8 @@ public class DungeonService implements Listener {
                 knock(q, c, 1.4);
                 Status.stun(plugin, q, 22 + 6 * tier + 6 * difficulty, "被尾巴橫掃");
             }
-        }, 16L);
-        unlock(26);
+        }, 26L);
+        unlock(34);
     }
 
     private void hydraDeath(List<Player> in) {
