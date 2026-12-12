@@ -157,36 +157,43 @@ public class FortressService implements Listener {
     private String place(Location at, String boss, String tier, String element, String wantId) {
         World w = at.getWorld();
         int cx = at.getBlockX(), cy = at.getBlockY() - 1, cz = at.getBlockZ();
+        boolean nt = nether(w);
+        Material mFound = nt ? Material.BLACKSTONE : Material.COBBLESTONE;
+        Material mFloor = nt ? Material.POLISHED_BLACKSTONE_BRICKS : Material.STONE_BRICKS;
+        Material mWall = nt ? Material.POLISHED_BLACKSTONE_BRICKS : Material.SPRUCE_PLANKS;
+        Material mCorner = nt ? Material.CHISELED_POLISHED_BLACKSTONE : Material.STRIPPED_SPRUCE_LOG;
+        Material mRoof = nt ? Material.POLISHED_BLACKSTONE_BRICK_SLAB : Material.SPRUCE_SLAB;
+        Material mWindow = nt ? Material.IRON_BARS : Material.GLASS_PANE;
+        Material mLamp = nt ? Material.SOUL_LANTERN : Material.LANTERN;
         for (int x = -4; x <= 4; x++) {
             for (int z = -4; z <= 4; z++) {
                 // 地基：往下補到實心地面（最多 8 格），避免木屋浮在斜坡或水面上
                 for (int d = 1; d <= 8; d++) {
                     Block under = w.getBlockAt(cx + x, cy - d, cz + z);
                     if (under.getType().isSolid() && !Tag.LEAVES.isTagged(under.getType())) break;
-                    under.setType(Material.COBBLESTONE, false);
+                    under.setType(mFound, false);
                 }
-                w.getBlockAt(cx + x, cy, cz + z).setType(Material.STONE_BRICKS, false);
+                w.getBlockAt(cx + x, cy, cz + z).setType(mFloor, false);
                 for (int h = 1; h <= 5; h++) w.getBlockAt(cx + x, cy + h, cz + z).setType(Material.AIR, false);
                 boolean edge = Math.abs(x) == 4 || Math.abs(z) == 4;
                 boolean corner = Math.abs(x) == 4 && Math.abs(z) == 4;
                 if (edge) {
                     for (int h = 1; h <= 4; h++) {
-                        w.getBlockAt(cx + x, cy + h, cz + z).setType(corner ? Material.STRIPPED_SPRUCE_LOG : Material.SPRUCE_PLANKS, false);
+                        w.getBlockAt(cx + x, cy + h, cz + z).setType(corner ? mCorner : mWall, false);
                     }
                 }
-                w.getBlockAt(cx + x, cy + 5, cz + z).setType(Material.SPRUCE_SLAB, false);
+                w.getBlockAt(cx + x, cy + 5, cz + z).setType(mRoof, false);
             }
         }
         // 門（南側，z+4）與窗
         for (int h = 1; h <= 2; h++) w.getBlockAt(cx, cy + h, cz + 4).setType(Material.AIR, false);
-        w.getBlockAt(cx - 2, cy + 2, cz + 4).setType(Material.GLASS_PANE, false);
-        w.getBlockAt(cx + 2, cy + 2, cz + 4).setType(Material.GLASS_PANE, false);
-        w.getBlockAt(cx - 4, cy + 2, cz).setType(Material.GLASS_PANE, false);
-        w.getBlockAt(cx + 4, cy + 2, cz).setType(Material.GLASS_PANE, false);
+        w.getBlockAt(cx - 2, cy + 2, cz + 4).setType(mWindow, false);
+        w.getBlockAt(cx + 2, cy + 2, cz + 4).setType(mWindow, false);
+        w.getBlockAt(cx - 4, cy + 2, cz).setType(mWindow, false);
+        w.getBlockAt(cx + 4, cy + 2, cz).setType(mWindow, false);
         // 燈與機關（講台）
         for (int[] l : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
-            w.getBlockAt(cx + l[0], cy + 4, cz + l[1]).setType(Material.LANTERN, false);
-            w.getBlockAt(cx + l[0], cy + 4, cz + l[1]).setBlockData(Material.LANTERN.createBlockData("[hanging=false]"), false);
+            w.getBlockAt(cx + l[0], cy + 4, cz + l[1]).setBlockData(mLamp.createBlockData("[hanging=false]"), false);
         }
         Block lectern = w.getBlockAt(cx, cy + 1, cz - 2);
         lectern.setType(Material.LECTERN, false);
@@ -195,11 +202,15 @@ public class FortressService implements Listener {
             lectern.setBlockData(d, false);
         }
         w.getBlockAt(cx - 3, cy + 1, cz - 3).setType(Material.BARREL, false);
-        w.getBlockAt(cx + 3, cy + 1, cz - 3).setType(Material.CAMPFIRE, false);
+        w.getBlockAt(cx + 3, cy + 1, cz - 3).setType(nt ? Material.SOUL_CAMPFIRE : Material.CAMPFIRE, false);
+        if (nt) {      // 門內兩側的靈魂火把
+            w.getBlockAt(cx - 3, cy + 1, cz + 3).setType(Material.SOUL_TORCH, false);
+            w.getBlockAt(cx + 3, cy + 1, cz + 3).setType(Material.SOUL_TORCH, false);
+        }
         // 門前的台階與旗幟：顏色＝階級，圖案＝元素
         for (int x = -1; x <= 1; x++) {
             Block step = w.getBlockAt(cx + x, cy, cz + 5);
-            if (!step.getType().isSolid()) step.setType(Material.STONE_BRICKS, false);
+            if (!step.getType().isSolid()) step.setType(mFloor, false);
             for (int h = 1; h <= 2; h++) w.getBlockAt(cx + x, cy + h, cz + 5).setType(Material.AIR, false);
         }
         banner(w.getBlockAt(cx + 2, cy + 1, cz + 5), tier, element);
@@ -287,8 +298,14 @@ public class FortressService implements Listener {
     private boolean genWorld(World w) {
         if (!plugin.getConfig().getBoolean("forts.generate", true)) return false;
         // 主城在獨立的空島世界，野外是伺服器的第一個世界；距離和野怪一樣從野外世界的出生點算
-        return w.getEnvironment() == World.Environment.NORMAL && w.equals(Bukkit.getWorlds().get(0)) && !w.getName().startsWith("ms_");
+        if (w.getName().startsWith("ms_")) return false;
+        if (w.getEnvironment() == World.Environment.NETHER) return true;     // 海拉要塞（設計書：海拉要塞移到地獄）
+        return w.getEnvironment() == World.Environment.NORMAL && w.equals(Bukkit.getWorlds().get(0));
     }
+
+    private static boolean nether(World w) { return w.getEnvironment() == World.Environment.NETHER; }
+
+    private static int cellOf(World w) { return nether(w) ? CELL_NETHER : CELL; }
 
     private static String regionKey(World w, int gx, int gz) {
         return w.getName() + ":" + gx + ":" + gz;
@@ -300,8 +317,9 @@ public class FortressService implements Listener {
         World w = e.getWorld();
         if (!genWorld(w)) return;
         int cx = e.getChunk().getX(), cz = e.getChunk().getZ();
-        int gx = Math.floorDiv(cx, CELL / 16), gz = Math.floorDiv(cz, CELL / 16);
-        int[] c = candidateChunk(w.getSeed(), gx, gz, CELL / 16, SALT_POS);
+        int n = cellOf(w) / 16;
+        int gx = Math.floorDiv(cx, n), gz = Math.floorDiv(cz, n);
+        int[] c = candidateChunk(w.getSeed(), gx, gz, n, SALT_POS);
         if (c[0] != cx || c[1] != cz || regions.contains(regionKey(w, gx, gz))) return;
         Bukkit.getScheduler().runTask(plugin, () -> decide(w, gx, gz));
     }
@@ -310,6 +328,9 @@ public class FortressService implements Listener {
     private String decide(World w, int gx, int gz) {
         String key = regionKey(w, gx, gz);
         if (!regions.add(key)) return null;
+        if (nether(w)) {
+            try { return decideNether(w, gx, gz, key); } finally { save(); }
+        }
         try {
             int[] c = candidateChunk(w.getSeed(), gx, gz, CELL / 16, SALT_POS);
             if (!w.isChunkLoaded(c[0], c[1])) { regions.remove(key); return null; }
@@ -337,6 +358,76 @@ public class FortressService implements Listener {
             return id;
         } finally {
             save();
+        }
+    }
+
+    // ------------------------------------------------------------ 地獄的海拉要塞（設計書：海拉要塞移到地獄【草稿】）
+
+    private static final int CELL_NETHER = 512;
+    private static final double NETHER_MIN_ORIGIN = 150, NETHER_SSV = 0.25, NETHER_OTHER = 0.10;
+    private static final long SALT_NETHER = 0x48454C5F4E4554L;
+
+    private String decideNether(World w, int gx, int gz, String key) {
+        int[] c = candidateChunk(w.getSeed(), gx, gz, CELL_NETHER / 16, SALT_POS);
+        if (!w.isChunkLoaded(c[0], c[1])) { regions.remove(key); return null; }
+        if (!DungeonService.SUPPORTED.contains("hel")) return null;
+        int bx = c[0] * 16 + 8, bz = c[1] * 16 + 8;
+        if (Math.hypot(bx, bz) < NETHER_MIN_ORIGIN) return null;
+        for (Fort f : forts.values()) {
+            if (f.base.getWorld().equals(w) && Math.hypot(f.base.getX() - bx, f.base.getZ() - bz) < MIN_GAP) return null;
+        }
+        java.util.Random r = new java.util.Random(cellSeed(w.getSeed(), gx, gz, SALT_NETHER));
+        double roll = r.nextDouble();
+        // 在區塊裡找一塊平地：中心先試，再試周圍幾個點
+        int[][] tries = {{0, 0}, {-4, -4}, {4, 4}, {-4, 4}, {4, -4}, {0, -5}, {0, 5}, {-5, 0}, {5, 0}};
+        for (int[] t : tries) {
+            int x = bx + t[0], z = bz + t[1];
+            int y = netherFloor(w, x, z);
+            if (y == Integer.MIN_VALUE) continue;
+            boolean ssv = w.getBiome(x, y + 1, z) == org.bukkit.block.Biome.SOUL_SAND_VALLEY;
+            if (roll >= (ssv ? NETHER_SSV : NETHER_OTHER)) return null;
+            carveNether(w, x, y, z);
+            String id = place(new Location(w, x, y + 1, z), "hel", tierOf("hel"), poolElement("hel"), "n" + gx + "_" + gz);
+            plugin.getLogger().info("生成地獄要塞 " + id + "：海拉 @ " + x + "," + (y + 1) + "," + z + (ssv ? "（靈魂沙谷）" : ""));
+            return id;
+        }
+        return null;
+    }
+
+    /** 由 y 32 往上找地面：實心、不是岩漿，上面 6 格是空氣，附近沒有岩漿。找不到回傳 MIN_VALUE。 */
+    private static int netherFloor(World w, int x, int z) {
+        for (int y = 32; y <= 100; y++) {
+            Block b = w.getBlockAt(x, y, z);
+            Material m = b.getType();
+            if (!m.isSolid() || m == Material.BEDROCK || m == Material.MAGMA_BLOCK) continue;
+            boolean clear = true;
+            for (int h = 1; h <= 6 && clear; h++) clear = w.getBlockAt(x, y + h, z).getType().isAir();
+            if (!clear) continue;
+            if (lavaNear(w, x, y, z)) continue;
+            return y;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    private static boolean lavaNear(World w, int x, int y, int z) {
+        for (int dx = -6; dx <= 6; dx += 2) {
+            for (int dz = -6; dz <= 6; dz += 2) {
+                for (int dy = -2; dy <= 6; dy++) {
+                    if (w.getBlockAt(x + dx, y + dy, z + dz).getType() == Material.LAVA) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 挖出 11×11×6 的空間，地板補黑石，讓木屋不卡進天花板或懸空。 */
+    private static void carveNether(World w, int x, int y, int z) {
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                for (int h = 1; h <= 6; h++) w.getBlockAt(x + dx, y + h, z + dz).setType(Material.AIR, false);
+                Block fl = w.getBlockAt(x + dx, y, z + dz);
+                if (!fl.getType().isSolid()) fl.setType(Material.BLACKSTONE, false);
+            }
         }
     }
 
@@ -402,10 +493,9 @@ public class FortressService implements Listener {
 
     // ------------------------------------------------------------ 首領池（設計書第四部分：生成時就抽定首領）
 
-    /** 要塞抽選用的元素：海拉沒有召喚生態區，放進毒區金階池。 */
+    /** 要塞抽選用的元素：海拉是召喚系，沒有召喚生態區，只在地獄生成（不進地表任何元素池）。 */
     public static String poolElement(String boss) {
-        String el = Elements.ofBoss(boss);
-        return el.equals("summon") ? "poison" : el;
+        return Elements.ofBoss(boss);
     }
 
     public static String tierOf(String boss) {
