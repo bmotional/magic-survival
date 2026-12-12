@@ -380,7 +380,7 @@ public abstract class BossKit {
 
     // ───────── 召喚物（亡者、螃蟹、戰旗）：AI 關閉，由招式自己驅動；死亡不掉落 ─────────
     protected <T extends org.bukkit.entity.Mob> T summon(Class<T> type, Location at, double hp, double scale, String name) {
-        T m = at.getWorld().spawn(at, type, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM, e -> {
+        T m = at.getWorld().spawn(at, type, e -> {      // 預設生成原因是 CUSTOM，堡壘的生怪阻擋不會擋
             e.setAI(false);
             e.setSilent(true);
             e.setPersistent(false);
