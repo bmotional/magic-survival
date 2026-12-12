@@ -15,6 +15,9 @@ public final class Kits {
             case "valkyrie" -> new ValkyrieKit(a);
             case "medusa" -> new MedusaKit(a);
             case "cerberus" -> new CerberusKit(a);
+            case "ares" -> new AresKit(a);
+            case "hel" -> new HelKit(a);
+            case "fenrir" -> new FenrirKit(a);
             default -> null;
         };
     }
