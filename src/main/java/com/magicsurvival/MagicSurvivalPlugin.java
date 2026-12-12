@@ -40,6 +40,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.MinimapService minimap;
     private com.magicsurvival.core.EndService end;
     private com.magicsurvival.ui.BarterMenu barter;
+    private com.magicsurvival.world.ZoneService zones;
+    private com.magicsurvival.world.LandmarkService landmarks;
 
     @Override
     public void onEnable() {
@@ -137,6 +139,12 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(end, this);
         end.start();
 
+        // 世界生成：元素生態域、地標建築、地形奇觀（只影響之後新生成的區塊）
+        zones = new com.magicsurvival.world.ZoneService(this);
+        Bukkit.getPluginManager().registerEvents(zones, this);
+        landmarks = new com.magicsurvival.world.LandmarkService(this);
+        Bukkit.getPluginManager().registerEvents(landmarks, this);
+
         // 支援 /reload：已在線的玩家重新建立資料
         for (Player p : Bukkit.getOnlinePlayers()) setupPlayer(p);
         getLogger().info("MagicSurvival 已啟用。");
@@ -150,6 +158,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         if (testKit != null) testKit.shutdown();
         if (death != null) death.shutdown();
         if (pregen != null) pregen.shutdown();
+        if (landmarks != null) landmarks.shutdown();
         if (data != null) data.saveAll();
     }
 
@@ -194,6 +203,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.TargetBarService targetBar() { return targetBar; }
     public com.magicsurvival.core.DeathService death() { return death; }
     public com.magicsurvival.core.WildService wild() { return wild; }
+    public com.magicsurvival.world.ZoneService zones() { return zones; }
+    public com.magicsurvival.world.LandmarkService landmarks() { return landmarks; }
     public com.magicsurvival.core.ArmorService armor() { return armor; }
     private com.magicsurvival.core.GearService gear;
     public com.magicsurvival.core.GearService gear() { return gear; }

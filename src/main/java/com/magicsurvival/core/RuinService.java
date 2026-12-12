@@ -271,6 +271,13 @@ public class RuinService implements Listener {
         }
     }
 
+    /** 所有一般副本建築的位置（地標、奇觀生成時避開）。 */
+    public java.util.List<Location> bases() {
+        java.util.List<Location> l = new java.util.ArrayList<>();
+        for (Building b : buildings.values()) l.add(b.base);
+        return l;
+    }
+
     static int maxDiffFor(double dist) {
         return dist < 600 ? 1 : dist < 1200 ? 2 : 3;
     }

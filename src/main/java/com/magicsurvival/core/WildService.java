@@ -434,12 +434,15 @@ public final class WildService implements Listener {
         return Math.min(3.0, 1.0 + dist / 600.0);
     }
 
-    private Tier rollTier(double dist) {
+    private Tier rollTier(double dist) { return rollTier(dist, false); }
+
+    /** inZone：在元素生態域裡，藍怪與稀有怪較多（設計書「追加：世界生成」【草稿】）。 */
+    private Tier rollTier(double dist, boolean inZone) {
         double r = rng.nextDouble() * 100;
         double wh, bl;
         if (dist < 300) { wh = 85; bl = 15; }
-        else if (dist < 800) { wh = 60; bl = 36; }
-        else { wh = 25; bl = 68; }
+        else if (dist < 800) { wh = inZone ? 45 : 60; bl = inZone ? 46 : 36; }
+        else { wh = inZone ? 15 : 25; bl = inZone ? 72 : 68; }
         if (r < wh) return Tier.WHITE;
         if (r < wh + bl) return Tier.BLUE;
         return Tier.RARE;
@@ -471,6 +474,11 @@ public final class WildService implements Listener {
 
     /** 這個位置的屬性區：依原版生態。空＝沒有屬性（平原、一般森林等，近出生點只出白怪）。 */
     public static java.util.Map<String, Double> zoneOf(Location at) {
+        String ze = com.magicsurvival.world.Zones.elementAt(at);
+        if (ze != null) {
+            if (ze.equals("summon")) return java.util.Map.of("fire", 0.2, "ice", 0.2, "lightning", 0.2, "earth", 0.2, "poison", 0.2);
+            return java.util.Map.of(ze, 1.0);
+        }
         String b;
         try { b = at.getBlock().getBiome().getKey().getKey(); } catch (Throwable ex) { return java.util.Map.of(); }
         if (b.contains("wooded_badlands")) return java.util.Map.of("fire", 0.5, "earth", 0.5);
@@ -582,7 +590,9 @@ public final class WildService implements Listener {
             if (ground.isLiquid() || !ground.getType().isSolid()) continue;
             Location at = new Location(w, x + 0.5, y + 1, z + 0.5);
             double fromSpawn = Math.hypot(at.getX() - sp.getX(), at.getZ() - sp.getZ());
-            Tier t = rollTier(fromSpawn);
+            if (plugin.landmarks() != null && plugin.landmarks().isSafe(at)) continue;      // 營地附近不生怪
+            String zoneEl = com.magicsurvival.world.Zones.elementAt(at);
+            Tier t = rollTier(fromSpawn, zoneEl != null);
             if (t == Tier.RARE) {
                 int rare = 0;
                 for (Entity en : p.getNearbyEntities(64, 64, 64)) {
@@ -594,6 +604,7 @@ public final class WildService implements Listener {
             java.util.Map<String, Double> zone = zoneOf(at);
             if (zone.isEmpty() && t != Tier.WHITE && fromSpawn < 300) t = Tier.WHITE;     // 沒有屬性區：新手範圍只出白怪
             Def d = pick(t, zone, fromSpawn);
+            if (t == Tier.WHITE && "summon".equals(zoneEl) && rng.nextDouble() < 0.5) d = get(rng.nextBoolean() ? "crypt_sword" : "crypt_archer");  // 亡魂墓原：遊蕩的遺骸
             if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
             int pack = d.id().equals("stone_wolf") || d.id().equals("ice_wolf") ? 2 : 1;
             for (int i = 0; i < pack; i++) {
@@ -798,6 +809,15 @@ public final class WildService implements Listener {
             if (pd != null) { maxCurse = Math.max(maxCurse, pd.curseSel()); loot = Math.max(loot, pd.beltLoot); }
         }
         int[] dr = rollDrops(lv.def.tier(), lv.factor * (FAR.contains(lv.def.id()) ? FAR_BUDGET : 1.0), maxCurse);
+        if (com.magicsurvival.world.Zones.elementAt(at) != null) {          // 元素生態域：金幣與魔法石 +25%
+            for (int k = 0; k < 4; k++) dr[k] = stochastic(dr[k] * ZONE_REWARD);
+        }
+        if (plugin.landmarks() != null) {
+            for (UUID u : lv.dealt.keySet()) {
+                Player pl = Bukkit.getPlayer(u);
+                if (pl != null) plugin.landmarks().onWildKill(pl, at);
+            }
+        }
         if (total > 0) {
             for (var en : lv.dealt.entrySet()) {
                 Player pl = Bukkit.getPlayer(en.getKey());
@@ -816,6 +836,9 @@ public final class WildService implements Listener {
         if (stoneDrop == null && lv.def.id().equals("lost_dwarf")) stoneDrop = plugin.armor().rollStoneDrop(lv.def.tier());     // 矮人礦工：工藝石掉率較高
         if (stoneDrop != null) at.getWorld().dropItemNaturally(at, stoneDrop);
     }
+
+    /** 元素生態域裡的金幣、魔法石倍率（設計書【定稿】+25%）。 */
+    public static final double ZONE_REWARD = 1.25;
 
     /** 魔法石價值（以低階石為單位）。全伺服器唯一的換算率：低 1、中 10、高 50。 */
     public static final double VALUE_LOW = 1, VALUE_MID = 10, VALUE_HIGH = 50;

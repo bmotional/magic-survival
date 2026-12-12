@@ -23,7 +23,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "bossoffset", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "testkit", "report", "fort",
-            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin", "backup", "pregen");
+            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin", "backup", "pregen", "zone", "landmark", "wonder");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -330,6 +330,33 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 } else {
                     for (String line : plugin.backup().status()) msg(s, line, NamedTextColor.YELLOW);
                     msg(s, "/ms backup now：立刻備份一次", NamedTextColor.GRAY);
+                }
+                return true;
+            }
+            case "zone" -> {
+                if (!(s instanceof Player p)) { msg(s, "只能在遊戲裡使用。", NamedTextColor.RED); return true; }
+                msg(s, plugin.zones().describe(p.getLocation()), NamedTextColor.YELLOW);
+                return true;
+            }
+            case "landmark", "wonder" -> {
+                // /ms landmark <temple|outpost|lab|camp> [元素]、/ms wonder <island|cave|crater> [元素]、list、reset
+                String sub = a.length > 1 ? a[1].toLowerCase() : "list";
+                var ls = plugin.landmarks();
+                switch (sub) {
+                    case "list" -> {
+                        var l = ls.list();
+                        if (l.isEmpty()) msg(s, "還沒有地標或奇觀。", NamedTextColor.YELLOW);
+                        for (String line : l) msg(s, line, NamedTextColor.YELLOW);
+                    }
+                    case "reset" -> {
+                        if (s instanceof Player p) msg(s, ls.resetPlayer(p), NamedTextColor.YELLOW);
+                    }
+                    default -> {
+                        if (!(s instanceof Player p)) { msg(s, "只能在遊戲裡使用。", NamedTextColor.RED); return true; }
+                        String el = a.length > 2 ? a[2].toLowerCase() : null;
+                        if ("none".equals(el)) el = "";
+                        msg(s, ls.createHere(p.getLocation(), sub, el), NamedTextColor.YELLOW);
+                    }
                 }
                 return true;
             }
@@ -662,6 +689,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms dungeon [all] <首領代號> [簡單|中等|困難|夢魘]（進入副本；all＝全體在線玩家）　/ms dungeon stop", NamedTextColor.GRAY);
         msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]", NamedTextColor.GRAY);
+        msg(s, "/ms zone（目前所在元素生態域）　/ms landmark <temple|outpost|lab|camp> [元素]　/ms wonder <island|cave|crater> [元素]　/ms landmark list|reset", NamedTextColor.GRAY);
     }
 
     private Player target(CommandSender s, String[] a, int idx) {
@@ -718,6 +746,12 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             out.addAll(List.of("here", "start", "stop", "list", "cdreset", "remove"));
         } else if (a.length == 3 && a[0].equalsIgnoreCase("ruin") && (a[1].equalsIgnoreCase("here") || a[1].equalsIgnoreCase("start"))) {
             out.addAll(List.of("castle", "tower", "crypt", "altar"));
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("landmark")) {
+            out.addAll(List.of("temple", "outpost", "lab", "camp", "list", "reset"));
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("wonder")) {
+            out.addAll(List.of("island", "cave", "crater", "list", "reset"));
+        } else if (a.length == 3 && (a[0].equalsIgnoreCase("landmark") || a[0].equalsIgnoreCase("wonder"))) {
+            out.addAll(List.of("fire", "ice", "lightning", "earth", "poison", "summon", "none"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("element")) {
             out.addAll(List.of("fire", "ice", "lightning", "earth", "none"));
         }
