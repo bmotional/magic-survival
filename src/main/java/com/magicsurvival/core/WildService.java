@@ -89,6 +89,48 @@ public final class WildService implements Listener {
         add(new Def("nidhogg_whelp", "尼德霍格幼龍", Tier.RARE, "poison", EntityType.RAVAGER, 0.9, 150, 4.8, "腐蝕吐息與毒灘"));
     }
 
+    // 封測前草稿三（12/12）：地下、水域、冥府、虛空的替代魔物。不進地表隨機池，只取代原版怪物的生成。
+    static {
+        add(new Def("crypt_sword", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 14, 1.6, "持劍近戰（地下）"));
+        add(new Def("crypt_archer", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 11, 1.4, "持弓遠程（地下）"));
+        add(new Def("blind_spider", "盲眼穴蛛", Tier.WHITE, "", EntityType.SPIDER, 0.85, 10, 1.3, "會爬牆，命中緩速"));
+        add(new Def("sulfur_beetle", "硫磺甲蟲", Tier.WHITE, "", EntityType.CREEPER, 0.9, 10, 3.0, "發光後自爆，不破壞方塊"));
+        add(new Def("cave_slime", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 12, 1.2, "打碎後分裂"));
+        add(new Def("lost_dwarf", "迷失的矮人礦工", Tier.BLUE, "earth", EntityType.ZOMBIE, 0.75, 30, 2.6, "丟鎬子；工藝石掉率較高（Y 0 以下）"));
+        add(new Def("abyss_keeper", "深淵守門者", Tier.RARE, "earth", EntityType.WARDEN, 1.0, 160, 5.0, "看不見人，靠聲音找人（深暗之域）"));
+        add(new Def("drowned_ghost", "溺亡水鬼", Tier.WHITE, "", EntityType.DROWNED, 1.0, 14, 1.6, "水中近戰，偶爾持三叉戟"));
+        add(new Def("abyss_fish", "海淵守衛魚", Tier.BLUE, "lightning", EntityType.GUARDIAN, 1.0, 26, 2.6, "海底神殿的守衛"));
+        add(new Def("sea_priest", "海神祭司", Tier.RARE, "lightning", EntityType.ELDER_GUARDIAN, 1.0, 120, 4.0, "海底神殿的祭司"));
+        add(new Def("trial_wind", "試煉風靈", Tier.BLUE, "lightning", EntityType.BREEZE, 1.0, 24, 2.6, "試煉密室的風"));
+        add(new Def("nether_flame", "冥火精", Tier.BLUE, "fire", EntityType.BLAZE, 1.0, 26, 2.6, "飄浮、連射火球"));
+        add(new Def("wailing_soul", "哀泣魂靈", Tier.BLUE, "fire", EntityType.GHAST, 0.6, 24, 3.0, "遠程火球，死前哭嚎"));
+        add(new Def("slag", "熔渣塊", Tier.WHITE, "fire", EntityType.MAGMA_CUBE, 1.0, 14, 1.6, "打碎後分裂"));
+        add(new Def("nether_jailer", "冥府獄卒", Tier.BLUE, "earth", EntityType.WITHER_SKELETON, 1.1, 34, 3.0, "冥府堡壘的看守"));
+        add(new Def("nether_boar", "冥府野豬", Tier.WHITE, "", EntityType.HOGLIN, 1.0, 18, 2.0, "食物與皮革來源"));
+        add(new Def("void_walker", "虛空行者", Tier.BLUE, "", EntityType.ENDERMAN, 1.0, 30, 3.0, "會瞬移，盯著牠看不會被惹怒"));
+        add(new Def("void_clam", "虛空貝", Tier.WHITE, "", EntityType.SHULKER, 1.0, 12, 1.4, "固定在城市牆上射漂浮彈"));
+    }
+    static final java.util.Set<String> SPECIAL = java.util.Set.of("crypt_sword", "crypt_archer", "blind_spider", "sulfur_beetle", "cave_slime",
+            "lost_dwarf", "abyss_keeper", "drowned_ghost", "abyss_fish", "sea_priest", "trial_wind", "nether_flame", "wailing_soul", "slag",
+            "nether_jailer", "nether_boar", "void_walker", "void_clam");
+    static final Def CAVE_SLIME_SMALL = new Def("cave_slime_small", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 4, 0.8, "分裂出的小塊");
+    static final Def SLAG_SMALL = new Def("slag_small", "熔渣塊", Tier.WHITE, "fire", EntityType.MAGMA_CUBE, 1.0, 5, 1.0, "分裂出的小塊");
+    /** 冥府強度固定等同主世界 1000 格。 */
+    static final double NETHER_FACTOR = 1.0 + 1000.0 / 600.0;
+
+    /** 也查得到不在隨機池裡的小怪（重新載入區塊時用）。 */
+    static Def anyDef(String id) {
+        if (id == null) return null;
+        Def d = DEFS.get(id);
+        if (d != null) return d;
+        return switch (id) {
+            case "hatchling" -> HATCHLING;
+            case "cave_slime_small" -> CAVE_SLIME_SMALL;
+            case "slag_small" -> SLAG_SMALL;
+            default -> null;
+        };
+    }
+
     /** 600 格外才出現、掉落 1.2 倍的第二批。 */
     static final java.util.Set<String> FAR = java.util.Set.of("scorch_scorpion", "snow_mane", "thunder_goat", "gravel_worm", "spore_shroom",
             "muspel_guard", "ice_bear_king", "thunder_cyclops", "stone_jotun", "nidhogg_whelp");
@@ -116,7 +158,7 @@ public final class WildService implements Listener {
     }
 
     private final MagicSurvivalPlugin plugin;
-    private final NamespacedKey idKey, dmgKey, dropKey;
+    private final NamespacedKey idKey, dmgKey, dropKey, factorKey;
     private final Map<UUID, Live> live = new HashMap<>();
     private final Random rng = new Random();
     private final WildAbilities abilities;
@@ -127,6 +169,7 @@ public final class WildService implements Listener {
         this.idKey = new NamespacedKey(plugin, "wild_id");
         this.dmgKey = new NamespacedKey(plugin, "wild_dmg");
         this.dropKey = new NamespacedKey(plugin, "wild_drop");
+        this.factorKey = new NamespacedKey(plugin, "wild_factor");
         this.abilities = new WildAbilities(plugin, this);
     }
 
@@ -170,12 +213,141 @@ public final class WildService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onNatural(CreatureSpawnEvent e) {
+        CreatureSpawnEvent.SpawnReason reason = e.getSpawnReason();
+        if (reason == CreatureSpawnEvent.SpawnReason.BUILD_WITHER) {       // 凋零：第一版攔截召喚
+            e.setCancelled(true);
+            for (Player p : e.getLocation().getNearbyPlayers(16)) p.sendMessage(Component.text("凋零的召喚被一股力量壓了下去。", NamedTextColor.DARK_PURPLE));
+            return;
+        }
         if (!(e.getEntity() instanceof org.bukkit.entity.Enemy)) return;
-        switch (e.getSpawnReason()) {
+        switch (reason) {
             case NATURAL, CHUNK_GEN, JOCKEY, MOUNT, REINFORCEMENTS, PATROL, RAID, VILLAGE_INVASION, SPAWNER,
-                 TRAP, LIGHTNING, NETHER_PORTAL, SILVERFISH_BLOCK, DROWNED -> e.setCancelled(true);
+                 TRAP, LIGHTNING, NETHER_PORTAL, SILVERFISH_BLOCK, DROWNED, TRIAL_SPAWNER -> { }
+            default -> { return; }
+        }
+        LivingEntity en = e.getEntity();
+        Location at = e.getLocation();
+        Def r = replacement(en, reason, at);
+        boolean trial = reason == CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER;
+        boolean structure = reason == CreatureSpawnEvent.SpawnReason.CHUNK_GEN;
+        if (r == null) {
+            if (!trial) e.setCancelled(true);       // 試煉密室沒有對應的就維持原樣
+            return;
+        }
+        double f = at.getWorld().getEnvironment() == World.Environment.NETHER ? NETHER_FACTOR : factorAt(at);
+        if (trial || structure || en.getType() == r.body()) {
+            // 同一種身體：直接接手（保留試煉密室的計數、建築裡的實體不會消失）
+            if (!trial && !structure && !roomFor(at)) { e.setCancelled(true); return; }
+            Bukkit.getScheduler().runTask(plugin, () -> { if (en.isValid()) adopt(en, r, f); });
+            return;
+        }
+        e.setCancelled(true);
+        if (!roomFor(at)) return;
+        Bukkit.getScheduler().runTask(plugin, () -> spawn(r, at, f));
+    }
+
+    /** 附近的玩家身邊還有沒有野外魔物的空位（沿用每人上限）。 */
+    private boolean roomFor(Location at) {
+        Player best = null;
+        double bd = 64 * 64;
+        for (Player p : at.getWorld().getPlayers()) {
+            double d = p.getLocation().distanceSquared(at);
+            if (d < bd) { bd = d; best = p; }
+        }
+        if (best == null) return false;
+        int cap = plugin.getConfig().getInt("wild.per-player-cap", 6);
+        int n = 0;
+        for (Entity en : best.getNearbyEntities(48, 48, 48)) if (live.containsKey(en.getUniqueId())) n++;
+        return n < cap;
+    }
+
+    /** 原版怪物在這裡生成時，要換成哪一隻（null＝取消，不換）。 */
+    private Def replacement(LivingEntity en, CreatureSpawnEvent.SpawnReason reason, Location at) {
+        World w = at.getWorld();
+        if (w.getName().startsWith("ms_")) return null;
+        EntityType t = en.getType();
+        switch (reason) {
+            case JOCKEY, MOUNT, REINFORCEMENTS, PATROL, RAID, VILLAGE_INVASION, TRAP, LIGHTNING, NETHER_PORTAL, SILVERFISH_BLOCK, DROWNED -> { return null; }
             default -> { }
         }
+        if (w.getEnvironment() == World.Environment.NETHER) {
+            return switch (t) {
+                case BLAZE -> get("nether_flame");
+                case GHAST -> get("wailing_soul");
+                case MAGMA_CUBE -> get("slag");
+                case WITHER_SKELETON, SKELETON -> get("nether_jailer");
+                case HOGLIN -> get("nether_boar");
+                default -> null;            // 豬布林各型移除
+            };
+        }
+        if (w.getEnvironment() == World.Environment.THE_END) {
+            return switch (t) {
+                case ENDERMAN -> get("void_walker");
+                case SHULKER -> get("void_clam");
+                default -> null;
+            };
+        }
+        if (w.getEnvironment() != World.Environment.NORMAL) return null;
+        boolean trial = reason == CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER;
+        switch (t) {
+            case GUARDIAN: return get("abyss_fish");
+            case ELDER_GUARDIAN: return get("sea_priest");
+            case BREEZE: return get("trial_wind");
+            case WARDEN: return get("abyss_keeper");
+            case DROWNED: return at.getBlock().isLiquid() ? get("drowned_ghost") : null;
+            default: break;
+        }
+        boolean under = trial || reason == CreatureSpawnEvent.SpawnReason.SPAWNER || at.getBlockY() < w.getHighestBlockYAt(at) - 4;
+        boolean deep = !trial && at.getBlockY() < 0 && rng.nextDouble() < 0.25;
+        if (under) {
+            return switch (t) {
+                case ZOMBIE, HUSK, ZOMBIE_VILLAGER -> get(deep ? "lost_dwarf" : "crypt_sword");
+                case SKELETON, STRAY, BOGGED -> get(deep ? "lost_dwarf" : "crypt_archer");
+                case SPIDER, CAVE_SPIDER -> get("blind_spider");
+                case CREEPER -> get("sulfur_beetle");
+                case SLIME -> get("cave_slime");
+                case SILVERFISH -> trial ? get("crypt_sword") : null;
+                default -> null;
+            };
+        }
+        if (reason != CreatureSpawnEvent.SpawnReason.NATURAL) return null;
+        // 地表：原版生成只在夜晚少量換成這幾種，其餘交給野外魔物系統
+        long time = w.getTime();
+        boolean night = time > 13000 && time < 23000;
+        double fromSpawn = Math.hypot(at.getX() - w.getSpawnLocation().getX(), at.getZ() - w.getSpawnLocation().getZ());
+        String biome;
+        try { biome = at.getBlock().getBiome().getKey().getKey(); } catch (Throwable ex) { biome = ""; }
+        return switch (t) {
+            case SPIDER -> night && rng.nextDouble() < 0.3 ? get("blind_spider") : null;
+            case CREEPER -> night && rng.nextDouble() < 0.3 ? get("sulfur_beetle") : null;
+            case ENDERMAN -> night && fromSpawn > 600 && rng.nextDouble() < 0.2 ? get("void_walker") : null;
+            case SLIME -> biome.contains("swamp") && rng.nextDouble() < 0.3 ? get("cave_slime") : null;
+            default -> null;
+        };
+    }
+
+    /** 村莊襲擊關閉。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onRaid(org.bukkit.event.raid.RaidTriggerEvent e) { e.setCancelled(true); }
+
+    /** 野外魔物的爆炸（硫磺甲蟲、魂靈火球）不破壞方塊。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
+        Entity src = e.getEntity();
+        if (src instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Entity sh) src = sh;
+        if (src != null && isWild(src)) e.blockList().clear();
+    }
+
+    /** 虛空行者不搬方塊。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onChangeBlock(org.bukkit.event.entity.EntityChangeBlockEvent e) {
+        if (isWild(e.getEntity()) && !(e.getEntity() instanceof org.bukkit.entity.FallingBlock)) e.setCancelled(true);
+    }
+
+    /** 黏怪的分裂改由這裡生成（小塊算召喚小怪，不給獎勵）。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onSplit(org.bukkit.event.entity.SlimeSplitEvent e) {
+        if (isWild(e.getEntity())) e.setCancelled(true);
     }
 
     /** 野外魔物不怕太陽：取消「曬太陽起火」（原版殭屍、骷髏、夜魘的白天自焚）。被火技能、岩漿點燃不受影響（那是別的事件類型）。 */
@@ -251,6 +423,7 @@ public final class WildService implements Listener {
         for (Def d : DEFS.values()) {
             if (d.tier() != t) continue;
             if (dist < FAR_DIST && FAR.contains(d.id())) continue;
+            if (SPECIAL.contains(d.id())) continue;
             double wt = t == Tier.WHITE || zone.isEmpty() ? 1.0 : zone.getOrDefault(d.element(), 0.0);
             if (wt <= 0) continue;
             l.add(d); w.add(wt); sum += wt;
@@ -292,15 +465,24 @@ public final class WildService implements Listener {
     public LivingEntity spawn(Def d, Location at, double factor, int ignored) {
         Entity e = at.getWorld().spawnEntity(at, d.body());
         if (!(e instanceof LivingEntity le)) { e.remove(); return null; }
+        e.setPersistent(false);
+        le.setRemoveWhenFarAway(true);
+        adopt(le, d, factor);
+        return le;
+    }
+
+    /** 把一隻實體變成野外魔物（新生成的，或原版生成後接手的：試煉密室、海底神殿、終界城市）。 */
+    void adopt(LivingEntity le, Def d, double factor) {
+        Entity e = le;
         var pdc = e.getPersistentDataContainer();
         pdc.set(idKey, PersistentDataType.STRING, d.id());
         pdc.set(dmgKey, PersistentDataType.DOUBLE, d.dmg() * dmgFactor(factor));
+        pdc.set(factorKey, PersistentDataType.DOUBLE, factor);
         plugin.damage().markTarget(e);
         plugin.damage().setElement(e, d.element());
-        e.setPersistent(false);
-        le.setRemoveWhenFarAway(true);
         le.setCanPickupItems(false);
         if (le.getEquipment() != null) le.getEquipment().clear();
+        if (e instanceof org.bukkit.entity.Slime sl) sl.setSize(d.id().endsWith("_small") ? 1 : 2);
         var sc = le.getAttribute(Attribute.SCALE);
         if (sc != null) sc.setBaseValue(d.scale());
         double hp = d.hp() * factor;
@@ -325,7 +507,22 @@ public final class WildService implements Listener {
         lv.nextRing = System.currentTimeMillis() + 5000;
         live.put(e.getUniqueId(), lv);
         abilities.onSpawn(le, lv);
-        return le;
+    }
+
+    /** 重新載入區塊時，把存檔裡的野外魔物接回來（只會出現在不會消失的實體：神殿祭司、虛空貝等）。 */
+    @EventHandler
+    public void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        for (Entity en : e.getEntities()) {
+            if (!(en instanceof LivingEntity le) || live.containsKey(en.getUniqueId())) continue;
+            Def d = anyDef(en.getPersistentDataContainer().get(idKey, PersistentDataType.STRING));
+            if (d == null) continue;
+            Live lv = new Live();
+            lv.def = d;
+            Double f = en.getPersistentDataContainer().get(factorKey, PersistentDataType.DOUBLE);
+            lv.factor = f == null ? 1.0 : f;
+            lv.nextRing = System.currentTimeMillis() + 5000;
+            live.put(le.getUniqueId(), lv);
+        }
     }
 
     private void trySpawnNear(Player p) {
@@ -541,6 +738,7 @@ public final class WildService implements Listener {
         e.setDroppedExp(0);
         abilities.onDeath(e.getEntity(), lv);
         if (lv.minion) return;          // 召喚出的小怪不給獎勵
+        e.getDrops().addAll(abilities.vanillaDrops(lv));
         Location at = e.getEntity().getLocation();
         // 貢獻者：金幣依傷害占比、各乘自己的詛咒倍率，直接進帳號；魔法石掉地上共用，數量看貢獻者中詛咒最高的人。
         double total = 0;
@@ -578,6 +776,7 @@ public final class WildService implements Listener {
         dropItem(at, "mid", dr[2]);
         dropItem(at, "high", dr[3]);
         ItemStack stoneDrop = plugin.armor().rollStoneDrop(lv.def.tier());
+        if (stoneDrop == null && lv.def.id().equals("lost_dwarf")) stoneDrop = plugin.armor().rollStoneDrop(lv.def.tier());     // 矮人礦工：工藝石掉率較高
         if (stoneDrop != null) at.getWorld().dropItemNaturally(at, stoneDrop);
     }
 

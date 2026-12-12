@@ -69,11 +69,21 @@ final class WildAbilities {
                 if (le instanceof org.bukkit.entity.PiglinAbstract pa) pa.setImmuneToZombification(true);
                 if (eq != null) { eq.setItemInMainHand(new ItemStack(Material.NETHERITE_SWORD)); eq.setItemInMainHandDropChance(0f); }
             }
-            case "thunder_cyclops" -> {
-                if (eq != null) { eq.setItemInMainHand(new ItemStack(Material.IRON_AXE)); eq.setItemInMainHandDropChance(0f); }
-            }
+            case "thunder_cyclops" -> hold(eq, Material.IRON_AXE);
+            case "crypt_sword" -> hold(eq, Material.IRON_SWORD);
+            case "crypt_archer" -> hold(eq, Material.BOW);
+            case "lost_dwarf" -> hold(eq, Material.IRON_PICKAXE);
+            case "nether_jailer" -> hold(eq, Material.STONE_SWORD);
+            case "drowned_ghost" -> { if (rng.nextDouble() < 0.1) hold(eq, Material.TRIDENT); }
+            case "nether_boar" -> { if (le instanceof org.bukkit.entity.Hoglin h) h.setImmuneToZombification(true); }
             default -> { }
         }
+    }
+
+    private static void hold(org.bukkit.inventory.EntityEquipment eq, Material m) {
+        if (eq == null) return;
+        eq.setItemInMainHand(new ItemStack(m));
+        eq.setItemInMainHandDropChance(0f);
     }
 
     // ------------------------------------------------------------ 每 0.5 秒
@@ -95,6 +105,8 @@ final class WildAbilities {
             case "thunder_cyclops" -> boltThrow(k, lv, nearest, dist, now);
             case "stone_jotun" -> stoneThrow(k, lv, nearest, dist, now);
             case "nidhogg_whelp" -> rotBreath(k, lv, nearest, dist, now);
+            case "lost_dwarf" -> pickThrow(k, lv, nearest, dist, now);
+            case "abyss_keeper" -> { }          // 沿用原版深暗之域的玩法，不加技能環
             default -> { return false; }
         }
         return true;
@@ -362,6 +374,17 @@ final class WildAbilities {
         for (Player p : near(c, 2.5)) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0, false, true, true));
     }
 
+    /** 迷失的矮人礦工：丟鎬子。 */
+    private void pickThrow(LivingEntity k, WildService.Live lv, Player nearest, double dist, long now) {
+        if (nearest == null || dist < 4 || dist > 12 || now < lv.nextRing) return;
+        lv.nextRing = now + 5000;
+        k.getWorld().playSound(k.getLocation(), Sound.ENTITY_WITCH_THROW, 1.2f, 0.7f);
+        lob(k, k.getEyeLocation(), nearest.getLocation().add(0, 1, 0), Particle.CRIT, 10, end -> {
+            end.getWorld().spawnParticle(Particle.BLOCK, end, 10, 0.3, 0.3, 0.3, Material.STONE.createBlockData());
+            for (Player p : near(end, 1.5)) wild.skillDamage(lv, p, 0.9);
+        });
+    }
+
     // ------------------------------------------------------------ 第二隻稀有怪
 
     /** 穆斯貝爾火衛「炎劍橫掃」：前方 180 度預警後掃出火線，留下 3 秒火地；每掉 25% 血更快。 */
@@ -531,17 +554,63 @@ final class WildAbilities {
             case "snake_mother", "hatchling" -> wild.poison(vp, v * 0.4);
             case "ice_bear_king" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 0, false, true, true));
             case "muspel_guard" -> vp.setFireTicks(40);
+            case "blind_spider" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 1, false, true, true));
+            case "nether_jailer" -> Bukkit.getScheduler().runTask(plugin, () -> vp.removePotionEffect(PotionEffectType.WITHER));
             default -> { }
         }
         return v;
     }
 
     void onDeath(LivingEntity k, WildService.Live lv) {
+        if (lv.def.id().equals("cave_slime") || lv.def.id().equals("slag")) {      // 分裂成 2 小塊
+            WildService.Def small = lv.def.id().equals("slag") ? WildService.SLAG_SMALL : WildService.CAVE_SLIME_SMALL;
+            Location c = k.getLocation();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                for (int i = 0; i < 2; i++) {
+                    LivingEntity m = wild.spawn(small, c.clone().add(rng.nextDouble() - 0.5, 0.2, rng.nextDouble() - 0.5), lv.factor);
+                    if (m != null) wild.markMinion(m);
+                }
+            });
+        }
         if (lv.def.id().equals("spore_shroom")) {      // 死亡時爆出毒孢子圈 3 秒
             Location c = k.getLocation();
             c.getWorld().playSound(c, Sound.BLOCK_FUNGUS_BREAK, 1.5f, 0.6f);
             lingering(c, 3, Particle.ITEM_SLIME, 3, p -> { double d = wild.skillDamage(lv, p, 0.25); if (d > 0) wild.poison(p, d); });
         }
+    }
+
+    /** 原版功能掉落的新來源（設計書草稿三的表）。 */
+    List<ItemStack> vanillaDrops(WildService.Live lv) {
+        List<ItemStack> out = new ArrayList<>();
+        switch (lv.def.id()) {
+            case "crypt_sword" -> add(out, Material.BONE, 0, 2);
+            case "crypt_archer" -> { add(out, Material.BONE, 0, 2); add(out, Material.ARROW, 0, 3); }
+            case "blind_spider" -> { add(out, Material.STRING, 0, 2); chance(out, Material.SPIDER_EYE, 0.33); }
+            case "sulfur_beetle" -> add(out, Material.GUNPOWDER, 1, 2);
+            case "cave_slime" -> add(out, Material.SLIME_BALL, 1, 3);
+            case "drowned_ghost" -> { chance(out, Material.NAUTILUS_SHELL, 0.04); chance(out, Material.TRIDENT, 0.008); }
+            case "abyss_fish" -> { add(out, Material.PRISMARINE_SHARD, 0, 2); chance(out, Material.PRISMARINE_CRYSTALS, 0.4); }
+            case "sea_priest" -> { add(out, Material.PRISMARINE_SHARD, 2, 4); add(out, Material.WET_SPONGE, 1, 1); }
+            case "trial_wind" -> add(out, Material.BREEZE_ROD, 1, 2);
+            case "nether_flame" -> add(out, Material.BLAZE_ROD, 0, 1);
+            case "wailing_soul" -> { add(out, Material.GHAST_TEAR, 0, 1); add(out, Material.GUNPOWDER, 0, 2); }
+            case "slag" -> add(out, Material.MAGMA_CREAM, 0, 1);
+            case "nether_jailer" -> { add(out, Material.BONE, 0, 2); add(out, Material.COAL, 0, 1); chance(out, Material.WITHER_SKELETON_SKULL, 0.025); }
+            case "nether_boar" -> { add(out, Material.PORKCHOP, 2, 3); add(out, Material.LEATHER, 0, 1); }
+            case "void_walker" -> add(out, Material.ENDER_PEARL, 0, 1);
+            case "void_clam" -> chance(out, Material.SHULKER_SHELL, 0.5);
+            default -> { }
+        }
+        return out;
+    }
+
+    private void add(List<ItemStack> out, Material m, int lo, int hi) {
+        int n = lo + rng.nextInt(hi - lo + 1);
+        if (n > 0) out.add(new ItemStack(m, n));
+    }
+
+    private void chance(List<ItemStack> out, Material m, double p) {
+        if (rng.nextDouble() < p) out.add(new ItemStack(m));
     }
 
     // ------------------------------------------------------------ 工具
