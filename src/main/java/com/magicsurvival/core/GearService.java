@@ -149,6 +149,10 @@ public final class GearService implements Listener {
         return st != null && st.hasItemMeta() && st.getItemMeta().getPersistentDataContainer().has(kBelt, PersistentDataType.STRING);
     }
 
+    public String beltIdOf(ItemStack st) {
+        return isBelt(st) ? st.getItemMeta().getPersistentDataContainer().get(kBelt, PersistentDataType.STRING) : null;
+    }
+
     public boolean isTable(ItemStack st) {
         return st != null && st.hasItemMeta() && st.getItemMeta().getPersistentDataContainer().has(kTable, PersistentDataType.BYTE);
     }
@@ -751,6 +755,27 @@ public final class GearService implements Listener {
             Belts.Def b = Belts.pick(Belts.fromBoss(bossId), rng);
             if (b != null) announceBelt(p, b);
         }
+        if (rng.nextDouble() < ACC_BOSS[df] * mult) {
+            var bt = BossRegistry.find(bossId);
+            String tr = bt == null ? "白" : bt.tier();
+            dropAccessory(p, tr.equals("白") ? 0 : tr.equals("藍") ? 1 : 2);
+        }
+    }
+
+    /** 首領與副本掉有詞綴的手套、項鍊（12/12 決定兩種來源都有；機率【暫定】）。 */
+    public static final double[] ACC_BOSS = {0.08, 0.15, 0.25, 0.40};
+    public static final double[] ACC_DUNGEON = {0.05, 0.10, 0.15, 0.25};
+
+    public ItemStack rollAccessory(int series) {
+        ItemStack st = createAccessory(series, rng.nextBoolean() ? 4 : 5);
+        applyStone(st, rng.nextDouble() < 0.7 ? "transmute" : "alchemy");
+        return st;
+    }
+
+    private void dropAccessory(Player p, int series) {
+        ItemStack st = rollAccessory(series);
+        give(p, st);
+        p.sendMessage(Component.text("得到裝備：", NamedTextColor.AQUA).append(st.getItemMeta().customName()));
     }
 
     /** 一般副本結算：傳奇腰帶。 */
@@ -760,6 +785,7 @@ public final class GearService implements Listener {
             Belts.Def b = Belts.pick(Belts.fromDungeon(df, element), rng);
             if (b != null) announceBelt(p, b);
         }
+        if (rng.nextDouble() < ACC_DUNGEON[df] * mult) dropAccessory(p, Math.min(2, df));
     }
 
     private void announceBelt(Player p, Belts.Def b) {

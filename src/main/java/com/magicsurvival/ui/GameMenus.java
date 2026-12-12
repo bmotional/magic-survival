@@ -819,7 +819,7 @@ public class GameMenus implements Listener {
 
     public void openRefiner(Player p) {
         List<Component> lines = new ArrayList<>();
-        lines.add(t("提煉師：把寶石交給我，寶石會消失，我會退還它累計花費的全部魔法石。", NamedTextColor.GRAY));
+        lines.add(t("提煉師：把寶石交給我，寶石會消失，我會退還它累計花費的全部魔法石。重複的傳奇腰帶也可以交給我換中階魔法石。", NamedTextColor.GRAY));
         List<ActionButton> bs = new ArrayList<>();
         for (var g : gemsOf(p)) {
             Skills.Def def = Skills.get(g.skill());
@@ -829,6 +829,16 @@ public class GameMenus implements Listener {
                     "退還 初階 " + g.low() + "、中階 " + g.mid() + "、高階 " + g.high(), 220, who -> refineConfirm(who, uid)));
         }
         if (bs.isEmpty()) lines.add(t("你身上沒有技能寶石。", NamedTextColor.YELLOW));
+        var inv0 = p.getInventory().getStorageContents();
+        for (int i = 0; i < inv0.length; i++) {
+            String bid = plugin.gear().beltIdOf(inv0[i]);
+            var bdef = bid == null ? null : com.magicsurvival.core.Belts.get(bid);
+            if (bdef == null) continue;
+            final int slot = i;
+            final org.bukkit.inventory.ItemStack snap = inv0[i].clone();
+            bs.add(btn(p, Component.text("提煉傳奇腰帶「" + bdef.name() + "」　換中階 ×" + BELT_REFINE_MID, NamedTextColor.GOLD),
+                    "腰帶會消失，換 " + BELT_REFINE_MID + " 顆中階魔法石", 220, who -> refineBeltConfirm(who, slot, snap, bdef.name())));
+        }
         int dia = countDiamonds(p);
         lines.add(t("鑽石提煉【暫定】：一顆鑽石換 " + DIA_MIN + "～" + DIA_MAX + " 顆初階魔法石。你身上有 " + dia + " 顆鑽石。", NamedTextColor.AQUA));
         bs.add(btn(p, Component.text("提煉 1 顆鑽石", dia > 0 ? NamedTextColor.AQUA : NamedTextColor.DARK_GRAY),
@@ -836,6 +846,30 @@ public class GameMenus implements Listener {
         if (dia > 1) bs.add(btn(p, Component.text("全部提煉（" + dia + " 顆）", NamedTextColor.AQUA), "消耗身上所有鑽石", 220,
                 who -> refineDiamond(who, countDiamonds(who))));
         show(p, Component.text("提煉所", NamedTextColor.GOLD), lines, bs, 1, null);
+    }
+
+    /** 重複的傳奇腰帶交給提煉師：腰帶消失，換中階魔法石。 */
+    private static final int BELT_REFINE_MID = 5;
+
+    private void refineBeltConfirm(Player p, int slot, org.bukkit.inventory.ItemStack snap, String name) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(t("確定要提煉傳奇腰帶「" + name + "」嗎？", NamedTextColor.RED));
+        lines.add(t("腰帶會永遠消失，換到中階魔法石 ×" + BELT_REFINE_MID + "。", NamedTextColor.YELLOW));
+        List<ActionButton> bs = new ArrayList<>();
+        bs.add(btn(p, "確定提煉", NamedTextColor.RED, null, 160, who -> {
+            PlayerData d = plugin.data().get(who);
+            var cur = who.getInventory().getItem(slot);
+            if (d == null || cur == null || !cur.isSimilar(snap) || plugin.gear().beltIdOf(cur) == null) { openRefiner(who); return; }
+            cur.setAmount(cur.getAmount() - 1);
+            who.getInventory().setItem(slot, cur.getAmount() <= 0 ? null : cur);
+            d.addStones("mid", BELT_REFINE_MID);
+            who.playSound(who.getLocation(), Sound.BLOCK_ANVIL_USE, 0.6f, 1.3f);
+            who.sendMessage(t("提煉完成，得到中階魔法石 ×" + BELT_REFINE_MID + "。", NamedTextColor.GREEN));
+            plugin.sidebar().update(who);
+            openRefiner(who);
+        }));
+        bs.add(btn(p, "取消", NamedTextColor.GRAY, null, 160, who -> openRefiner(who)));
+        show(p, Component.text("提煉所", NamedTextColor.GOLD), lines, bs, 2, null);
     }
 
     /** 鑽石提煉【暫定】：可升級的提煉器還沒設計，先由提煉師代為提煉，等於最低等級的提煉器（只出初階）。 */
