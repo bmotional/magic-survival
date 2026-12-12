@@ -284,6 +284,8 @@ public class DungeonService implements Listener {
         com.magicsurvival.core.boss.Fx fx;
         boolean kitHold = false;
         int castTok = 0;
+        Player forcedTarget;
+        double leashR = 0;
         // ---- 戰後報告 ----
         final java.util.Map<String, double[]> rMove = new java.util.LinkedHashMap<>();      // 招式 → {實際扣血, 命中次數}
         final java.util.Map<java.util.UUID, double[]> rPlayer = new java.util.LinkedHashMap<>(); // 玩家 → {輸出, 承受, 倒下}
@@ -471,6 +473,8 @@ public class DungeonService implements Listener {
     }
     @Override public void chaseSpeed(double mul) { speedMul = mul; }
     @Override public void hold(boolean b) { kitHold = b; }
+    @Override public void chaseTarget(Player p) { forcedTarget = p; }
+    @Override public void leash(double r) { leashR = r; }
     @Override public com.magicsurvival.core.boss.Fx fx() { return fx; }
     @Override public double bodyRadius() { return troll == null ? 1 : troll.getWidth() / 2.0; }
 
@@ -623,6 +627,8 @@ public class DungeonService implements Listener {
         casting = false;
         kitHold = false;
         speedMul = 1.0;
+        forcedTarget = null;
+        leashR = 0;
         fx = new com.magicsurvival.core.boss.Fx(plugin);
         rMove.clear(); rPlayer.clear(); rLastMove.clear(); rNames.clear(); rDeathBy.clear();
         rField = rBody = 0; rStart = System.currentTimeMillis(); reported = false;
@@ -770,7 +776,7 @@ public class DungeonService implements Listener {
                 }
                 if (casting || hyHold || kitHold || (kit != null && !kit.chases())) { stuckT = 0; stuckRef = null; return; }
                 final double speed = speed0 * speedMul;
-                Player near = nearestIn();
+                Player near = forcedTarget != null && forcedTarget.isOnline() && !forcedTarget.isDead() && isInside(forcedTarget) ? forcedTarget : nearestIn();
                 if (near == null) return;
                 Location l = troll.getLocation();
                 // 卡住偵測：1 秒內幾乎沒移動就強制往側面繞一段（左右輪流）
@@ -820,6 +826,10 @@ public class DungeonService implements Listener {
         double lim = half - 2;
         nx = Math.max(center.getX() - lim, Math.min(center.getX() + lim, nx));
         nz = Math.max(center.getZ() - lim, Math.min(center.getZ() + lim, nz));
+        if (leashR > 0) {         // 拴住（芬里爾）：離中心太遠就拉回圓周上
+            double ox = nx - center.getX(), oz = nz - center.getZ(), od = Math.hypot(ox, oz);
+            if (od > leashR) { nx = center.getX() + ox / od * leashR; nz = center.getZ() + oz / od * leashR; }
+        }
         int by = (int) Math.floor(l.getY()) + 2;
         double floor = l.getY() - 4;
         for (int y = by; y >= by - 7; y--) {

@@ -378,6 +378,68 @@ public abstract class BossKit {
         return a.fx().track(d);
     }
 
+    // ───────── 召喚物（亡者、螃蟹、戰旗）：AI 關閉，由招式自己驅動；死亡不掉落 ─────────
+    protected <T extends org.bukkit.entity.Mob> T summon(Class<T> type, Location at, double hp, double scale, String name) {
+        T m = at.getWorld().spawn(at, type, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM, e -> {
+            e.setAI(false);
+            e.setSilent(true);
+            e.setPersistent(false);
+            e.setRemoveWhenFarAway(false);
+            e.setCanPickupItems(false);
+            if (e instanceof org.bukkit.entity.Zombie z) { z.setShouldBurnInDay(false); z.setBaby(false); }
+            if (e instanceof org.bukkit.entity.AbstractSkeleton s) s.setShouldBurnInDay(false);
+            var sc = e.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+            if (sc != null) sc.setBaseValue(scale);
+            var mh = e.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            if (mh != null) { mh.setBaseValue(Math.min(1000, hp)); e.setHealth(Math.min(1000, hp)); }
+            if (e.getEquipment() != null) e.getEquipment().clear();
+            if (name != null) { e.customName(Component.text(name, NamedTextColor.GRAY)); e.setCustomNameVisible(true); }
+        });
+        a.fx().track(m);
+        plugin.damage().markTarget(m);
+        plugin.damage().setElement(m, com.magicsurvival.core.Elements.ofBoss(a.bossId()));
+        return m;
+    }
+
+    /** 召喚物往目標走一步（貼地、不穿牆）。 */
+    protected void stepToward(org.bukkit.entity.Mob m, Location target, double speed) {
+        Location l = m.getLocation();
+        Vector d = target.toVector().subtract(l.toVector()).setY(0);
+        double len = d.length();
+        if (len < 0.05) return;
+        d.multiply(Math.min(speed, len) / len);
+        double nx = l.getX() + d.getX(), nz = l.getZ() + d.getZ();
+        World w = l.getWorld();
+        int by = (int) Math.floor(l.getY()) + 1;
+        double floor = l.getY();
+        for (int y = by; y >= by - 4; y--) {
+            if (w.getBlockAt((int) Math.floor(nx), y, (int) Math.floor(nz)).getType().isSolid()) { floor = y + 1; break; }
+        }
+        if (floor - l.getY() > 1.1) return;
+        if (w.getBlockAt((int) Math.floor(nx), (int) Math.floor(floor + 0.5), (int) Math.floor(nz)).getType().isSolid()) return;
+        Location to = new Location(w, nx, floor, nz, yawOf(d), 0);
+        m.teleport(to);
+    }
+
+    protected Player nearestTo(Location l, double max) {
+        Player best = null;
+        double bd = max;
+        for (Player p : a.inside()) {
+            double d = dxz(p.getLocation(), l);
+            if (d < bd) { bd = d; best = p; }
+        }
+        return best;
+    }
+
+    /** 首領回血（比例；上限 cap＝最大生命的比例）。 */
+    protected void healBoss(double frac, double cap) {
+        var b = a.boss();
+        if (b == null || b.isDead()) return;
+        double max = b.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
+        double to = Math.min(max * cap, b.getHealth() + max * frac);
+        if (to > b.getHealth()) b.setHealth(to);
+    }
+
     // ───────── 旁白與聲音 ─────────
     protected void say(String s) { a.narrate(s); }
 

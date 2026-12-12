@@ -13,6 +13,8 @@ public final class Kits {
             case "sphinx" -> new SphinxKit(a);
             case "frost_giant" -> new FrostGiantKit(a);
             case "valkyrie" -> new ValkyrieKit(a);
+            case "medusa" -> new MedusaKit(a);
+            case "cerberus" -> new CerberusKit(a);
             default -> null;
         };
     }

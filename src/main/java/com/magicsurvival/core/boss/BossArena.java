@@ -41,6 +41,10 @@ public interface BossArena {
     void chaseSpeed(double mul);
     /** 站著不動（不追擊）。 */
     void hold(boolean b);
+    /** 強制追擊某位玩家（null＝追最近的人）。 */
+    void chaseTarget(Player p);
+    /** 拴住：首領只能在離中心 r 格內移動（0＝不拴）。 */
+    void leash(double r);
     Fx fx();
     /** 本體判定框半徑（格），近戰距離要加上它。 */
     double bodyRadius();
