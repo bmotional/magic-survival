@@ -779,6 +779,22 @@ public final class GearService implements Listener {
     }
 
     /** 一般副本結算：傳奇腰帶。 */
+    /** 一般副本每場平均掉幾顆高階工藝石（設計書：0.3／0.8／1.5／2.5）。 */
+    public static final double[] HIGH_STONE_DUNGEON = {0.3, 0.8, 1.5, 2.5};
+
+    /** 一般副本結算：高階工藝石（stoneMult 含首通加倍與淘汰減半）、傳奇腰帶與飾品（beltMult 不含首通加倍）。 */
+    public void dungeonRewards(Player p, int difficulty, String element, double stoneMult, double beltMult) {
+        int df = Math.max(0, Math.min(3, difficulty));
+        double e = HIGH_STONE_DUNGEON[df] * stoneMult;
+        int n = (int) Math.floor(e) + (rng.nextDouble() < e - Math.floor(e) ? 1 : 0);
+        for (int i = 0; i < n; i++) {
+            ItemStack s = rollHighStone();
+            give(p, s);
+            p.sendMessage(Component.text("得到高階工藝石：", NamedTextColor.LIGHT_PURPLE).append(s.getItemMeta().customName()));
+        }
+        dungeonBelt(p, difficulty, element, beltMult);
+    }
+
     public void dungeonBelt(Player p, int difficulty, String element, double mult) {
         int df = Math.max(0, Math.min(3, difficulty));
         if (rng.nextDouble() < Belts.DUNGEON_CHANCE[df] * mult) {

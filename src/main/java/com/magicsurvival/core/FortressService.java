@@ -563,6 +563,13 @@ public class FortressService implements Listener {
         save();
     }
 
+    /** 所有要塞（含已消耗）的位置：一般副本建築用來保持間距。 */
+    public List<Location> spots() {
+        List<Location> out = new ArrayList<>();
+        for (Fort f : forts.values()) out.add(f.base);
+        return out;
+    }
+
     public List<String> list() {
         List<String> out = new ArrayList<>();
         int used = 0;

@@ -54,6 +54,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(testKit, this);
         fort = new com.magicsurvival.core.FortressService(this);
         Bukkit.getPluginManager().registerEvents(fort, this);
+        ruins = new com.magicsurvival.core.RuinService(this);
+        Bukkit.getPluginManager().registerEvents(ruins, this);
         city = new CityService(this);
         cityBuilder = new com.magicsurvival.core.CityBuilder(this);
         altars = new com.magicsurvival.core.AltarService(this);
@@ -126,6 +128,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public void onDisable() {
         if (menus != null) menus.shutdown();
         if (dungeon != null) dungeon.shutdown();
+        if (ruins != null) ruins.shutdown();
         if (testKit != null) testKit.shutdown();
         if (death != null) death.shutdown();
         if (data != null) data.saveAll();
@@ -163,6 +166,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.DungeonService dungeon() { return dungeon; }
     public com.magicsurvival.core.TestKitService testKit() { return testKit; }
     public com.magicsurvival.core.FortressService fort() { return fort; }
+    private com.magicsurvival.core.RuinService ruins;
+    public com.magicsurvival.core.RuinService ruins() { return ruins; }
     public CityService city() { return city; }
     public com.magicsurvival.core.CityBuilder cityBuilder() { return cityBuilder; }
     public com.magicsurvival.core.AltarService altars() { return altars; }

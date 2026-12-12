@@ -100,6 +100,7 @@ public class CityService {
     public void onDeath(Player p) {
         cancelCast(p, null);
         if (plugin.dungeon() != null && plugin.dungeon().handleDeath(p)) return;
+        if (plugin.ruins() != null && plugin.ruins().handleDeath(p)) return;
         if (plugin.death() != null && plugin.death().onDeath(p)) return;
         PlayerData d = plugin.data().get(p);
         if (d != null) {

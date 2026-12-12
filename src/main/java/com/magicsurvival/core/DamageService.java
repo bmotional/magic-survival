@@ -138,6 +138,10 @@ public class DamageService {
         if (!isTarget(target) || amount <= 0) return false;
         double rel = Elements.attack(element, elementOf(target));
         amount *= rel;
+        if (plugin.ruins() != null) {
+            amount = plugin.ruins().onHit(src, target, amount, burnTick ? "fire" : element);
+            if (amount <= 0.01) return true;
+        }
         if (plugin.wild() != null && plugin.wild().isWild(target)) {
             amount = plugin.wild().modifyHit(src, target, amount, burnTick ? "fire" : element);
             if (amount <= 0.01) {       // 被冰甲之類完全吸收
@@ -145,7 +149,7 @@ public class DamageService {
                 return true;
             }
             PlayerData cd = plugin.data().get(src);
-            if (cd != null) amount *= com.magicsurvival.core.WildService.curseOutput(cd.curseSel());   // 詛咒：對野外怪的輸出降低
+            if (cd != null && (plugin.ruins() == null || !plugin.ruins().owns(target))) amount *= com.magicsurvival.core.WildService.curseOutput(cd.curseSel());   // 詛咒：對野外怪的輸出降低
             plugin.wild().noteDamage(src, target, amount, !basicHit);
         }
         target.setNoDamageTicks(0);

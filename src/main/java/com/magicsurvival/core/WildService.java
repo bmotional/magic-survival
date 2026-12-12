@@ -155,6 +155,41 @@ public final class WildService implements Listener {
         UUID lastSkill;
         long nextRing;
         boolean summoned;
+        /** 一般副本的怪：不受詛咒影響；塔防的怪不自動追人（由副本自己控制）。 */
+        boolean noCurse, noRetarget;
+        int cs(PlayerData pd) { return noCurse ? 0 : pd.curseSel(); }
+    }
+
+    /** 一般副本：調整血量與傷害倍率，標成不給野外獎勵、不受詛咒影響的副本怪。 */
+    public void tune(LivingEntity le, double hpMult, double dmgMult, boolean noRetarget) {
+        Live lv = live.get(le.getUniqueId());
+        if (lv == null) return;
+        lv.minion = true;
+        lv.noCurse = true;
+        lv.noRetarget = noRetarget;
+        lv.factor = Math.max(0.2, 1.0 + (dmgMult - 1.0) * 2.0);      // 招式傷害用 dmgFactor(factor) = dmgMult
+        var pdc = le.getPersistentDataContainer();
+        pdc.set(factorKey, PersistentDataType.DOUBLE, lv.factor);
+        pdc.set(dmgKey, PersistentDataType.DOUBLE, lv.def.dmg() * dmgMult);
+        double hp = Math.max(1, lv.def.hp() * hpMult);
+        var mh = le.getAttribute(Attribute.MAX_HEALTH);
+        if (mh != null) {
+            if (hp > 1024) { plugin.damage().setHpScale(le, hp / 1024); hp = 1024; }
+            mh.setBaseValue(hp);
+            le.setHealth(hp);
+        }
+    }
+
+    /** 一般副本：巡邏怪被驚動、塔防怪等改回（或取消）自動追人。 */
+    public void setNoRetarget(LivingEntity le, boolean v) {
+        Live lv = live.get(le.getUniqueId());
+        if (lv != null) lv.noRetarget = v;
+    }
+
+    /** 野外魔物的定義（給一般副本查元素、階級）。 */
+    public Def defOf(Entity e) {
+        Live lv = live.get(e.getUniqueId());
+        return lv == null ? null : lv.def;
     }
 
     private final MagicSurvivalPlugin plugin;
@@ -189,9 +224,9 @@ public final class WildService implements Listener {
         PlayerData pd = plugin.data().get(p);
         if (pd == null || pd.spirit || p.isDead() || plugin.death().isDowned(p)) return 0;
         String el = lv.def.element();
-        double dmg = lv.def.dmg() * mult * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * pd.beltWildTaken
+        double dmg = lv.def.dmg() * mult * dmgFactor(lv.factor) * curseTaken(lv.cs(pd)) * (lv.noCurse ? 1.0 : pd.beltWildTaken)
                 * (el.isEmpty() ? 1.0 : Elements.incoming(el, pd.element))
-                * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(pd.curseSel()));
+                * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(lv.cs(pd)));
         plugin.stats().damage(p, dmg);
         return dmg;
     }
@@ -603,7 +638,7 @@ public final class WildService implements Listener {
                 if (dd < best) { best = dd; nearest = p; }
             }
             if (lv.def.tier() == Tier.RARE) le.setCustomNameVisible(rareNear && nearest != null && best < 20 * 20);
-            if (le instanceof Mob m) {
+            if (le instanceof Mob m && !lv.noRetarget) {
                 if (m.getTarget() == null && nearest != null) m.setTarget(nearest);
                 else if (m.getTarget() instanceof Player tp && (plugin.death().isDowned(tp) || plugin.death().inSpirit(tp))) m.setTarget(nearest);
             }
@@ -653,7 +688,7 @@ public final class WildService implements Listener {
                 if (p.getLocation().distanceSquared(c) > radius * radius) continue;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit) continue;
-                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(pd.curseSel()) * pd.beltWildTaken * Elements.incoming(el, pd.element) * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(pd.curseSel()));
+                double dmg = lv.def.dmg() * 1.2 * dmgFactor(lv.factor) * curseTaken(lv.cs(pd)) * (lv.noCurse ? 1.0 : pd.beltWildTaken) * Elements.incoming(el, pd.element) * pd.resistMult(Elements.damageType(el), PlayerData.curseResist(lv.cs(pd)));
                 plugin.stats().damage(p, dmg);
                 switch (el) {
                     case "ice" -> p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 70, 1, false, true, true));
@@ -678,7 +713,10 @@ public final class WildService implements Listener {
         Double dmg = damageOf(src);
         if (dmg == null) return -1;
         String el = plugin.damage().elementOf(src);
-        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el), PlayerData.curseResist(victim.curseSel())) * curseTaken(victim.curseSel()) * victim.beltWildTaken;
+        Live srcLv = live.get(src.getUniqueId());
+        int cs = srcLv != null ? srcLv.cs(victim) : victim.curseSel();
+        double v = dmg * (el.isEmpty() ? 1.0 : Elements.incoming(el, victim.element)) * victim.resistMult(Elements.damageType(el), PlayerData.curseResist(cs)) * curseTaken(cs)
+                * (srcLv != null && srcLv.noCurse ? 1.0 : victim.beltWildTaken);
         if (plugin.damage().isBlurred(src)) v *= 0.6;       // 模糊：傷害 -40%
         // 霜行者：命中緩速
         String id = src.getPersistentDataContainer().get(idKey, PersistentDataType.STRING);
@@ -688,6 +726,7 @@ public final class WildService implements Listener {
         if ("ice_wolf".equals(id)) vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0, false, true, true));
         Live slv = live.get(src.getUniqueId());
         if (slv != null) v = abilities.onMelee(slv, vp, v);
+        if (slv != null && slv.noCurse && plugin.ruins() != null) v = plugin.ruins().onMobHit(src, vp, v);
         return v;
     }
 

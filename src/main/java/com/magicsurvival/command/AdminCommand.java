@@ -23,7 +23,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "bossoffset", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
             "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "testkit", "report", "fort",
-            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
+            "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild", "ruin");
 
     private final MagicSurvivalPlugin plugin;
 
@@ -351,6 +351,35 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                     msg(s, "已在前方放置" + (com.magicsurvival.core.BossRegistry.find(bossArg) != null && com.magicsurvival.core.DungeonService.SUPPORTED.contains(bossArg.toLowerCase()) ? com.magicsurvival.core.BossRegistry.find(bossArg).name() : "巨魔") + "要塞 " + id + "。門朝南（z+），講台在木屋北側內。走進去右鍵講台。", NamedTextColor.GREEN);
                 }
             }
+            case "ruin" -> {
+                // /ms ruin here <castle|tower|crypt|altar> [元素]、start <種類> <0-3> [元素]、stop、list、cdreset、remove <代號>
+                String sub = a.length > 1 ? a[1].toLowerCase() : "list";
+                var rs = plugin.ruins();
+                switch (sub) {
+                    case "list" -> { for (String line : rs.list()) msg(s, line, NamedTextColor.YELLOW); }
+                    case "stop" -> { String err = rs.adminStop(); msg(s, err == null ? "已中止所有一般副本。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED); }
+                    case "remove" -> msg(s, a.length > 2 && rs.remove(a[2]) ? "已移除（建築方塊保留）。" : "找不到這個代號。", NamedTextColor.YELLOW);
+                    case "cdreset" -> {
+                        Player t = target(s, a, 2);
+                        if (t == null) return true;
+                        rs.adminResetCooldown(t);
+                        msg(s, "已清除 " + t.getName() + " 的一般副本冷卻。", NamedTextColor.GREEN);
+                    }
+                    case "here" -> {
+                        if (!(s instanceof Player p)) { msg(s, "要在遊戲裡用。", NamedTextColor.RED); return true; }
+                        String err = rs.adminPlace(p, a.length > 2 ? a[2].toLowerCase() : "castle", a.length > 3 ? a[3].toLowerCase() : null);
+                        msg(s, err == null ? "已在腳下附近蓋好，右鍵講台開副本。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED);
+                    }
+                    case "start" -> {
+                        if (!(s instanceof Player p)) { msg(s, "要在遊戲裡用。", NamedTextColor.RED); return true; }
+                        int diff = 0;
+                        try { if (a.length > 3) diff = Integer.parseInt(a[3]); } catch (NumberFormatException ex) { msg(s, "難度填 0～3。", NamedTextColor.RED); return true; }
+                        String err = rs.adminStart(p, a.length > 2 ? a[2].toLowerCase() : "castle", diff, a.length > 4 ? a[4].toLowerCase() : null);
+                        if (err != null) msg(s, err, NamedTextColor.RED);
+                    }
+                    default -> msg(s, "/ms ruin here|start|stop|list|cdreset|remove", NamedTextColor.GRAY);
+                }
+            }
             case "cd" -> {
                 Player t = target(s, a, 1);
                 if (t == null) return true;
@@ -669,6 +698,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
             for (var st : com.magicsurvival.core.ArmorService.STONES) out.add(st.id());
         } else if (a.length == 2 && a[0].equalsIgnoreCase("hud")) {
             out.addAll(List.of("orb", "text"));
+        } else if (a.length == 2 && a[0].equalsIgnoreCase("ruin")) {
+            out.addAll(List.of("here", "start", "stop", "list", "cdreset", "remove"));
+        } else if (a.length == 3 && a[0].equalsIgnoreCase("ruin") && (a[1].equalsIgnoreCase("here") || a[1].equalsIgnoreCase("start"))) {
+            out.addAll(List.of("castle", "tower", "crypt", "altar"));
         } else if (a.length == 2 && a[0].equalsIgnoreCase("element")) {
             out.addAll(List.of("fire", "ice", "lightning", "earth", "none"));
         }

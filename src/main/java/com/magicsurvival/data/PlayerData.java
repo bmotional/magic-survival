@@ -141,7 +141,10 @@ public class PlayerData {
         for (var e : auras.entrySet()) m *= 1.0 - com.magicsurvival.core.Auras.reduction(e.getKey(), e.getValue());
         return m;
     }
-    public double manaRegen() { return 1.0 + 1.0 * tl("mana_regen") + eqMregen; }
+    /** 一般副本的祝福祭壇（只到這一場結束，不存檔）。 */
+    public double blessSpell, blessMove, blessMregen, blessCdr, blessTaken;
+    public void clearBless() { blessSpell = blessMove = blessMregen = blessCdr = blessTaken = 0; }
+    public double manaRegen() { return (1.0 + 1.0 * tl("mana_regen") + eqMregen) * (1.0 + blessMregen); }
     /** 平 A 基礎傷害。 */
     public double baseAttack() { return 1.0 + 0.5 * tl("spell_mastery") + eqFlat; }
     public double elementMult() { return 1.0 + 0.25 * tl("element_boost"); }
@@ -149,7 +152,7 @@ public class PlayerData {
     /** 元素增傷區：天賦元素強化只加給和主修元素相同的技能；法術傷害詞綴、焚身帶不分元素都吃；召喚物傷害只加給召喚技能。 */
     public double elementMultFor(String skillElement) {
         double v = skillElement != null && skillElement.equals(element) ? elementMult() : 1.0;
-        v += eqSpell + beltSpell;
+        v += eqSpell + beltSpell + blessSpell;
         if ("summon".equals(skillElement)) v += eqSummon;
         return v;
     }
@@ -173,13 +176,13 @@ public class PlayerData {
         if ("physical".equals(type)) curseMinus = 0;
         return 1.0 - Math.max(-1.0, resist(type) - curseMinus);
     }
-    public double takenMult() { return Math.max(TAKEN_FLOOR, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult() * (1.0 - beltRootDr) * beltTakenMult); }
-    public double cooldownMult() { return 1.0 - Math.min(beltCdrCap > 0 ? beltCdrCap : 0.6, 0.10 * tl("cooldown") + eqCdr + beltCdr); }
+    public double takenMult() { return Math.max(TAKEN_FLOOR, (1.0 - 0.05 * tl("guard")) * (1.0 - armorReduction) * auraTakenMult() * (1.0 - beltRootDr) * beltTakenMult * (1.0 - blessTaken)); }
+    public double cooldownMult() { return 1.0 - Math.min(beltCdrCap > 0 ? beltCdrCap : 0.6, 0.10 * tl("cooldown") + eqCdr + beltCdr + blessCdr); }
     /** 施放速度倍率（裝備、天賦、輔助寶石之後會加進來）。 */
     public double castSpeed() { return 1.0 + com.magicsurvival.core.Auras.castBonus(this) + eqCast; }
     public double manaCostMult() { return Math.max(0.4, 1.0 - 0.10 * tl("mana_save")); }
     public double rangeBonus() { return Math.min(6.0, 1.0 * tl("range")); }
-    public double moveSpeedBonus() { return 0.08 * tl("move_speed") + eqMove + beltMove; }
+    public double moveSpeedBonus() { return 0.08 * tl("move_speed") + eqMove + beltMove + blessMove; }
 
     public int xpAvailable() { return xpTotal - talentPointsUsed(); }
 
