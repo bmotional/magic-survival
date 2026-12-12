@@ -128,6 +128,11 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
 
         // 封測前：世界備份、預先生成、小地圖、移除終界龍、黃金交易品
         barter = new com.magicsurvival.ui.BarterMenu(this);
+        // 商人交易畫面與裝備欄按鈕（2026-12-13）
+        shop = new com.magicsurvival.ui.TradeShop(this);
+        Bukkit.getPluginManager().registerEvents(shop, this);
+        equipButton = new com.magicsurvival.ui.EquipButton(this);
+        Bukkit.getPluginManager().registerEvents(equipButton, this);
         backup = new com.magicsurvival.core.BackupService(this);
         backup.start();
         pregen = new com.magicsurvival.core.PregenService(this);
@@ -153,6 +158,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (menus != null) menus.shutdown();
+        if (shop != null) shop.shutdown();
         if (dungeon != null) dungeon.shutdown();
         if (ruins != null) ruins.shutdown();
         if (testKit != null) testKit.shutdown();
@@ -214,4 +220,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.PregenService pregen() { return pregen; }
     public com.magicsurvival.core.MinimapService minimap() { return minimap; }
     public com.magicsurvival.ui.BarterMenu barter() { return barter; }
+    private com.magicsurvival.ui.TradeShop shop;
+    public com.magicsurvival.ui.TradeShop shop() { return shop; }
+    private com.magicsurvival.ui.EquipButton equipButton;
+    public com.magicsurvival.ui.EquipButton equipButton() { return equipButton; }
 }

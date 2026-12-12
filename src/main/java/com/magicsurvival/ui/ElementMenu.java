@@ -103,6 +103,9 @@ public final class ElementMenu {
         p.sendMessage(Component.text("你的主修元素是" + Elements.name(element) + "系"
                 + (reselect ? "。" : "，現在可以離開主城了。"), Elements.color(element)));
         plugin.sidebar().update(p);
-        if (!reselect) plugin.guide().giveJournal(p);
+        if (!reselect) {
+            plugin.guide().giveJournal(p);
+            plugin.shop().giveStarter(p, d);
+        }
     }
 }

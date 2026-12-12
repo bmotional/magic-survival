@@ -1007,7 +1007,23 @@ public final class GearService implements Listener {
         } else if (m.kind.equals("equip")) {
             int s = equipSlotFor(it);
             PlayerData d = plugin.data().get(p);
-            if (s < 0 || d == null || slotItem(d, s) != null) return;
+            if (d == null) return;
+            if (s < 0) {                                   // 防具：對應的身上那格空著就直接穿上
+                for (int a = 0; a < 4; a++) {
+                    if (!fitsArmor(it, a)) continue;
+                    ItemStack worn = p.getInventory().getItem(ARMOR_SLOTS[a]);
+                    if (worn != null && !worn.getType().isAir()) return;
+                    ItemStack one = it.clone();
+                    one.setAmount(1);
+                    p.getInventory().setItem(ARMOR_SLOTS[a], one);
+                    it.setAmount(it.getAmount() - 1);
+                    p.getInventory().setItem(slot, it.getAmount() <= 0 ? null : it);
+                    afterEquip(p, d, m);
+                    return;
+                }
+                return;
+            }
+            if (slotItem(d, s) != null) return;
             setSlotItem(d, s, it);
             p.getInventory().setItem(slot, null);
             afterEquip(p, d, m);
@@ -1091,9 +1107,16 @@ public final class GearService implements Listener {
         }
     }
 
-    // ================================================================ 裝備欄（手套、項鍊、腰帶）
+    // ================================================================ 裝備欄（七格角色面板，2026-12-13）
 
-    private static final int E_GLOVES = 10, E_NECK = 12, E_BELT = 14, E_LOOK = 16, E_INFO = 4, E_VIEW = 22;
+    /**
+     * 4 列箱子畫面：第 3 欄由上到下是頭、胸、腿、鞋（和身上穿的同步），第 5 欄是手套、項鍊、腰帶，
+     * 第 7 欄是裝備加總、外觀開關、查看附近玩家。空格顯示淡色剪影提示該放什麼。
+     */
+    private static final int[] E_ARMOR = {2, 11, 20, 29};
+    private static final int E_GLOVES = 4, E_NECK = 13, E_BELT = 22, E_INFO = 6, E_LOOK = 15, E_VIEW = 24;
+    private static final String[] SLOT_MODEL = {"slot_helmet", "slot_chest", "slot_legs", "slot_boots", "slot_gloves", "slot_necklace", "slot_belt"};
+    private static final String[] SLOT_NAME = {"頭盔", "胸甲", "護腿", "靴子", "手套", "項鍊", "腰帶（傳奇）"};
 
     private int equipSlotFor(ItemStack st) {
         int part = partOf(st);
@@ -1103,9 +1126,40 @@ public final class GearService implements Listener {
         return -1;
     }
 
+    /** 這件東西能不能穿在第 a 格（0 頭、1 胸、2 腿、3 鞋）。照物品本身的穿戴部位判斷，跟原版一樣。 */
+    @SuppressWarnings("UnstableApiUsage")
+    private boolean fitsArmor(ItemStack st, int a) {
+        if (st == null || st.getType().isAir()) return false;
+        if (partOf(st) >= 4 || isBelt(st)) return false;
+        var eq = st.getData(io.papermc.paper.datacomponent.DataComponentTypes.EQUIPPABLE);
+        EquipmentSlot es = eq != null ? eq.slot() : st.getType().getEquipmentSlot();
+        return es == ARMOR_SLOTS[a];
+    }
+
+    /** 從身上脫下來的防具：如果因為「隱藏外觀」拿掉了穿戴模型，先還原。 */
+    @SuppressWarnings("UnstableApiUsage")
+    private ItemStack withLook(ItemStack st, int a) {
+        if (!armor().isArmor(st)) return st;
+        var eq = st.getData(io.papermc.paper.datacomponent.DataComponentTypes.EQUIPPABLE);
+        if (eq == null || eq.assetId() != null) return st;
+        st.setData(io.papermc.paper.datacomponent.DataComponentTypes.EQUIPPABLE,
+                io.papermc.paper.datacomponent.item.Equippable.equippable(ARMOR_SLOTS[a]).assetId(assetOf(st.getType())).build());
+        return st;
+    }
+
+    private static ItemStack silhouette(int i) {
+        ItemStack st = icon(Material.LIGHT_GRAY_STAINED_GLASS_PANE, Component.text(SLOT_NAME[i] + "（空）", NamedTextColor.DARK_GRAY),
+                List.of(line("拿著" + SLOT_NAME[i].replace("（傳奇）", "") + "點這格放上去，", NamedTextColor.GRAY),
+                        line("或在下面背包 Shift 點一下", NamedTextColor.GRAY)));
+        ItemMeta im = st.getItemMeta();
+        im.setItemModel(new NamespacedKey("magicsurvival", SLOT_MODEL[i]));
+        st.setItemMeta(im);
+        return st;
+    }
+
     public void openEquip(Player p) {
         Menu m = new Menu("equip");
-        m.inv = Bukkit.createInventory(m, 27, Component.text("裝備欄", NamedTextColor.GOLD));
+        m.inv = Bukkit.createInventory(m, 36, Component.text("裝備欄", NamedTextColor.GOLD));
         renderEquip(p, m);
         p.openInventory(m.inv);
     }
@@ -1113,14 +1167,18 @@ public final class GearService implements Listener {
     private void renderEquip(Player p, Menu m) {
         PlayerData d = plugin.data().get(p);
         Inventory inv = m.inv;
-        for (int i = 0; i < 27; i++) inv.setItem(i, pane(" "));
+        for (int i = 0; i < inv.getSize(); i++) inv.setItem(i, pane(" "));
         if (d == null) return;
-        inv.setItem(1, pane("↓ 手套"));
-        inv.setItem(3, pane("↓ 項鍊"));
-        inv.setItem(5, pane("↓ 腰帶（傳奇）"));
-        inv.setItem(E_GLOVES, slotItem(d, 0) == null ? null : slotItem(d, 0).clone());
-        inv.setItem(E_NECK, slotItem(d, 1) == null ? null : slotItem(d, 1).clone());
-        inv.setItem(E_BELT, slotItem(d, 2) == null ? null : slotItem(d, 2).clone());
+        var pi = p.getInventory();
+        for (int a = 0; a < 4; a++) {
+            ItemStack w = pi.getItem(ARMOR_SLOTS[a]);
+            inv.setItem(E_ARMOR[a], w == null || w.getType().isAir() ? silhouette(a) : withLook(w.clone(), a));
+        }
+        int[] acc = {E_GLOVES, E_NECK, E_BELT};
+        for (int s = 0; s < 3; s++) {
+            ItemStack it = slotItem(d, s);
+            inv.setItem(acc[s], it == null ? silhouette(4 + s) : it.clone());
+        }
         inv.setItem(E_INFO, icon(Material.BOOK, Component.text("裝備加總", NamedTextColor.YELLOW), summary(d)));
         inv.setItem(E_LOOK, icon(d.hideArmor ? Material.GLASS : Material.LEATHER_CHESTPLATE,
                 Component.text("防具外觀：" + (d.hideArmor ? "隱藏" : "顯示"), d.hideArmor ? NamedTextColor.GRAY : NamedTextColor.GREEN),
@@ -1151,6 +1209,9 @@ public final class GearService implements Listener {
             return;
         }
         if (raw == E_VIEW) { openPick(p); return; }
+        for (int a = 0; a < 4; a++) {
+            if (raw == E_ARMOR[a]) { clickArmor(p, d, m, a, shift); return; }
+        }
         int s = raw == E_GLOVES ? 0 : raw == E_NECK ? 1 : raw == E_BELT ? 2 : -1;
         if (s < 0) return;
         ItemStack cur = slotItem(d, s);
@@ -1162,7 +1223,46 @@ public final class GearService implements Listener {
         } else {
             ItemStack c = p.getItemOnCursor();
             boolean ok = c != null && !c.getType().isAir() && equipSlotFor(c) == s;
+            if (c != null && !c.getType().isAir() && !ok) { wrongSlot(p, 4 + s); return; }
             setSlotItem(d, s, swapWithCursor(p, cur, ok));
+        }
+        afterEquip(p, d, m);
+    }
+
+    private void wrongSlot(Player p, int i) {
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.6f);
+        p.sendActionBar(Component.text("這格只能放" + SLOT_NAME[i], NamedTextColor.RED));
+    }
+
+    /** 防具四格：直接改身上穿的那件。 */
+    private void clickArmor(Player p, PlayerData d, Menu m, int a, boolean shift) {
+        var inv = p.getInventory();
+        EquipmentSlot es = ARMOR_SLOTS[a];
+        ItemStack worn = inv.getItem(es);
+        boolean has = worn != null && !worn.getType().isAir();
+        ItemStack c = p.getItemOnCursor();
+        boolean curEmpty = c == null || c.getType().isAir();
+        boolean bound = has && worn.containsEnchantment(org.bukkit.enchantments.Enchantment.BINDING_CURSE) && p.getGameMode() != GameMode.CREATIVE;
+        if (shift || curEmpty) {
+            if (!has) return;
+            if (bound) { p.sendActionBar(Component.text("這件有綁定詛咒，脫不下來", NamedTextColor.RED)); return; }
+            inv.setItem(es, null);
+            ItemStack off = withLook(worn.clone(), a);
+            if (shift) give(p, off); else p.setItemOnCursor(off);
+        } else {
+            if (!fitsArmor(c, a)) { wrongSlot(p, a); return; }
+            if (bound) { p.sendActionBar(Component.text("這件有綁定詛咒，脫不下來", NamedTextColor.RED)); return; }
+            ItemStack one = c.clone();
+            one.setAmount(1);
+            inv.setItem(es, one);
+            ItemStack off = has ? withLook(worn.clone(), a) : null;
+            if (c.getAmount() > 1) {
+                c.setAmount(c.getAmount() - 1);
+                p.setItemOnCursor(c);
+                give(p, off);
+            } else {
+                p.setItemOnCursor(off);
+            }
         }
         afterEquip(p, d, m);
     }

@@ -1,38 +1,23 @@
 package com.magicsurvival.ui;
 
 import com.magicsurvival.MagicSurvivalPlugin;
-import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.DialogBase;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import io.papermc.paper.registry.data.dialog.type.DialogType;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MerchantRecipe;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionType;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
 /**
  * 黃金交易品：原本要跟豬布林以物易物才拿得到的東西，改在主城商人用金錠買（封測定案，價格【暫定】）。
- * 從背包扣金錠，不是扣金幣。
+ * 從背包扣金錠，不是扣金幣。2026-12-13 起改成金錠商人的原版交易畫面（TradeShop 開店）。
  */
 public class BarterMenu {
-    private static final ClickCallback.Options OPT = ClickCallback.Options.builder()
-            .uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(30)).build();
-
     private record Offer(String name, int ingots, Supplier<ItemStack> make) {}
 
     private static final List<Offer> OFFERS = List.of(
@@ -79,77 +64,16 @@ public class BarterMenu {
         return s;
     }
 
-    private static Component t(String s, NamedTextColor c) {
-        return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
-    }
-
-    private static int ingots(Player p) {
-        int n = 0;
-        for (ItemStack s : p.getInventory().getStorageContents()) {
-            if (s != null && s.getType() == Material.GOLD_INGOT && !s.hasItemMeta()) n += s.getAmount();
-        }
-        return n;
-    }
-
-    private static void take(Player p, int amount) {
-        ItemStack[] c = p.getInventory().getStorageContents();
-        for (int i = 0; i < c.length && amount > 0; i++) {
-            ItemStack s = c[i];
-            if (s == null || s.getType() != Material.GOLD_INGOT || s.hasItemMeta()) continue;
-            int use = Math.min(amount, s.getAmount());
-            s.setAmount(s.getAmount() - use);
-            amount -= use;
-            c[i] = s.getAmount() <= 0 ? null : s;
-        }
-        p.getInventory().setStorageContents(c);
-    }
-
-    public void open(Player p, Runnable back) {
-        int have = ingots(p);
-        List<DialogBody> body = new ArrayList<>();
-        body.add(DialogBody.plainMessage(t("以前要拿金錠跟豬布林換的東西，在這裡直接用金錠買。", NamedTextColor.GRAY), 420));
-        body.add(DialogBody.plainMessage(t("你背包裡有 " + have + " 個金錠（扣的是金錠，不是金幣）", NamedTextColor.GOLD), 420));
-        List<ActionButton> bs = new ArrayList<>();
+    /** 原版交易：付真的金錠，交給原版處理（拿走就買）。超過 64 個金錠時拆成兩格。 */
+    public List<MerchantRecipe> recipes() {
+        List<MerchantRecipe> out = new ArrayList<>();
         for (Offer o : OFFERS) {
-            NamedTextColor col = have >= o.ingots() ? NamedTextColor.YELLOW : NamedTextColor.GRAY;
-            bs.add(ActionButton.create(t(o.name() + "　" + o.ingots() + " 金錠", col), null, 150, click(p, who -> {
-                if (ingots(who) < o.ingots()) {
-                    who.sendMessage(t("金錠不夠（需要 " + o.ingots() + " 個）。", NamedTextColor.RED));
-                } else {
-                    take(who, o.ingots());
-                    var left = who.getInventory().addItem(o.make().get());
-                    for (var it : left.values()) who.getWorld().dropItem(who.getLocation(), it);
-                    who.playSound(who.getLocation(), Sound.ENTITY_PIGLIN_ADMIRING_ITEM, 0.8f, 1.2f);
-                    who.sendMessage(t("用 " + o.ingots() + " 個金錠換到「" + o.name() + "」。", NamedTextColor.GREEN));
-                }
-                open(who, back);
-            })));
+            MerchantRecipe r = new MerchantRecipe(o.make().get(), 0, 99999, false);
+            int n = o.ingots();
+            r.addIngredient(new ItemStack(Material.GOLD_INGOT, Math.min(64, n)));
+            if (n > 64) r.addIngredient(new ItemStack(Material.GOLD_INGOT, Math.min(64, n - 64)));
+            out.add(r);
         }
-        ActionButton exit = ActionButton.create(t("返回", NamedTextColor.GRAY), null, 200, click(p, who -> back.run()));
-        try {
-            Dialog d = Dialog.create(b -> b.empty()
-                    .base(DialogBase.builder(Component.text("黃金交易品", NamedTextColor.GOLD).decoration(TextDecoration.BOLD, true))
-                            .canCloseWithEscape(true)
-                            .pause(false)
-                            .afterAction(DialogBase.DialogAfterAction.NONE)
-                            .body(body).build())
-                    .type(DialogType.multiAction(bs).columns(3).exitAction(exit).build()));
-            p.showDialog(d);
-        } catch (Throwable ex) {
-            p.sendMessage(Component.text("介面錯誤：" + ex, NamedTextColor.RED));
-            plugin.getLogger().log(java.util.logging.Level.WARNING, "介面錯誤", ex);
-        }
-    }
-
-    private DialogAction click(Player p, java.util.function.Consumer<Player> run) {
-        return DialogAction.customClick((view, audience) -> {
-            if (!(audience instanceof Player who)) return;
-            try {
-                run.accept(who);
-            } catch (Throwable ex) {
-                who.sendMessage(Component.text("介面錯誤：" + ex, NamedTextColor.RED));
-                plugin.getLogger().log(java.util.logging.Level.WARNING, "介面錯誤", ex);
-            }
-        }, OPT);
+        return out;
     }
 }

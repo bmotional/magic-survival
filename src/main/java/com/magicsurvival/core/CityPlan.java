@@ -358,6 +358,10 @@ public final class CityPlan {
                 put(Fx + rx * 1 + bx * 3, y + 1, Fz + rz * 1 + bz * 3, "AMETHYST_CLUSTER", "[facing=up]");
                 for (int u = -5; u <= 5; u += 2) put(Fx + rx * u + bx * 9, y, Fz + rz * u + bz * 9, "AMETHYST_BLOCK");
                 npcs.add(new Npc("gem_merchant", "寶石商人", "LIBRARIAN", Fx + rx * 0 + bx * 5 + 0.5, y, Fz + rz * 0 + bz * 5 + 0.5, yaw));
+                // 一個商人一類（2026-12-13）：防具、工藝石在寶石商人兩側，金錠商人在後方
+                npcs.add(new Npc("armor_merchant", "防具商人", "ARMORER", Fx + rx * -4 + bx * 6 + 0.5, y, Fz + rz * -4 + bz * 6 + 0.5, yaw));
+                npcs.add(new Npc("stone_merchant", "工藝石商人", "CLERIC", Fx + rx * 4 + bx * 6 + 0.5, y, Fz + rz * 4 + bz * 6 + 0.5, yaw));
+                npcs.add(new Npc("gold_merchant", "金錠商人", "MASON", Fx + rx * 0 + bx * 8 + 0.5, y, Fz + rz * 0 + bz * 8 + 0.5, yaw));
             }
             case "refine" -> {
                 for (int u = -3; u <= 3; u++) put(Fx + rx * u + bx * 3, y, Fz + rz * u + bz * 3, "QUARTZ_SLAB", "[type=bottom]");

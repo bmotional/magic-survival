@@ -301,6 +301,9 @@ public class CityBuilder implements Listener {
                 case "CARTOGRAPHER" -> Villager.Profession.CARTOGRAPHER;
                 case "FLETCHER" -> Villager.Profession.FLETCHER;
                 case "WEAPONSMITH" -> Villager.Profession.WEAPONSMITH;
+                case "ARMORER" -> Villager.Profession.ARMORER;
+                case "CLERIC" -> Villager.Profession.CLERIC;
+                case "MASON" -> Villager.Profession.MASON;
                 default -> Villager.Profession.LIBRARIAN;
             });
             v.setGlowing(true);
@@ -336,7 +339,10 @@ public class CityBuilder implements Listener {
         if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
         Player pl = e.getPlayer();
         switch (id) {
-            case "gem_merchant" -> plugin.menus().openMerchant(pl);
+            case "gem_merchant" -> plugin.shop().open(pl, com.magicsurvival.ui.TradeShop.GEMS);
+            case "armor_merchant" -> plugin.shop().open(pl, com.magicsurvival.ui.TradeShop.ARMOR);
+            case "stone_merchant" -> plugin.shop().open(pl, com.magicsurvival.ui.TradeShop.STONES);
+            case "gold_merchant" -> plugin.shop().open(pl, com.magicsurvival.ui.TradeShop.BARTER);
             case "refiner" -> plugin.menus().openRefiner(pl);
             case "traveler" -> plugin.menus().openTraveler(pl);
             case "hunter", "scout" -> plugin.guide().talk(pl, id);
