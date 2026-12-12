@@ -24,6 +24,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.WheelService wheel;
     private com.magicsurvival.ui.GameMenus menus;
     private com.magicsurvival.core.DungeonService dungeon;
+    private com.magicsurvival.core.TestKitService testKit;
     private com.magicsurvival.core.FortressService fort;
     private SidebarService sidebar;
     private com.magicsurvival.core.CityBuilder cityBuilder;
@@ -48,6 +49,8 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(menus, this);
         dungeon = new com.magicsurvival.core.DungeonService(this);
         Bukkit.getPluginManager().registerEvents(dungeon, this);
+        testKit = new com.magicsurvival.core.TestKitService(this);
+        Bukkit.getPluginManager().registerEvents(testKit, this);
         fort = new com.magicsurvival.core.FortressService(this);
         Bukkit.getPluginManager().registerEvents(fort, this);
         city = new CityService(this);
@@ -116,6 +119,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public void onDisable() {
         if (menus != null) menus.shutdown();
         if (dungeon != null) dungeon.shutdown();
+        if (testKit != null) testKit.shutdown();
         if (death != null) death.shutdown();
         if (data != null) data.saveAll();
     }
@@ -149,6 +153,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.WheelService wheel() { return wheel; }
     public com.magicsurvival.ui.GameMenus menus() { return menus; }
     public com.magicsurvival.core.DungeonService dungeon() { return dungeon; }
+    public com.magicsurvival.core.TestKitService testKit() { return testKit; }
     public com.magicsurvival.core.FortressService fort() { return fort; }
     public CityService city() { return city; }
     public com.magicsurvival.core.CityBuilder cityBuilder() { return cityBuilder; }

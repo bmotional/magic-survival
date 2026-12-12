@@ -22,7 +22,7 @@ import java.util.List;
 public class AdminCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("armor", "craftstone", "bossdebug", "bossoffset", "curse", "bossxp", 
             "help", "info", "heal", "god", "element", "xp", "stone", "resetall", "setcity", "tpcity", "circle",
-            "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "fort",
+            "progress", "boss", "quest", "hud", "reselect", "dummy", "wildstat", "mob", "mobclear", "die", "spirit", "rescue", "chances", "fakeally", "cd", "unlock", "dungeon", "testkit", "report", "fort",
             "gold", "gem", "gemlv", "gemadd", "cheat", "buildcity", "wild");
 
     private final MagicSurvivalPlugin plugin;
@@ -290,8 +290,36 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 if (a.length > 1 && a[1].equalsIgnoreCase("all")) party.addAll(plugin.getServer().getOnlinePlayers());
                 else if (s instanceof Player p) party.add(p);
                 String bossArg = a.length > 2 ? a[2] : (a.length > 1 && !a[1].equalsIgnoreCase("all") ? a[1] : "troll");
-                String err = plugin.dungeon().enter(party, null, bossArg);
-                msg(s, err == null ? "副本開始（" + party.size() + " 人）。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED);
+                boolean all = a.length > 1 && a[1].equalsIgnoreCase("all");
+                int dIdx = all ? 3 : 2;
+                int diff = a.length > dIdx ? com.magicsurvival.core.TestKitService.parseDifficulty(a[dIdx]) : 0;
+                if (diff < 0) { msg(s, "難度請填 簡單／中等／困難／夢魘（或 0～3）。", NamedTextColor.RED); return true; }
+                String err = plugin.dungeon().enter(party, null, bossArg, diff);
+                msg(s, err == null ? "副本開始（" + party.size() + " 人，" + com.magicsurvival.core.DungeonService.DIFF_NAME[diff] + "）。" : err, err == null ? NamedTextColor.GREEN : NamedTextColor.RED);
+            }
+            case "testkit" -> {
+                if (!(s instanceof Player p)) { msg(s, "只有玩家能用。", NamedTextColor.RED); return true; }
+                if (a.length > 1 && a[1].equalsIgnoreCase("restore")) {
+                    msg(s, plugin.testKit().restore(p) ? "已還原。" : "你沒有測試配裝的快照。", NamedTextColor.YELLOW);
+                    return true;
+                }
+                if (a.length < 2) { msg(s, "用法：/ms testkit <首領代號> [簡單|中等|困難|夢魘] [fire|ice|lightning|earth]，或 /ms testkit restore", NamedTextColor.YELLOW); return true; }
+                int diff = a.length > 2 ? com.magicsurvival.core.TestKitService.parseDifficulty(a[2]) : 1;
+                if (diff < 0) { msg(s, "難度請填 簡單／中等／困難／夢魘（或 0～3）。", NamedTextColor.RED); return true; }
+                String el = a.length > 3 ? com.magicsurvival.core.TestKitService.parseElement(a[3]) : null;
+                if (a.length > 3 && el == null) { msg(s, "元素請填 fire、ice、lightning 或 earth。", NamedTextColor.RED); return true; }
+                String err = plugin.testKit().start(p, a[1].toLowerCase(), diff, el);
+                if (err != null) msg(s, err, NamedTextColor.RED);
+            }
+            case "report" -> {
+                java.io.File f = new java.io.File(plugin.getDataFolder(), "reports.log");
+                if (!f.exists()) { msg(s, "還沒有戰後報告。", NamedTextColor.YELLOW); return true; }
+                try {
+                    java.util.List<String> lines = java.nio.file.Files.readAllLines(f.toPath());
+                    int from = lines.size() - 1;
+                    while (from > 0 && !lines.get(from).contains("戰後報告：")) from--;
+                    for (int i = Math.max(0, from); i < lines.size(); i++) msg(s, lines.get(i), NamedTextColor.GRAY);
+                } catch (java.io.IOException ex) { msg(s, "讀不到報告：" + ex.getMessage(), NamedTextColor.RED); }
             }
             case "fort" -> {
                 String sub = a.length > 1 ? a[1].toLowerCase() : "place";   // place [troll|minotaur]
@@ -569,7 +597,8 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms stone <low|mid|high> <數量> [玩家]　/ms setcity", NamedTextColor.GRAY);
         msg(s, "/ms dummy [元素] [生命]（訓練假人）　/ms cd [玩家]（清冷卻補魔）　/ms unlock [玩家]（解鎖並裝備火系技能）", NamedTextColor.GRAY);
         msg(s, "/ms fort [place] [troll|minotaur|harpy]、/ms fort list、/ms fort remove 代號（放置要塞小木屋）", NamedTextColor.GRAY);
-        msg(s, "/ms dungeon [all] [troll|minotaur|harpy]（進入副本；all＝全體在線玩家）", NamedTextColor.GRAY);
+        msg(s, "/ms dungeon [all] <首領代號> [簡單|中等|困難|夢魘]（進入副本；all＝全體在線玩家）　/ms dungeon stop", NamedTextColor.GRAY);
+        msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]　/ms quest <數量> [玩家]", NamedTextColor.GRAY);
     }
 

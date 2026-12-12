@@ -144,6 +144,9 @@ public class DungeonService implements Listener {
         return r != null && r.isInside(p);
     }
 
+    /** 還跟某一場副本有關（戰場、復活室、休息區或結算小屋）。 */
+    public boolean involved(Player p) { return runOf(p) != null; }
+
     public boolean handleDeath(Player p) {
         Run r = runOf(p);
         return r != null && r.handleDeath(p);
