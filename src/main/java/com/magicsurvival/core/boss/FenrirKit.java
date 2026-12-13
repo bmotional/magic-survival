@@ -46,8 +46,8 @@ final class FenrirKit extends BossKit {
 
     FenrirKit(BossArena a) { super(a); }
 
-    /** 鎖鏈長度從巨岩邊緣算起：16 格、30 格、斷了。 */
-    private double leashR() { return phase == 0 ? ROCK + 16 : phase == 1 ? ROCK + 30 : 0; }
+    /** 鎖鏈長度從巨岩邊緣算起：22.5 格、39.5 格、斷了（場地半徑 58→72 時照比例拉長，離中央約 32、49 格）。 */
+    private double leashR() { return phase == 0 ? ROCK + 22.5 : phase == 1 ? ROCK + 39.5 : 0; }
 
     @Override public void start() {
         long now = System.currentTimeMillis();
