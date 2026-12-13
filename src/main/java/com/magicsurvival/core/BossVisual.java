@@ -335,7 +335,8 @@ public final class BossVisual {
         /** 名牌：跟原版一樣看「名字是否顯示」，本體暫時隱形（例如鑽地）時也收起來。 */
         void tickPlate(Location l) {
             Component name = mob.customName();
-            if (name == null || !mob.isCustomNameVisible() || mob.isInvisible() || !mob.isValid()) { dropPlate(); return; }
+            // 不能用 mob.isInvisible()：掛模型的本體一直有隱形藥水，那樣名牌永遠不會出現（鑽地時技能會把名字設成不顯示）
+            if (name == null || !mob.isCustomNameVisible() || !mob.isValid()) { dropPlate(); return; }
             double h = Math.max(topBlocks > 0 ? topBlocks * grow : 0, mob.getHeight()) + 0.25;
             Location at = l.clone().add(0, h, 0);
             at.setYaw(0); at.setPitch(0);

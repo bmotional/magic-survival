@@ -168,7 +168,7 @@ final class WildAbilities {
         // 放完技能落地休息 3 秒，是輸出窗口
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!k.isValid()) return;
-            k.teleport(ground(k.getLocation()));
+            k.teleport(ground(k.getLocation()), io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
             k.setAI(false);
             lv.restUntil = System.currentTimeMillis() + 3000;
             k.getWorld().playSound(k.getLocation(), Sound.ENTITY_PHANTOM_FLAP, 1.5f, 0.6f);
@@ -348,7 +348,7 @@ final class WildAbilities {
                     return;
                 }
                 if (t >= 51) {
-                    k.teleport(strike);
+                    k.teleport(strike, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);   // 掛著模型（乘客）時一般傳送會失敗
                     k.setInvisible(false);
                     k.setInvulnerable(false);
                     k.setAI(true);
