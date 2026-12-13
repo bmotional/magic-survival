@@ -26,8 +26,8 @@ final class FenrirKit extends BossKit {
     private long nMelee, nJaw, nChain, nHowl, nHunt, nBite, nPounce;
     /** 臉部弱點的中心與口鼻（模型像素，跟 tools/gen_boss_red.py 的 FEN_FACE 同一點）。 */
     private static final double[] FACE = {8, 186, -174}, MOUTH = {8, 156, -182}, EYE_L = {-6, 188.5, -158}, EYE_R = {22, 188.5, -158};
-    /** 低頭咬的時候，嘴落在身體中心前方約 18.5 格。 */
-    private static final double BITE_REACH = 18.5, BITE_R = 4.5;
+    /** 低頭咬的時候，嘴落在身體中心前方約 19 格。 */
+    private static final double BITE_REACH = 19.0, BITE_R = 4.5;
     private static final double WEAK_MULT = 1.5;
     private org.bukkit.entity.Slime face;
     private int phase = 0;

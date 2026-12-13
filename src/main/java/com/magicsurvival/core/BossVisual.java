@@ -371,11 +371,11 @@ public final class BossVisual {
                             ownHead = true;
                             int at = actionT, low = Math.min(10, dur / 4), snap = Math.max(low, dur - 12);
                             double k = at < snap ? ease((double) at / low) : 1 - ease((at - snap - 4) / 8.0);
-                            crouch = 24 * k;
-                            neckA = lerp(neckA, -1.35, k);
-                            headAdd = 0.7 * k;
-                            if (at < snap) jawAdd = -0.45 * k + Math.sin(t * 0.7) * 0.03 * k;          // 張口低吼、微微顫動
-                            else if (at < snap + 4) { double q = ease((at - snap) / 4.0); jawAdd = lerp(-0.6, 0.12, q); neckA += 0.25 * q; headAdd -= 0.15 * q; lean = -0.1; }
+                            crouch = 20 * k;
+                            neckA = lerp(neckA, -1.2, k);
+                            headAdd = 0.6 * k;
+                            if (at < snap) jawAdd = -0.3 * k + Math.sin(t * 0.7) * 0.03 * k;          // 張口低吼、微微顫動
+                            else if (at < snap + 4) { double q = ease((at - snap) / 4.0); jawAdd = lerp(-0.45, 0.12, q); neckA += 0.25 * q; headAdd -= 0.15 * q; lean = -0.1; }
                             else jawAdd = 0.12 * k;
                         }
                         case "pounce" -> {
@@ -384,11 +384,11 @@ public final class BossVisual {
                             int at = actionT, low = 10, jump = Math.max(low, dur - 24), land = jump + 14;
                             if (at < jump) {
                                 double k = ease((double) at / low);
-                                crouch = 30 * k; neckA = lerp(neckA, -1.2, k); headAdd = 0.6 * k; jawAdd = -0.25 * k;
+                                crouch = 22 * k; neckA = lerp(neckA, -1.1, k); headAdd = 0.55 * k; jawAdd = -0.2 * k;
                                 legFront = -0.25 * k; legHind = 0.2 * k;
                             } else if (at < land) {
                                 double q = ease((at - jump) / 4.0);
-                                crouch = 30 * (1 - q); neckA = lerp(-1.2, -0.25, q); headAdd = lerp(0.6, 0.15, q); jawAdd = -0.55 * q;
+                                crouch = 22 * (1 - q); neckA = lerp(-1.1, -0.25, q); headAdd = lerp(0.55, 0.15, q); jawAdd = -0.55 * q;
                                 legFront = lerp(-0.25, 0.95, q); legHind = lerp(0.2, -0.85, q); lean = -0.12 * q;
                             } else {
                                 double q = ease((at - land) / 10.0);
