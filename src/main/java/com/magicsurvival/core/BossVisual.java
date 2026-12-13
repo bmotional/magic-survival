@@ -382,7 +382,7 @@ public final class BossVisual {
             t++;
             Location l = mob.getLocation();
             if (t % 10 == 1) syncNames();
-            if (wild) tickPlate(l);
+            if (plate != null) dropPlate();   // 頭上名牌已改成準心指到時在畫面上方顯示（TargetBarService）
             double dx = l.getX() - last.getX(), dz = l.getZ() - last.getZ();
             double sp = Math.sqrt(dx * dx + dz * dz);
             last = l.clone();
