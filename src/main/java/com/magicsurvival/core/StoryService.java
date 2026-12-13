@@ -220,6 +220,9 @@ public final class StoryService implements Listener {
             for (int cz = (r.bz(-8)) >> 4; cz <= (r.bz(100)) >> 4; cz++) w.addPluginChunkTicket(cx, cz, plugin);
         build(r);
         spawnVera(r, r.at(0, 0, 7, 180f));
+        p.setFoodLevel(20);                                // 序章裡不會餓
+        p.setSaturation(20f);
+        p.setExhaustion(0f);
         p.setPlayerTime(6000, false);                      // 序章固定白天、晴天
         p.setPlayerWeather(org.bukkit.WeatherType.CLEAR);
         spawnLabels(r);
@@ -255,6 +258,13 @@ public final class StoryService implements Listener {
             v.getPersistentDataContainer().set(tagKey, PersistentDataType.STRING, "vera:" + r.who);
         });
         r.stuff.add(r.vera);
+    }
+
+    /** 序章裡不會餓：飢餓值不會往下掉（吃東西照常）。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onHunger(org.bukkit.event.entity.FoodLevelChangeEvent e) {
+        if (e.getEntity() instanceof Player p && runs.containsKey(p.getUniqueId())
+                && e.getFoodLevel() < p.getFoodLevel()) e.setCancelled(true);
     }
 
     /** 薇拉不會受傷（創造模式的拳頭也打不動）。 */
