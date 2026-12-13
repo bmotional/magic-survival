@@ -166,6 +166,8 @@ public final class WildService implements Listener {
         /** 最後一下是技能（不是平 A）打的玩家；最後一下是平 A 時為 null。 */
         UUID lastSkill;
         long nextRing;
+        /** 最後一次有玩家在 32 格內的時間：太久沒人靠近就自己消失，免得躲在洞裡、牆後的怪一直佔著生成名額。 */
+        long lastNear = System.currentTimeMillis();
         boolean summoned;
         /** 掘墓人挖墳中（到這個時間爬出遺骸）與挖的期間受到的傷害；叫出來的小怪。 */
         long digUntil;
@@ -311,9 +313,20 @@ public final class WildService implements Listener {
         }
         if (best == null) return false;
         int cap = plugin.getConfig().getInt("wild.per-player-cap", 6);
+        return countNear(best, at.getY()) < cap;
+    }
+
+    /**
+     * 玩家附近（水平 48 格、跟 y 相差 16 格內）有幾隻野外魔物。只算同一層：地底洞穴裡玩家碰不到的怪
+     * 不會佔掉地表的名額，反過來也一樣。
+     */
+    private int countNear(Player p, double y) {
         int n = 0;
-        for (Entity en : best.getNearbyEntities(48, 48, 48)) if (live.containsKey(en.getUniqueId())) n++;
-        return n < cap;
+        for (Entity en : p.getNearbyEntities(48, 64, 48)) {
+            if (!live.containsKey(en.getUniqueId())) continue;
+            if (Math.abs(en.getLocation().getY() - y) <= 16) n++;
+        }
+        return n;
     }
 
     /** 原版怪物在這裡生成時，要換成哪一隻（null＝取消，不換）。 */
@@ -666,9 +679,7 @@ public final class WildService implements Listener {
             for (Player p : main.getPlayers()) {
                 PlayerData d = plugin.data().get(p);
                 if (d == null || d.spirit || p.isDead() || plugin.death().isDowned(p)) continue;
-                int n = 0;
-                for (Entity en : p.getNearbyEntities(48, 48, 48)) if (live.containsKey(en.getUniqueId())) n++;
-                if (n < cap) trySpawnNear(p);
+                if (countNear(p, p.getLocation().getY()) < cap) trySpawnNear(p);
             }
         }
         // 行為與清理
@@ -691,6 +702,18 @@ public final class WildService implements Listener {
                 if (dd < best) { best = dd; nearest = p; }
             }
             if (lv.def.tier() == Tier.RARE) le.setCustomNameVisible(rareNear && nearest != null && best < 20 * 20);
+            // 太久沒有玩家靠近（32 格內）就收掉：一般怪 40 秒、稀有怪 3 分鐘。只收系統生成的（不存檔的）；
+            // 建築與試煉密室接手的原版怪會存檔、只生一次，不能收
+            boolean anyNear = false;
+            for (Player p : e.getWorld().getPlayers())
+                if (p.getLocation().distanceSquared(e.getLocation()) < 32 * 32) { anyNear = true; break; }
+            if (anyNear) lv.lastNear = now;
+            else if (!e.isPersistent() && !lv.minion && !e.getWorld().getName().startsWith("ms_") && now - lv.lastNear > (lv.def.tier() == Tier.RARE ? 180_000 : 40_000)) {
+                if (le instanceof Mob vm) BossVisual.detach(vm);
+                e.remove();
+                it.remove();
+                continue;
+            }
             if (le instanceof Mob m && !lv.noRetarget) {
                 // 目標跑遠（32 格外）、換了世界或已離線就放掉，否則模型會一直轉頭看著根本追不到的人，移動方向跟看的方向對不上
                 if (m.getTarget() instanceof Player tp && (!tp.isOnline() || !tp.getWorld().equals(e.getWorld())
