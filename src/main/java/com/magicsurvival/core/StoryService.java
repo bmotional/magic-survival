@@ -622,10 +622,10 @@ public final class StoryService implements Listener {
             }
             case 8 -> {
                 if (maxGemLevel(p) >= 2) advance(p, r);
-                else if (d.stoneLow < Skills.upgradeAmount(2) && !r.toppedUp) {
-                    r.toppedUp = true;
+                else if (d.stoneLow < Skills.upgradeAmount(2)) {
                     d.stoneLow = Skills.upgradeAmount(2);
-                    p.sendMessage(Component.text("【先知薇拉】魔法石不夠？這些給你。", NamedTextColor.GOLD));
+                    if (!r.toppedUp) p.sendMessage(Component.text("【先知薇拉】魔法石不夠？這些給你。", NamedTextColor.GOLD));
+                    r.toppedUp = true;
                 }
             }
             case 9 -> {
@@ -633,10 +633,10 @@ public final class StoryService implements Listener {
                 else {
                     Supports.Def sd = Supports.get(TEACH_SUPPORT);
                     int cost = sd == null ? 0 : Supports.cost(sd, 0);
-                    if (d.stoneLow < cost && !r.toppedUp) {
-                        r.toppedUp = true;
+                    if (d.stoneLow < cost) {          // 魔法石拿去多升級了也不會卡關：不夠就補到剛好
                         d.stoneLow = cost;
-                        p.sendMessage(Component.text("【先知薇拉】魔法石不夠？這些給你。", NamedTextColor.GOLD));
+                        if (!r.toppedUp) p.sendMessage(Component.text("【先知薇拉】魔法石不夠買輔助？這些給你。", NamedTextColor.GOLD));
+                        r.toppedUp = true;
                     }
                 }
             }
