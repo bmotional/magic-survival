@@ -110,9 +110,18 @@ public final class WildService implements Listener {
         add(new Def("void_walker", "虛空行者", Tier.BLUE, "", EntityType.ENDERMAN, 1.0, 30, 3.0, "會瞬移，盯著牠看不會被惹怒"));
         add(new Def("void_clam", "虛空貝", Tier.WHITE, "", EntityType.SHULKER, 1.0, 12, 1.4, "固定在城市牆上射漂浮彈"));
     }
+
+    // 亡魂墓原（12/13）：無屬性亡靈系列，只在亡魂墓原出現（不進一般隨機池）。白怪沿用墓窟遺骸。
+    static {
+        add(new Def("grave_digger", "掘墓人", Tier.BLUE, "", EntityType.WITHER_SKELETON, 0.9, 30, 2.6, "停下來挖墳 2 秒，挖完爬出 2 隻遺骸；挖的時候打夠痛會被打斷"));
+        add(new Def("lantern_wraith", "墓燈幽魂", Tier.BLUE, "", EntityType.SKELETON, 1.0, 22, 2.2, "看不見身體、只看到墓燈；中距離丟鬼火，落點先亮圈"));
+        add(new Def("grave_knight", "亡骸騎士", Tier.RARE, "", EntityType.WITHER_SKELETON, 1.5, 130, 4.4, "斷魂斬（直線預警）；血量剩 2/3、1/3 時召來亡者行軍"));
+    }
+    /** 亡魂墓原的魔物（依階級）。 */
+    static final java.util.Set<String> UNDEAD = java.util.Set.of("crypt_sword", "crypt_archer", "grave_digger", "lantern_wraith", "grave_knight");
     static final java.util.Set<String> SPECIAL = java.util.Set.of("crypt_sword", "crypt_archer", "blind_spider", "sulfur_beetle", "cave_slime",
             "lost_dwarf", "abyss_keeper", "drowned_ghost", "abyss_fish", "sea_priest", "trial_wind", "nether_flame", "wailing_soul", "slag",
-            "nether_jailer", "nether_boar", "void_walker", "void_clam");
+            "nether_jailer", "nether_boar", "void_walker", "void_clam", "grave_digger", "lantern_wraith", "grave_knight");
     static final Def CAVE_SLIME_SMALL = new Def("cave_slime_small", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 4, 0.8, "分裂出的小塊");
     static final Def SLAG_SMALL = new Def("slag_small", "熔渣塊", Tier.WHITE, "fire", EntityType.MAGMA_CUBE, 1.0, 5, 1.0, "分裂出的小塊");
     /** 冥府強度固定等同主世界 1000 格。 */
@@ -155,6 +164,10 @@ public final class WildService implements Listener {
         UUID lastSkill;
         long nextRing;
         boolean summoned;
+        /** 掘墓人挖墳中（到這個時間爬出遺骸）與挖的期間受到的傷害；叫出來的小怪。 */
+        long digUntil;
+        double digTaken;
+        final java.util.List<UUID> kids = new java.util.ArrayList<>();
         /** 一般副本的怪：不受詛咒影響；塔防的怪不自動追人（由副本自己控制）。 */
         boolean noCurse, noRetarget;
         int cs(PlayerData pd) { return noCurse ? 0 : pd.curseSel(); }
@@ -450,6 +463,14 @@ public final class WildService implements Listener {
 
     private Def pick(Tier t) { return pick(t, java.util.Map.of(), 0); }
 
+    /** 亡魂墓原：從無屬性亡靈裡挑這個階級的（白怪是兩種墓窟遺骸）。 */
+    private Def pickUndead(Tier t) {
+        java.util.List<Def> l = new java.util.ArrayList<>();
+        for (String id : UNDEAD) { Def d = DEFS.get(id); if (d != null && d.tier() == t) l.add(d); }
+        if (l.isEmpty()) return pick(t);
+        return l.get(rng.nextInt(l.size()));
+    }
+
     /**
      * 依生態區挑魔物。zone＝屬性→權重（空＝沒有屬性區，任何屬性都可能）。
      * 白怪不分區；該區沒有這個階級的魔物時往下降一階（稀有→藍→白）。
@@ -601,8 +622,7 @@ public final class WildService implements Listener {
             }
             java.util.Map<String, Double> zone = zoneOf(at);
             if (zone.isEmpty() && t != Tier.WHITE && fromSpawn < 300) t = Tier.WHITE;     // 沒有屬性區：新手範圍只出白怪
-            Def d = pick(t, zone, fromSpawn);
-            if (t == Tier.WHITE && "summon".equals(zoneEl) && rng.nextDouble() < 0.5) d = get(rng.nextBoolean() ? "crypt_sword" : "crypt_archer");  // 亡魂墓原：遊蕩的遺骸
+            Def d = "summon".equals(zoneEl) ? pickUndead(t) : pick(t, zone, fromSpawn);      // 亡魂墓原只出無屬性亡靈
             if (d.body() == EntityType.PHANTOM || d.body() == EntityType.BLAZE) at.add(0, 4, 0);
             int pack = d.id().equals("stone_wolf") || d.id().equals("ice_wolf") ? 2 : 1;
             for (int i = 0; i < pack; i++) {

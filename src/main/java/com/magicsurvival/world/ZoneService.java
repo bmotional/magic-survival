@@ -45,7 +45,7 @@ public final class ZoneService implements Listener {
             sampler = null;
             plugin.getLogger().warning("元素生態域：讀不到原版生態，改成不分溫度帶（" + ex + "）");
         }
-        boolean summon = plugin.getConfig().getBoolean("worldgen.summon-zone", false);
+        boolean summon = plugin.getConfig().getBoolean("worldgen.summon-zone", true);
         Zones.MAIN = new Zones(w.getSeed(), sp.getX(), sp.getZ(), sampler, summon);
         if (plugin.getConfig().getBoolean("worldgen.zones", true)) {
             w.getPopulators().add(new ZonePainter(Zones.MAIN));
@@ -74,7 +74,7 @@ public final class ZoneService implements Listener {
             if (el != null && !el.equals(was)) {
                 inside.put(id, el);
                 p.showTitle(Title.title(Component.text(Zones.name(el), Elements.color(el)),
-                        Component.text(Elements.name(el) + "元素生態域・魔物較強、獎勵較好", NamedTextColor.GRAY),
+                        Component.text(el.equals("summon") ? "亡靈出沒・無屬性魔物・獎勵較好" : Elements.name(el) + "元素生態域・魔物較強、獎勵較好", NamedTextColor.GRAY),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(1800), Duration.ofMillis(600))));
                 switch (el) {
                     case "ice", "lightning", "poison" -> p.setPlayerWeather(WeatherType.DOWNFALL);
@@ -131,7 +131,7 @@ public final class ZoneService implements Listener {
         }
         if (h == null) return "這裡不在元素生態域裡。" + band;
         Zones.Zone z = h.zone();
-        return String.format("%s【%s】%s帶　中心 %.0f, %.0f　半徑約 %.0f　離邊緣 %.0f 格", Zones.name(z.element()), Elements.name(z.element()),
+        return String.format("%s【%s】%s帶　中心 %.0f, %.0f　半徑約 %.0f　離邊緣 %.0f 格", Zones.name(z.element()), z.element().equals("summon") ? "無屬性亡靈" : Elements.name(z.element()),
                 bandName(z.band()), z.cx(), z.cz(), z.r(), h.inset());
     }
 
@@ -154,7 +154,7 @@ public final class ZoneService implements Listener {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < Zones.ELEMENTS.size(); i++) {
             if (c[1 + i] == 0 && Zones.ELEMENTS.get(i).equals("summon")) continue;
-            sb.append(Elements.name(Zones.ELEMENTS.get(i))).append(String.format(" %.0f%%　", zone == 0 ? 0 : c[1 + i] * 100.0 / zone));
+            sb.append(Zones.ELEMENTS.get(i).equals("summon") ? "亡靈" : Elements.name(Zones.ELEMENTS.get(i))).append(String.format(" %.0f%%　", zone == 0 ? 0 : c[1 + i] * 100.0 / zone));
         }
         out.add("各元素佔生態域：" + sb.toString().trim());
         if (!zs.bands()) out.add("注意：讀不到原版生態，目前不分溫度帶。");

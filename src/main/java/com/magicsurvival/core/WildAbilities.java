@@ -76,6 +76,19 @@ final class WildAbilities {
             case "nether_jailer" -> hold(eq, Material.STONE_SWORD);
             case "drowned_ghost" -> { if (rng.nextDouble() < 0.1) hold(eq, Material.TRIDENT); }
             case "nether_boar" -> { if (le instanceof org.bukkit.entity.Hoglin h) h.setImmuneToZombification(true); }
+            case "grave_digger" -> hold(eq, Material.IRON_SHOVEL);
+            case "grave_knight" -> {
+                hold(eq, Material.NETHERITE_SWORD);
+                if (eq != null) { eq.setHelmet(new ItemStack(Material.IRON_HELMET)); eq.setHelmetDropChance(0f); }
+            }
+            case "lantern_wraith" -> {             // 身體隱形、只看得到頭上的墓燈；不拿弓（不射箭）
+                le.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
+                if (eq != null) {
+                    eq.setItemInMainHand(new ItemStack(Material.AIR));
+                    eq.setHelmet(new ItemStack(Material.SOUL_LANTERN));
+                    eq.setHelmetDropChance(0f);
+                }
+            }
             default -> { }
         }
     }
@@ -107,6 +120,9 @@ final class WildAbilities {
             case "nidhogg_whelp" -> rotBreath(k, lv, nearest, dist, now);
             case "lost_dwarf" -> pickThrow(k, lv, nearest, dist, now);
             case "abyss_keeper" -> { }          // 沿用原版深暗之域的玩法，不加技能環
+            case "grave_digger" -> digGrave(k, lv, dist, now);
+            case "lantern_wraith" -> ghostFire(k, lv, nearest, dist, now);
+            case "grave_knight" -> graveKnight(k, lv, nearest, dist, now);
             default -> { return false; }
         }
         return true;
@@ -496,6 +512,102 @@ final class WildAbilities {
         });
     }
 
+    // ------------------------------------------------------------ 亡魂墓原（無屬性亡靈，12/13）
+
+    /** 掘墓人：停下來挖墳 2 秒（腳邊冒土與魂火），挖完爬出 2 隻墓窟遺骸；挖的期間受到最大生命 12% 的傷害就被打斷。場上最多 4 隻。 */
+    private void digGrave(LivingEntity k, WildService.Live lv, double dist, long now) {
+        if (lv.digUntil == 0 && !k.hasAI()) k.setAI(true);        // 挖到一半區塊被卸載過：恢復行動
+        if (lv.digUntil > 0) {
+            Location c = k.getLocation();
+            if (now < lv.digUntil) {
+                c.getWorld().spawnParticle(Particle.BLOCK, c.clone().add(0, 0.2, 0), 14, 0.8, 0.1, 0.8, Material.SOUL_SOIL.createBlockData());
+                c.getWorld().spawnParticle(Particle.SOUL, c.clone().add(0, 0.3, 0), 4, 0.8, 0.1, 0.8, 0.01);
+                c.getWorld().playSound(c, Sound.BLOCK_GRAVEL_BREAK, 1f, 0.7f);
+                return;
+            }
+            lv.digUntil = 0;
+            k.setAI(true);
+            raiseDead(k, lv, 2, 2.5);
+            return;
+        }
+        if (dist > 14 || now < lv.nextRing) return;
+        if (aliveKids(lv) >= 4) { lv.nextRing = now + 4000; return; }
+        lv.nextRing = now + 14000;
+        lv.digUntil = now + 2000;
+        lv.digTaken = 0;
+        k.setAI(false);
+        k.getWorld().playSound(k.getLocation(), Sound.ENTITY_SKELETON_AMBIENT, 1.5f, 0.5f);
+    }
+
+    private int aliveKids(WildService.Live lv) {
+        lv.kids.removeIf(id -> { Entity e = Bukkit.getEntity(id); return e == null || e.isDead() || !e.isValid(); });
+        return lv.kids.size();
+    }
+
+    /** 從地下爬出 n 隻墓窟遺骸（召喚出的小怪：不給獎勵）。 */
+    private void raiseDead(LivingEntity k, WildService.Live lv, int n, double r) {
+        Location c = k.getLocation();
+        c.getWorld().playSound(c, Sound.ENTITY_ZOMBIE_VILLAGER_CURE, 0.8f, 0.5f);
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * i / n + rng.nextDouble();
+            Location at = ground(c.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r)).add(0, 1, 0);
+            at.getWorld().spawnParticle(Particle.SOUL, at, 20, 0.4, 0.3, 0.4, 0.02);
+            at.getWorld().spawnParticle(Particle.BLOCK, at, 20, 0.4, 0.2, 0.4, Material.SOUL_SOIL.createBlockData());
+            WildService.Def d = WildService.get(rng.nextBoolean() ? "crypt_sword" : "crypt_archer");
+            LivingEntity m = wild.spawn(d, at, lv.factor);
+            if (m != null) { wild.markMinion(m); lv.kids.add(m.getUniqueId()); }
+        }
+    }
+
+    /** 墓燈幽魂：身邊飄魂火；離玩家 3–16 格時丟鬼火，落點先亮圈 0.9 秒，命中緩速。 */
+    private void ghostFire(LivingEntity k, WildService.Live lv, Player nearest, double dist, long now) {
+        k.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, k.getLocation().add(0, 1.2, 0), 3, 0.25, 0.5, 0.25, 0.01);
+        if (nearest == null || dist < 3 || dist > 16 || now < lv.nextRing) return;
+        lv.nextRing = now + 3500;
+        Location a = k.getEyeLocation();
+        Location b = ground(nearest.getLocation());
+        k.getWorld().playSound(a, Sound.PARTICLE_SOUL_ESCAPE, 2f, 0.8f);
+        warnCircle(k, b, 1.6, Particle.SOUL_FIRE_FLAME, 18, () -> { });
+        lob(k, a, b, Particle.SOUL_FIRE_FLAME, 18, at -> {
+            at.getWorld().spawnParticle(Particle.SOUL, at.clone().add(0, 0.4, 0), 25, 0.8, 0.3, 0.8, 0.02);
+            at.getWorld().playSound(at, Sound.BLOCK_SOUL_SAND_BREAK, 1.2f, 0.6f);
+            for (Player p : near(at, 1.6)) {
+                wild.skillDamage(lv, p, 0.8);
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 0, false, true, true));
+            }
+        });
+    }
+
+    /** 亡骸騎士：斷魂斬（前方 7 格直線，1.2 秒預警，擊退）；血量剩 2/3、1/3 時「亡者行軍」，地面亮圈 1.5 秒後爬出 3 隻遺骸。 */
+    private void graveKnight(LivingEntity k, WildService.Live lv, Player nearest, double dist, long now) {
+        double frac = k.getHealth() / maxHp(k);
+        if ((lv.stage == 0 && frac <= 2.0 / 3) || (lv.stage == 1 && frac <= 1.0 / 3)) {
+            lv.stage++;
+            Location c = k.getLocation();
+            k.getWorld().playSound(c, Sound.ENTITY_WITHER_AMBIENT, 1.2f, 0.6f);
+            warnCircle(k, c, 4, Particle.SOUL, 30, () -> raiseDead(k, lv, 3, 4));
+            return;
+        }
+        if (nearest == null || dist > 7 || now < lv.nextRing) return;
+        lv.nextRing = now + 7000;
+        Location c = ground(k.getLocation());
+        Vector dir = flat(nearest.getLocation().toVector().subtract(c.toVector()));
+        face(k, dir);
+        k.getWorld().playSound(c, Sound.ITEM_TRIDENT_RETURN, 1.5f, 0.5f);
+        warnLine(k, c, dir, 7, 1.2, Particle.SOUL_FIRE_FLAME, 24, () -> {
+            k.getWorld().playSound(c, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.6f, 0.6f);
+            for (double s2 = 1; s2 <= 7; s2 += 1) {
+                Location l = c.clone().add(dir.clone().multiply(s2));
+                l.getWorld().spawnParticle(Particle.SWEEP_ATTACK, l.getX(), c.getY() + 1, l.getZ(), 1, 0, 0, 0, 0);
+            }
+            for (Player p : near(c, 8)) {
+                if (!inLine(c, dir, 7, 1.2, p.getLocation())) continue;
+                wild.skillDamage(lv, p, 1.0);
+                p.setVelocity(dir.clone().multiply(1.1).setY(0.35));
+            }
+        });
+    }
+
     // ------------------------------------------------------------ 被打、打人、死亡
 
     /** 玩家打到這隻：弱點、護甲、打斷。回傳修正後的傷害。 */
@@ -516,6 +628,18 @@ final class WildAbilities {
                 if ("ice".equals(element)) {
                     if (lv.crackUntil <= now) k.getWorld().playSound(k.getLocation(), Sound.BLOCK_STONE_BREAK, 1.2f, 0.7f);
                     lv.crackUntil = now + 3000;
+                }
+            }
+            case "grave_digger" -> {              // 挖墳時受到最大生命 12% 的傷害就被打斷
+                if (lv.digUntil > 0) {
+                    lv.digTaken += amount;
+                    if (lv.digTaken >= maxHp(k) * 0.12) {
+                        lv.digUntil = 0;
+                        lv.nextRing = now + 8000;
+                        k.setAI(true);
+                        k.getWorld().playSound(k.getLocation(), Sound.ITEM_SHIELD_BREAK, 1.5f, 0.8f);
+                        k.getWorld().spawnParticle(Particle.CRIT, k.getLocation().add(0, 1.2, 0), 20, 0.4, 0.5, 0.4, 0.2);
+                    }
                 }
             }
             case "snow_mane" -> {                 // 冰繭：受到最大生命 15% 的傷害就碎掉
@@ -553,7 +677,8 @@ final class WildAbilities {
             case "ice_bear_king" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 0, false, true, true));
             case "muspel_guard" -> vp.setFireTicks(40);
             case "blind_spider" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 1, false, true, true));
-            case "nether_jailer" -> Bukkit.getScheduler().runTask(plugin, () -> vp.removePotionEffect(PotionEffectType.WITHER));
+            case "nether_jailer", "grave_digger", "grave_knight" -> Bukkit.getScheduler().runTask(plugin, () -> vp.removePotionEffect(PotionEffectType.WITHER));
+            case "lantern_wraith" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 0, false, true, true));
             default -> { }
         }
         return v;
