@@ -763,7 +763,17 @@ for _s in B.values():
 IDS = list(B)
 G.BOSSES.update(B)
 
+def write_tops():
+    """每個野怪模型的頭頂高度（像素，腳底＝0），給伺服器把名字和血量擺在模型頭上。"""
+    import json, os
+    tops = {bid: round(max(p[2][1] for p in spec["parts"]), 2) for bid, spec in G.BOSSES.items() if spec.get("parts")}
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources", "bossrig", "_wildtops.json")
+    with open(path, "w") as f:
+        json.dump(tops, f, ensure_ascii=False, indent=0, sort_keys=True)
+
+
 if __name__ == "__main__":
+    write_tops()
     want = sys.argv[1:] or IDS
     for bid in want:
         G.build(bid, G.BOSSES[bid])

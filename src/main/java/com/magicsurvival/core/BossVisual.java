@@ -11,6 +11,9 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mob;
+import org.bukkit.entity.TextDisplay;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -158,7 +161,24 @@ public final class BossVisual {
         if (BY_MOB.containsKey(mob.getUniqueId())) return;        // 已經掛著模型（區塊重新載入時避免重複）
         attach(plugin, mob, modelId, scale, drop);
         Entry e = BY_MOB.get(mob.getUniqueId());
-        if (e != null) { e.wild = true; e.engage = engage; }
+        if (e != null) {
+            e.wild = true; e.engage = engage;
+            Double top = tops(plugin).get(modelId);
+            e.topBlocks = top == null ? -1 : top / 16.0 * scale - drop;
+        }
+    }
+
+    private static Map<String, Double> TOPS;
+
+    /** 每個模型的頭頂高度（模型像素，腳底＝0），由 tools/gen_wild.py 產生。 */
+    private static Map<String, Double> tops(MagicSurvivalPlugin plugin) {
+        if (TOPS != null) return TOPS;
+        TOPS = new HashMap<>();
+        try (var in = plugin.getResource("bossrig/_wildtops.json")) {
+            if (in != null) for (var en : JsonParser.parseReader(new InputStreamReader(in)).getAsJsonObject().entrySet())
+                TOPS.put(en.getKey(), en.getValue().getAsDouble());
+        } catch (Throwable ignored) { }
+        return TOPS;
     }
 
     /** 這隻有沒有掛著自製模型。 */
@@ -211,6 +231,7 @@ public final class BossVisual {
         if (e == null) return;
         e.detached = true;
         for (Bone b : e.bones) { ACTIVE.remove(b.disp.getUniqueId()); b.disp.remove(); }
+        e.dropPlate();
     }
 
     private static void tickAll(MagicSurvivalPlugin plugin) {
@@ -247,6 +268,10 @@ public final class BossVisual {
         double base = -0.9;
         double drop = 0;
         boolean flier = false, wild = false;
+        /** 野外魔物頭上的名字與血量：本體隱形後原版名牌不會顯示，改用文字顯示實體擺在模型頭頂。 */
+        TextDisplay plate;
+        String plateKey = "";
+        double topBlocks = -1;
         /** 野外魔物：交戰距離（格）、頭部左右轉角（弧度，正值＝往左）與張望的目標角、下次換張望方向的 tick。 */
         double engage = 4, headYaw = 0, headYawTo = 0;
         int nextGlance = 0;
@@ -263,16 +288,57 @@ public final class BossVisual {
             return switch (action) { case "melee" -> 12; case "slam" -> 30; case "rock" -> 22; case "charge" -> 56; case "dive" -> 30; case "volley" -> 36; case "gust" -> 36; case "land" -> 46; default -> 1; };
         }
 
+        void dropPlate() {
+            if (plate != null) { ACTIVE.remove(plate.getUniqueId()); if (!plate.isDead()) plate.remove(); plate = null; plateKey = ""; }
+        }
+
+        /** 名牌：跟原版一樣看「名字是否顯示」，本體暫時隱形（例如鑽地）時也收起來。 */
+        void tickPlate(Location l) {
+            Component name = mob.customName();
+            if (name == null || !mob.isCustomNameVisible() || mob.isInvisible() || !mob.isValid()) { dropPlate(); return; }
+            double h = Math.max(topBlocks > 0 ? topBlocks * grow : 0, mob.getHeight()) + 0.25;
+            Location at = l.clone().add(0, h, 0);
+            at.setYaw(0); at.setPitch(0);
+            if (plate == null || plate.isDead() || !plate.isValid()) {
+                plate = mob.getWorld().spawn(at, TextDisplay.class, d -> {
+                    d.setBillboard(Display.Billboard.CENTER);
+                    d.setPersistent(false);
+                    d.setShadowed(true);
+                    d.setViewRange(0.4f);          // 約 25 格內看得到
+                    d.setTeleportDuration(1);
+                    d.setBrightness(new Display.Brightness(15, 15));
+                    d.getPersistentDataContainer().set(tag, PersistentDataType.BYTE, (byte) 1);
+                });
+                ACTIVE.add(plate.getUniqueId());
+                plateKey = "";
+            } else if (plate.getLocation().distanceSquared(at) > 0.0004) plate.teleport(at);
+            var attr = mob.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            double max = attr == null ? Math.max(1, mob.getHealth()) : attr.getValue();
+            double hp = Math.max(0, mob.getHealth());
+            int hpI = (int) Math.ceil(hp), maxI = (int) Math.ceil(max);
+            String key = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(name) + "|" + hpI + "/" + maxI;
+            if (key.equals(plateKey)) return;
+            plateKey = key;
+            int fill = (int) Math.round(10 * Math.max(0, Math.min(1, hp / max)));
+            if (hp > 0 && fill == 0) fill = 1;
+            NamedTextColor bc = fill >= 6 ? NamedTextColor.GREEN : fill >= 3 ? NamedTextColor.YELLOW : NamedTextColor.RED;
+            Component bar = Component.text("▮".repeat(fill), bc).append(Component.text("▮".repeat(10 - fill), NamedTextColor.DARK_GRAY))
+                    .append(Component.text(" " + hpI + "/" + maxI, NamedTextColor.WHITE));
+            plate.text(name.append(Component.newline()).append(bar));
+        }
+
         void tick() {
             if (detached || mob.isDead() || bones.get(0).disp.isDead()) {
                 END = "結束：detached=" + detached + " mobDead=" + mob.isDead();
                 for (Bone b : bones) { ACTIVE.remove(b.disp.getUniqueId()); if (!b.disp.isDead()) b.disp.remove(); }
+                dropPlate();
                 BY_MOB.remove(mob.getUniqueId(), this);
                 done = true;
                 return;
             }
             t++;
             Location l = mob.getLocation();
+            if (wild) tickPlate(l);
             double dx = l.getX() - last.getX(), dz = l.getZ() - last.getZ();
             double sp = Math.sqrt(dx * dx + dz * dz);
             last = l.clone();
