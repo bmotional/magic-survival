@@ -35,10 +35,6 @@ pregen:
   enabled: true
   radius: 1500
 
-# 小地圖：副手小地圖＋第 9 格大地圖。mini-id / big-id 是自動建立的地圖編號，不要改。
-minimap:
-  enabled: true
-
 # 終界：移除終界龍（出口傳送門、龍蛋、第一個折躍門直接出現）。
 end:
   remove-dragon: true

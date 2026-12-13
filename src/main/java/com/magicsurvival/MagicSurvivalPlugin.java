@@ -39,7 +39,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     private com.magicsurvival.core.GuideService guide;
     private com.magicsurvival.core.BackupService backup;
     private com.magicsurvival.core.PregenService pregen;
-    private com.magicsurvival.core.MinimapService minimap;
     private com.magicsurvival.core.EndService end;
     private com.magicsurvival.ui.BarterMenu barter;
     private com.magicsurvival.world.ZoneService zones;
@@ -137,7 +136,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
 
         cityBuilder.start();
 
-        // 封測前：世界備份、預先生成、小地圖、移除終界龍、黃金交易品
+        // 封測前：世界備份、預先生成、移除終界龍、黃金交易品
         barter = new com.magicsurvival.ui.BarterMenu(this);
         // 商人交易畫面與裝備欄按鈕（2026-12-13）
         shop = new com.magicsurvival.ui.TradeShop(this);
@@ -148,9 +147,10 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         backup.start();
         pregen = new com.magicsurvival.core.PregenService(this);
         pregen.start();
-        minimap = new com.magicsurvival.core.MinimapService(this);
-        Bukkit.getPluginManager().registerEvents(minimap, this);
-        minimap.start();
+        // 小地圖已拿掉（暫不考慮）；只清掉舊版發出去的地圖物品
+        var minimapCleanup = new com.magicsurvival.core.MinimapCleanup(this);
+        Bukkit.getPluginManager().registerEvents(minimapCleanup, this);
+        minimapCleanup.start();
         end = new com.magicsurvival.core.EndService(this);
         Bukkit.getPluginManager().registerEvents(end, this);
         end.start();
@@ -245,7 +245,6 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     public com.magicsurvival.core.WorldTreeService worldTree() { return worldTree; }
     public com.magicsurvival.core.BackupService backup() { return backup; }
     public com.magicsurvival.core.PregenService pregen() { return pregen; }
-    public com.magicsurvival.core.MinimapService minimap() { return minimap; }
     public com.magicsurvival.ui.BarterMenu barter() { return barter; }
     private com.magicsurvival.ui.TradeShop shop;
     public com.magicsurvival.ui.TradeShop shop() { return shop; }

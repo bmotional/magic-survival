@@ -570,7 +570,7 @@ public class FortressService implements Listener {
         return out;
     }
 
-    /** 小地圖用：某個世界裡還能挑戰的要塞（位置與階級）。已消耗的不算，所有玩家的小地圖會同時拿掉。 */
+    /** 某個世界裡還能挑戰的要塞（位置與階級），已消耗的不算。原本給小地圖用，小地圖已拿掉，先留著。 */
     public record Mark(double x, double z, String tier) {}
 
     public List<Mark> activeMarks(World w) {
