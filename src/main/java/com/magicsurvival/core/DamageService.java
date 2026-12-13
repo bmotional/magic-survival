@@ -333,7 +333,7 @@ public class DamageService {
         } else {
             cur.endMs = Math.max(cur.endMs, end);
         }
-        target.getWorld().spawnParticle(org.bukkit.Particle.ITEM_SLIME, target.getLocation().add(0, target.getHeight() * 0.6, 0), 6, 0.25, 0.3, 0.25, 0.02);
+        target.getWorld().spawnParticle(org.bukkit.Particle.DUST, target.getLocation().add(0, target.getHeight() * 0.6, 0), 6, 0.25, 0.3, 0.25, 0.0, CombatService.POISON_DUST);
     }
 
     public boolean isPoisoned(LivingEntity e) {
@@ -362,7 +362,7 @@ public class DamageService {
                 continue;
             }
             if (e instanceof LivingEntity le) {
-                le.getWorld().spawnParticle(org.bukkit.Particle.ITEM_SLIME, le.getLocation().add(0, le.getHeight() * 0.7, 0), 4, 0.25, 0.3, 0.25, 0.01);
+                le.getWorld().spawnParticle(org.bukkit.Particle.DUST, le.getLocation().add(0, le.getHeight() * 0.7, 0), 4, 0.25, 0.3, 0.25, 0.0, CombatService.POISON_DUST);
                 poisonTick = true;
                 try { hit(owner, le, b.dps, false, "poison"); } finally { poisonTick = false; }
             }

@@ -212,7 +212,7 @@ final class ElementSkills {
             public void run() {
                 if (!p.isOnline() || t >= 8) { cancel(); return; }
                 t++;
-                w.spawnParticle(Particle.ITEM_SLIME, at.clone().add(0, 0.4, 0), 6, r * 0.4, 0.3, r * 0.4, 0.01);
+                w.spawnParticle(Particle.DUST, at.clone().add(0, 0.4, 0), 6, r * 0.4, 0.3, r * 0.4, 0.0, CombatService.POISON_DUST);
                 for (LivingEntity e : c.targets(at, r)) {
                     c.strike(p, d, e, coef / 5, false, "poison");
                     dmg().poison(p, e, coef * 0.14, 5000);

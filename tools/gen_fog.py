@@ -15,9 +15,10 @@ from PIL import Image
 HERE = os.path.dirname(__file__)
 OUT = os.path.join(HERE, "..", "resourcepack", "assets", "magicsurvival")
 
-SHADOW = np.array([44, 74, 18], np.float32)
-BASE = np.array([126, 182, 38], np.float32)
-LIGHT = np.array([214, 240, 112], np.float32)
+# 12/13 使用者定案：玩家的毒改梅紫（首領的毒、預警維持綠色）。偏紅的梅紫，跟召喚的藍紫、首領控制預警的亮紫分開。
+SHADOW = np.array([48, 18, 44], np.float32)
+BASE = np.array([132, 48, 122], np.float32)
+LIGHT = np.array([222, 150, 210], np.float32)
 FADES = (1.0, 0.62, 0.30)
 
 
@@ -38,7 +39,7 @@ def noise(n, seed, octaves=4, base=4):
 
 
 def shade(t):
-    """t：0 暗 → 1 亮，暗綠 → 毒綠 → 黃綠。"""
+    """t：0 暗 → 1 亮，暗梅 → 梅紫 → 粉紫。"""
     t = np.clip(t, 0, 1)[..., None]
     lo = SHADOW + (BASE - SHADOW) * np.clip(t * 2, 0, 1)
     return lo + (LIGHT - BASE) * np.clip(t * 2 - 1, 0, 1)

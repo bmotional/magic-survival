@@ -287,7 +287,7 @@ public class CombatService {
                 }
                 for (int i = 0; i < 2; i++) {
                     pos.add(dir.clone().multiply(0.6));
-                    w.spawnParticle(tp, pos, 3, 0.05, 0.05, 0.05, 0.01);
+                    trail(w, tp, pos, 3, 0.05, 0.01);
                     LivingEntity hit = null;
                     for (LivingEntity e : w.getNearbyLivingEntities(pos, 0.8)) {
                         if (dmg().isTarget(e)) {
@@ -309,7 +309,7 @@ public class CombatService {
     /** 平 A 命中：主目標 100%，周圍最多再 2 個目標吃 30% 濺射。 */
     private void impact(Player p, PlayerData d, Location at, LivingEntity primary) {
         World w = at.getWorld();
-        w.spawnParticle(trailOf(d.element), at, 14, 0.3, 0.3, 0.3, 0.05);
+        trail(w, trailOf(d.element), at, 14, 0.3, 0.05);
         if ("earth".equals(d.element)) w.spawnParticle(Particle.BLOCK, at, 10, 0.25, 0.25, 0.25, org.bukkit.Material.STONE.createBlockData());
         w.playSound(at, hitSound(d.element), 0.4f, 1.2f);
         int splash = primary == null ? 3 : 2;
@@ -449,13 +449,21 @@ public class CombatService {
         return def.mana() * d.manaCostMult() * m.mana() * Elements.manaMult(d.element, def.element());
     }
 
+    /** 玩家毒系的粒子顏色：偏紅的梅紫，跟召喚的藍紫、首領控制預警的亮紫分開。 */
+    static final Particle.DustOptions POISON_DUST = new Particle.DustOptions(org.bukkit.Color.fromRGB(150, 52, 138), 1.1f);
+
+    private static void trail(World w, Particle tp, Location pos, int n, double off, double speed) {
+        if (tp == Particle.DUST) w.spawnParticle(tp, pos, n, off, off, off, 0.0, POISON_DUST);
+        else w.spawnParticle(tp, pos, n, off, off, off, speed);
+    }
+
     /** 平 A 的軌跡粒子：每個元素不同。 */
     private static Particle trailOf(String el) {
         return switch (el == null ? "" : el) {
             case "ice" -> Particle.SNOWFLAKE;
             case "lightning" -> Particle.ELECTRIC_SPARK;
             case "earth" -> Particle.CRIT;
-            case "poison" -> Particle.ITEM_SLIME;
+            case "poison" -> Particle.DUST;                      // 玩家的毒是梅紫色（12/13 使用者：不跟首領搶綠色）
             case "summon" -> Particle.WITCH;
             default -> Particle.FLAME;
         };
@@ -585,7 +593,7 @@ public class CombatService {
                         if (dist2 > clearD * clearD) {
                             int cnt = dist2 > (clearD + 1.8) * (clearD + 1.8) ? 3 : 1;
                             if (earth) w.spawnParticle(Particle.BLOCK, pos, cnt, 0.06, 0.06, 0.06, org.bukkit.Material.STONE.createBlockData());
-                            else if (poison) w.spawnParticle(Particle.ITEM_SLIME, pos, cnt, 0.06, 0.06, 0.06, 0.0);
+                            else if (poison) w.spawnParticle(Particle.DUST, pos, cnt, 0.06, 0.06, 0.06, 0.0, POISON_DUST);
                             else w.spawnParticle(ice ? Particle.SNOWFLAKE : Particle.FLAME, pos, cnt, 0.05, 0.05, 0.05, 0.01);
                             if (cnt > 1) w.spawnParticle(ice ? Particle.CLOUD : earth ? Particle.CRIT : Particle.SMOKE, pos, 1, 0.04, 0.04, 0.04, 0.0);
                         }
@@ -605,7 +613,7 @@ public class CombatService {
                             }
                             if (earth) SkillFx.debris(plugin, pos, blastR, 3);
                             if (poison) {
-                                w.spawnParticle(Particle.ITEM_SLIME, pos, 16, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
+                                w.spawnParticle(Particle.DUST, pos, 16, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.0, POISON_DUST);
                                 FogFx.poisonBurst(plugin, pos, blastR, false);
                                 w.playSound(pos, Sound.ENTITY_SLIME_SQUISH, 0.8f, 1.3f);
                             } else if (earth) {
