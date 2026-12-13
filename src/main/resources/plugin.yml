@@ -23,7 +23,7 @@ commands:
     description: 查看首領首殺與任務進度
     usage: /progress
   leave:
-    description: 首領結算後，立刻離開結算小屋回到原本的位置
+    description: 離開首領結算小屋，或結束序章（試玩、重玩會還原角色）
     usage: /leave
   journal:
     description: 翻開旅者日誌；弄丟了就補發一本

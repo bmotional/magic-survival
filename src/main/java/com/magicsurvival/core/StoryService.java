@@ -67,6 +67,8 @@ public final class StoryService implements Listener {
     public static final String TEACH_SUPPORT = "fast_cast";
     /** 序章給的初階魔法石：升 2 級 2 顆 ＋ 第一個輔助 10 顆。 */
     private static final int STONES = 12;
+    /** 房間之間的門：在哪個 z、到第幾步打開。 */
+    private static final int[] DOOR_Z = {15, 32, 52, 67}, DOOR_STEP = {3, 5, 7, 11};
     private static final int WRAITH_STONES = 4;
 
     // 主城傳送門（南門內、柱廊與城牆之間，門面朝北）
@@ -108,6 +110,7 @@ public final class StoryService implements Listener {
         final World w;
         int step;
         int basic, kills, missing, slamCd = 100, slamLeft = -1, endIn = -1;
+        int ticks;                       // 自己數，每 5 tick 加 1（伺服器 tick 數跟排程不一定對齊）
         boolean toppedUp;
         Villager vera;
         final List<Entity> stuff = new ArrayList<>();
@@ -216,19 +219,9 @@ public final class StoryService implements Listener {
         for (int cx = (X0 - 16) >> 4; cx <= (X0 + 16) >> 4; cx++)
             for (int cz = (r.bz(-8)) >> 4; cz <= (r.bz(100)) >> 4; cz++) w.addPluginChunkTicket(cx, cz, plugin);
         build(r);
-        r.vera = w.spawn(r.at(0, 0, 7, 180f), Villager.class, v -> {
-            v.setAI(false);
-            v.setInvulnerable(true);
-            v.setSilent(true);
-            v.setPersistent(false);
-            v.setCollidable(false);
-            v.setProfession(Villager.Profession.CLERIC);
-            v.setGlowing(true);
-            v.customName(Component.text("先知薇拉", NamedTextColor.GOLD, TextDecoration.BOLD));
-            v.setCustomNameVisible(true);
-            v.getPersistentDataContainer().set(tagKey, PersistentDataType.STRING, "vera:" + p.getUniqueId());
-        });
-        r.stuff.add(r.vera);
+        spawnVera(r, r.at(0, 0, 7, 180f));
+        p.setPlayerTime(6000, false);                      // 序章固定白天、晴天
+        p.setPlayerWeather(org.bukkit.WeatherType.CLEAR);
         spawnLabels(r);
         for (int i = -1; i <= 1; i++) {
             final int rx = i * 4;
@@ -244,14 +237,42 @@ public final class StoryService implements Listener {
         p.playSound(p.getLocation(), Sound.BLOCK_PORTAL_TRAVEL, 0.4f, 1.4f);
         if (s > 1) p.sendMessage(Component.text("從第 " + s + " 步「" + NAMES[s] + "」接著開始。", NamedTextColor.GRAY));
         begin(p, r, s);
+        if (tries.contains(p.getUniqueId())) leaveHint(p);
         return true;
+    }
+
+    private void spawnVera(Run r, Location at) {
+        r.vera = r.w.spawn(at, Villager.class, v -> {
+            v.setAI(false);
+            v.setInvulnerable(true);
+            v.setSilent(true);
+            v.setPersistent(false);
+            v.setCollidable(false);
+            v.setProfession(Villager.Profession.CLERIC);
+            v.setGlowing(true);
+            v.customName(Component.text("先知薇拉", NamedTextColor.GOLD, TextDecoration.BOLD));
+            v.setCustomNameVisible(true);
+            v.getPersistentDataContainer().set(tagKey, PersistentDataType.STRING, "vera:" + r.who);
+        });
+        r.stuff.add(r.vera);
+    }
+
+    /** 薇拉不會受傷（創造模式的拳頭也打不動）。 */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVeraHurt(org.bukkit.event.entity.EntityDamageEvent e) {
+        String tag = e.getEntity().getPersistentDataContainer().get(tagKey, PersistentDataType.STRING);
+        if (tag != null && tag.startsWith("vera:")) e.setCancelled(true);
     }
 
     /** 結束副本（離開、下線、通關都走這裡）。不動玩家位置。 */
     private void end(Run r) {
         runs.remove(r.who);
         Player who = Bukkit.getPlayer(r.who);
-        if (who != null) plugin.guard().clean(who);       // 章節裡的定身、負面效果不帶出去
+        if (who != null) {
+            plugin.guard().clean(who);       // 章節裡的定身、負面效果不帶出去
+            who.resetPlayerTime();
+            who.resetPlayerWeather();
+        }
         for (Entity e : r.stuff) if (e.isValid()) e.remove();
         for (Zombie z : r.wraiths) if (z.isValid()) z.remove();
         if (r.guardian != null && r.guardian.isValid()) r.guardian.remove();
@@ -318,7 +339,7 @@ public final class StoryService implements Listener {
             case 3, 4 -> r.at(-3, 0, 19, 90f);
             case 5, 6 -> r.at(-4, 0, 34, 0f);
             case 7, 8, 9, 10 -> r.at(0, 0, 60, 180f);
-            case 11 -> r.at(-4, 0, 66, 0f);
+            case 11 -> r.at(-6, 0, 70, 0f);
             default -> r.at(0, 0, 76, 180f);
         };
     }
@@ -344,6 +365,7 @@ public final class StoryService implements Listener {
         r.toppedUp = false;
         d.storyStep = s;
         if (r.vera != null && r.vera.isValid()) r.vera.teleport(veraSpot(r, s));
+        for (int i = 0; i < DOOR_Z.length; i++) if (s >= DOOR_STEP[i]) openDoor(r, DOOR_Z[i], s == DOOR_STEP[i]);
         p.showTitle(Title.title(Component.text(NAMES[s], NamedTextColor.GOLD),
                 Component.text("序章　第 " + s + "／" + STEPS + " 步", NamedTextColor.GRAY),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1800), Duration.ofMillis(400))));
@@ -531,8 +553,14 @@ public final class StoryService implements Listener {
     private void tickRun(Player p, Run r) {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
+        r.ticks++;
         p.sendActionBar(Component.text(prompt(p, r, d), NamedTextColor.YELLOW));
-        if (r.step != 11 && r.step != 12 && plugin.getServer().getCurrentTick() % 10 == 0) dots(p, target(r, r.step));
+        if (r.vera == null || !r.vera.isValid()) spawnVera(r, veraSpot(r, r.step));   // 薇拉不見了就補回來
+        if (r.ticks % 40 == 0) {           // 每 10 秒再壓一次白天晴天（其他系統可能改過）
+            p.setPlayerTime(6000, false);
+            p.setPlayerWeather(org.bukkit.WeatherType.CLEAR);
+        }
+        if (r.step != 11 && r.step != 12 && r.ticks % 2 == 0) dots(p, target(r, r.step));
         // 寶石不見：薇拉再給一顆（連續約 5 秒找不到才補，避免背包滿掉在地上時重複給）
         if (r.step >= 5 && r.step <= 11 && !hasGem(p)) {
             if (++r.missing >= 20) {
@@ -662,7 +690,7 @@ public final class StoryService implements Listener {
     private void tickWraiths(Player p, Run r) {
         r.wraiths.removeIf(z -> !z.isValid());
         int want = 3 - r.kills;
-        if (r.wraiths.size() >= want || plugin.getServer().getCurrentTick() % 20 != 0) return;
+        if (r.wraiths.size() >= want || r.ticks % 4 != 0) return;      // 約每秒補一隻
         double rx = (Math.random() - 0.5) * 8;
         Location at = r.at(rx, 0, 44 + Math.random() * 3);
         r.w.spawnParticle(Particle.REVERSE_PORTAL, at.clone().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.02);
@@ -969,6 +997,25 @@ public final class StoryService implements Listener {
         return true;
     }
 
+    /** /leave：試玩、重玩的人直接結束並還原；新玩家回到主城傳送門前（進度保留）。 */
+    public boolean leaveCommand(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        if (tries.contains(p.getUniqueId())) return exitTry(p);
+        if (r == null) return false;
+        end(r);
+        p.sendMessage(Component.text("你離開了序章，進度停在第 " + r.step + " 步。走進主城傳送門可以接著玩。", NamedTextColor.YELLOW));
+        sendToPortal(p);
+        return true;
+    }
+
+    private void leaveHint(Player p) {
+        p.sendMessage(Component.text("想直接結束：", NamedTextColor.GRAY)
+                .append(Component.text("［點這裡離開］", NamedTextColor.AQUA, TextDecoration.UNDERLINED)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/leave"))
+                        .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("結束並還原原本的角色"))))
+                .append(Component.text("　或輸入 /leave", NamedTextColor.GRAY)));
+    }
+
     public boolean exitTry(Player p) {
         if (!tries.contains(p.getUniqueId())) return false;
         Run r = runs.get(p.getUniqueId());
@@ -1028,6 +1075,7 @@ public final class StoryService implements Listener {
         }
         say(p, r.step);
         p.sendMessage(Component.text("現在要做的事：" + prompt(p, r, d), NamedTextColor.YELLOW));
+        if (tries.contains(p.getUniqueId())) leaveHint(p);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1131,10 +1179,14 @@ public final class StoryService implements Listener {
                 }
             }
         }
-        // 區域之間的矮拱門
-        for (int gz : new int[]{15, 32, 52, 67}) {
-            for (int rx : new int[]{-6, 6}) for (int ry = 0; ry <= 4; ry++) set(r, rx, ry, gz, Material.POLISHED_DEEPSLATE_WALL);
-            for (int rx = -6; rx <= 6; rx++) set(r, rx, 5, gz, Material.POLISHED_DEEPSLATE_SLAB);
+        // 房間之間的牆：中間的門先封住，這一關做完才打開
+        for (int gz : DOOR_Z) {
+            for (int rx = -12; rx <= 12; rx++) for (int ry = 0; ry <= 5; ry++) set(r, rx, ry, gz, Material.DEEPSLATE_BRICKS);
+            for (int ry = 0; ry <= 3; ry++) { set(r, -2, ry, gz, Material.POLISHED_BLACKSTONE); set(r, 2, ry, gz, Material.POLISHED_BLACKSTONE); }
+            for (int rx = -2; rx <= 2; rx++) set(r, rx, 3, gz, Material.CHISELED_POLISHED_BLACKSTONE);
+            for (int rx = -1; rx <= 1; rx++) for (int ry = 0; ry <= 2; ry++) set(r, rx, ry, gz, Material.TINTED_GLASS);
+            set(r, -3, 2, gz, Material.SOUL_LANTERN);
+            set(r, 3, 2, gz, Material.SOUL_LANTERN);
         }
         // 六座根脈石碑
         r.steles.clear();
@@ -1162,6 +1214,17 @@ public final class StoryService implements Listener {
             for (int ry = 0; ry <= 3; ry++) set(r, c[0], ry, c[1], Material.POLISHED_BLACKSTONE_BRICK_WALL);
             set(r, c[0], 4, c[1], Material.SOUL_LANTERN);
         }
+    }
+
+    /** 打開一道門（重複呼叫沒關係）。fx＝這一步剛解鎖，放特效與聲音。 */
+    private void openDoor(Run r, int gz, boolean fx) {
+        for (int rx = -1; rx <= 1; rx++) for (int ry = 0; ry <= 2; ry++) set(r, rx, ry, gz, Material.AIR);
+        if (!fx) return;
+        Location at = r.at(0, 1.2, gz);
+        r.w.spawnParticle(Particle.REVERSE_PORTAL, at, 80, 1.0, 1.0, 0.3, 0.05);
+        r.w.playSound(at, Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.3f);
+        Player p = Bukkit.getPlayer(r.who);
+        if (p != null) p.sendMessage(Component.text("前方的門打開了。", NamedTextColor.AQUA));
     }
 
     private void spawnLabels(Run r) {
