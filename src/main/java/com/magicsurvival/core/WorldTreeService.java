@@ -328,7 +328,7 @@ public final class WorldTreeService implements Listener {
         Location at = new Location(city, CityPlan.TREE_PAD_X - 3.0, CityPlan.FLOOR + 2.3, CityPlan.TREE_PAD_Z - 3.0);
         if (!at.isChunkLoaded()) return;
         cityLabel = label(at, Component.text("世界之樹傳送點", NamedTextColor.GREEN, TextDecoration.BOLD)
-                .append(Component.newline()).append(Component.text("劇情章節（序章通關後）", NamedTextColor.GRAY)));
+                .append(Component.newline()).append(Component.text("劇情章節（序章通關後）", NamedTextColor.WHITE)));
     }
 
     private void ensureTreeLabels(World w) {
@@ -353,7 +353,11 @@ public final class WorldTreeService implements Listener {
             t.setBillboard(Display.Billboard.CENTER);
             t.setPersistent(false);
             t.setShadowed(true);
-            t.setBackgroundColor(Color.fromARGB(140, 10, 30, 15));
+            t.setSeeThrough(false);
+            t.setTextOpacity((byte) -1);                       // 文字完全不透明
+            t.setBrightness(new Display.Brightness(15, 15));   // 樹冠下、夜裡也一樣亮
+            t.setDefaultBackground(false);
+            t.setBackgroundColor(Color.fromARGB(220, 8, 20, 10)); // 深色、幾乎不透明的底
         });
     }
 
