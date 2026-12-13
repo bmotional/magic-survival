@@ -13,7 +13,6 @@ import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -352,12 +351,7 @@ public final class WorldTreeService implements Listener {
             t.text(text);
             t.setBillboard(Display.Billboard.CENTER);
             t.setPersistent(false);
-            t.setShadowed(true);
-            t.setSeeThrough(false);
-            t.setTextOpacity((byte) -1);                       // 文字完全不透明
-            t.setBrightness(new Display.Brightness(15, 15));   // 樹冠下、夜裡也一樣亮
-            t.setDefaultBackground(false);
-            t.setBackgroundColor(Color.fromARGB(220, 8, 20, 10)); // 深色、幾乎不透明的底
+            Labels.readable(t, 220);                           // 不加陰影、不穿牆、全亮、深色實底
         });
     }
 

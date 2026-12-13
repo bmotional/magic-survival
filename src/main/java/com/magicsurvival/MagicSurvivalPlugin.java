@@ -56,6 +56,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         wheel = new com.magicsurvival.core.WheelService(this);
         menus = new com.magicsurvival.ui.GameMenus(this);
         Bukkit.getPluginManager().registerEvents(menus, this);
+        Bukkit.getPluginManager().registerEvents(new com.magicsurvival.core.Labels(), this);   // 舊標字換成清楚的新樣式
         dungeon = new com.magicsurvival.core.DungeonService(this);
         Bukkit.getPluginManager().registerEvents(dungeon, this);
         testKit = new com.magicsurvival.core.TestKitService(this);

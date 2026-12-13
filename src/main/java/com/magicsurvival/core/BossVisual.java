@@ -344,10 +344,9 @@ public final class BossVisual {
                 plate = mob.getWorld().spawn(at, TextDisplay.class, d -> {
                     d.setBillboard(Display.Billboard.CENTER);
                     d.setPersistent(false);
-                    d.setShadowed(true);
+                    Labels.readable(d);
                     d.setViewRange(0.4f);          // 約 25 格內看得到
                     d.setTeleportDuration(1);
-                    d.setBrightness(new Display.Brightness(15, 15));
                     d.getPersistentDataContainer().set(tag, PersistentDataType.BYTE, (byte) 1);
                     d.customName(name.decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
                     d.setCustomNameVisible(false);

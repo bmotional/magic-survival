@@ -314,15 +314,13 @@ public class CityBuilder implements Listener {
         spawnLabel(w, n);
     }
 
-    /** 頭上的身分文字：放大、金色粗體、深色底、隔牆也看得到。 */
+    /** 頭上的身分文字：放大、金色粗體、深色實底、不加陰影（Labels）。 */
     private void spawnLabel(World w, CityPlan.Npc n) {
         Location l = new Location(w, n.x(), n.y() + 2.55, n.z());
         w.spawn(l, org.bukkit.entity.TextDisplay.class, t -> {
             t.text(Component.text(n.name(), NamedTextColor.GOLD, net.kyori.adventure.text.format.TextDecoration.BOLD));
             t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-            t.setSeeThrough(true);
-            t.setShadowed(true);
-            t.setBackgroundColor(org.bukkit.Color.fromARGB(170, 20, 10, 40));
+            Labels.readable(t);
             t.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),
                     new org.joml.AxisAngle4f(), new org.joml.Vector3f(1.8f, 1.8f, 1.8f), new org.joml.AxisAngle4f()));
             t.setViewRange(1.5f);

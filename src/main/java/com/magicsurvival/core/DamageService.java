@@ -265,9 +265,7 @@ public class DamageService {
             e.setBillboard(Display.Billboard.CENTER);
             e.setVisibleByDefault(false);
             e.setPersistent(false);
-            e.setSeeThrough(true);
-            e.setShadowed(true);
-            e.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+            Labels.readable(e, 150);
             e.setTeleportDuration(1);
             e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),
                     new org.joml.AxisAngle4f(), new org.joml.Vector3f(s, s, s), new org.joml.AxisAngle4f()));

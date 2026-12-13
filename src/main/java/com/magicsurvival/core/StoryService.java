@@ -1372,8 +1372,7 @@ public final class StoryService implements Listener {
             t.text(text);
             t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
             t.setPersistent(false);
-            t.setShadowed(true);
-            t.setBackgroundColor(Color.fromARGB(150, 20, 10, 40));
+            Labels.readable(t);
         }));
     }
 }

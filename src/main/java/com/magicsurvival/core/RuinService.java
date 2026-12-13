@@ -758,7 +758,7 @@ public class RuinService implements Listener {
                     .append(Component.text("右鍵講台開始", NamedTextColor.GRAY)));
             d.setBillboard(Display.Billboard.CENTER);
             d.setPersistent(true);
-            d.setSeeThrough(false);
+            Labels.readable(d);
         });
     }
 

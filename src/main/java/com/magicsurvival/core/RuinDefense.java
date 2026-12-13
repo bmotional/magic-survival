@@ -207,6 +207,7 @@ final class RuinDefense extends RuinRun {
                 d.text(Component.text("怪物從這裡來", NamedTextColor.RED, TextDecoration.BOLD));
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setPersistent(false);
+                Labels.readable(d);
             }));
         }
         bar = BossBar.bossBar(Component.text("聖火", NamedTextColor.GOLD), 1f, BossBar.Color.YELLOW, BossBar.Overlay.NOTCHED_10);

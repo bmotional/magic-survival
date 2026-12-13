@@ -519,6 +519,7 @@ public class FortressService implements Listener {
             e.text(Component.text(f.tier + "階要塞（" + Elements.name(f.element) + "）\n右鍵講台開啟面板", tierColor(f.tier)));
             e.setBillboard(Display.Billboard.CENTER);
             e.setPersistent(true);
+            Labels.readable(e);
             e.addScoreboardTag("ms_fort_label_" + f.id);
         });
     }
