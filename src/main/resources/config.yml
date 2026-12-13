@@ -42,4 +42,5 @@ end:
 # 世界生成（設計書「追加：世界生成」）：只影響之後新生成的區塊
 worldgen:
   zones: true        # 元素生態域
+  summon-zone: false # 野外是否出召喚生態域（亡魂墓原）
   landmarks: true    # 地標建築與地形奇觀

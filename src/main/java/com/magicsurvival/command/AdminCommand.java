@@ -398,8 +398,15 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             case "zone" -> {
+                if (a.length > 1 && a[1].equalsIgnoreCase("stats")) {
+                    int rad = 4000;
+                    if (a.length > 2) try { rad = Math.max(500, Math.min(20000, Integer.parseInt(a[2]))); } catch (NumberFormatException ignored) { }
+                    for (String line : plugin.zones().survey(rad)) msg(s, line, NamedTextColor.YELLOW);
+                    return true;
+                }
                 if (!(s instanceof Player p)) { msg(s, "只能在遊戲裡使用。", NamedTextColor.RED); return true; }
                 msg(s, plugin.zones().describe(p.getLocation()), NamedTextColor.YELLOW);
+                msg(s, "/ms zone stats [半徑]：統計出生點周圍生態域佔比", NamedTextColor.GRAY);
                 return true;
             }
             case "landmark", "wonder" -> {
@@ -755,7 +762,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         msg(s, "/ms testkit <首領代號> [難度] [元素]（換上該進度的測試配裝並開打，結束自動還原）　/ms testkit restore　/ms report（看最近一場戰後報告）", NamedTextColor.GRAY);
         msg(s, "/ms progress [玩家]　/ms boss <add|remove> <代號> [玩家]", NamedTextColor.GRAY);
         msg(s, "/ms story（看狀態）　/ms story pass <玩家> [章節，0＝序章]　/ms story reset <玩家>　/ms story step <1-12>（自己在序章裡跳步）　/ms story try｜try exit（全新角色試玩序章，結束還原）　/ms story enter（不走傳送門，直接進序章）　/ms story tree（傳送到世界之樹）", NamedTextColor.GRAY);
-        msg(s, "/ms zone（目前所在元素生態域）　/ms landmark <temple|outpost|lab|camp> [元素]　/ms wonder <island|cave|crater> [元素]　/ms landmark list|reset", NamedTextColor.GRAY);
+        msg(s, "/ms zone（目前所在元素生態域）　/ms zone stats [半徑]（生態域佔比）　/ms landmark <temple|outpost|lab|camp> [元素]　/ms wonder <island|cave|crater> [元素]　/ms landmark list|reset", NamedTextColor.GRAY);
     }
 
     private Player target(CommandSender s, String[] a, int idx) {
