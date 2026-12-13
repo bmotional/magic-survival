@@ -32,7 +32,7 @@ import java.util.function.Consumer;
 
 /**
  * 野外稀有怪與第二批藍怪的招牌技能（設計書「封測前設計草稿・二、野外魔物補齊」）。
- * 預警一律「大而慢」：地面粒子圈／扇形／直線先亮，時間到才結算。
+ * 預警一律「大而慢」：地面圈／扇形／直線先亮，時間到才結算；顏色跟首領同一套（12/13 定案：傷害紅、控制紫）。
  */
 final class WildAbilities {
     private final MagicSurvivalPlugin plugin;
@@ -121,7 +121,7 @@ final class WildAbilities {
         lv.nextRing = now + 9000;
         Location c = k.getLocation();
         k.getWorld().playSound(c, Sound.ENTITY_POLAR_BEAR_WARNING, 2f, 0.6f);
-        warnCircle(k, c, 6, Particle.SNOWFLAKE, 24, () -> {
+        warnCircle(k, c, 6, Warn.Kind.BOSS_CC, 24, () -> {
             for (Player p : near(c, 6)) {
                 wild.skillDamage(lv, p, 0.6);
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true, true));
@@ -155,7 +155,7 @@ final class WildAbilities {
         k.getWorld().playSound(k.getLocation(), Sound.ENTITY_PHANTOM_SWOOP, 2f, 0.6f);
         for (Location s : spots) {
             Location c = ground(s);
-            warnCircle(k, c, 2.2, Particle.ELECTRIC_SPARK, 24, () -> {
+            warnCircle(k, c, 2.2, Warn.Kind.BOSS_DMG, 24, () -> {
                 c.getWorld().strikeLightningEffect(c);
                 for (Player p : near(c, 2.2)) {
                     wild.skillDamage(lv, p, 1.4);
@@ -180,7 +180,7 @@ final class WildAbilities {
         Location c = k.getLocation();
         Vector dir = flat(nearest.getLocation().toVector().subtract(c.toVector()));
         face(k, dir);
-        warnCone(k, c, dir, 7, 45, Particle.CLOUD, 30, () -> {
+        warnCone(k, c, dir, 7, 45, Warn.Kind.BOSS_DMG, 30, () -> {
             c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.6f);
             for (Player p : near(c, 7)) {
                 if (!inCone(c, dir, 7, 45, p.getLocation())) continue;
@@ -342,7 +342,7 @@ final class WildAbilities {
                 }
                 if (t == 31) {
                     strike = ground(tgt.isValid() ? tgt.getLocation() : pos);
-                    warnCircle(k, strike, 1.8, Particle.CRIT, 20, () -> { });
+                    warnCircle(k, strike, 1.8, Warn.Kind.BOSS_DMG, 20, () -> { });
                     return;
                 }
                 if (t >= 51) {
@@ -403,7 +403,7 @@ final class WildAbilities {
         Location c = k.getLocation();
         Vector dir = flat(nearest.getLocation().toVector().subtract(c.toVector()));
         face(k, dir);
-        warnCone(k, c, dir, 6, 90, Particle.FLAME, 24, () -> {
+        warnCone(k, c, dir, 6, 90, Warn.Kind.BOSS_DMG, 24, () -> {
             c.getWorld().playSound(c, Sound.ENTITY_BLAZE_SHOOT, 1.5f, 0.6f);
             for (Player p : near(c, 6)) {
                 if (!inCone(c, dir, 6, 90, p.getLocation())) continue;
@@ -439,7 +439,7 @@ final class WildAbilities {
         Vector dir = flat(nearest.getLocation().toVector().subtract(c.toVector()));
         face(k, dir);
         double len = Math.min(18, dist + 2);
-        warnLine(k, c, dir, len, 1.6, Particle.ELECTRIC_SPARK, 24, () -> {
+        warnLine(k, c, dir, len, 1.6, Warn.Kind.BOSS_DMG, 24, () -> {
             for (Player p : near(c, len + 1)) {
                 if (!inLine(c, dir, len, 1.6, p.getLocation())) continue;
                 wild.skillDamage(lv, p, 1.5);
@@ -460,7 +460,7 @@ final class WildAbilities {
         Vector dir = flat(nearest.getLocation().toVector().subtract(c.toVector()));
         face(k, dir);
         double len = Math.min(20, dist + 3);
-        warnLine(k, c, dir, len, 2.0, Particle.SMOKE, 24, () -> {
+        warnLine(k, c, dir, len, 2.0, Warn.Kind.BOSS_DMG, 24, () -> {
             c.getWorld().playSound(c, Sound.ENTITY_IRON_GOLEM_ATTACK, 2f, 0.5f);
             for (double s = 1; s <= len; s += 1) {
                 Location at = ground(c.clone().add(dir.clone().multiply(s)));
@@ -484,7 +484,7 @@ final class WildAbilities {
         Vector dir = flat(nearest.getLocation().toVector().subtract(c.toVector()));
         face(k, dir);
         k.getWorld().playSound(c, Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 1.6f);
-        warnCone(k, c, dir, 7, 35, Particle.SNEEZE, 20, () -> {
+        warnCone(k, c, dir, 7, 35, Warn.Kind.BOSS_DMG, 20, () -> {
             for (Player p : near(c, 7)) {
                 if (!inCone(c, dir, 7, 35, p.getLocation())) continue;
                 double d = wild.skillDamage(lv, p, 1.3);
@@ -555,7 +555,7 @@ final class WildAbilities {
         Location b = ground(nearest.getLocation());
         k.getWorld().playSound(a, Sound.PARTICLE_SOUL_ESCAPE, 2f, 0.8f);
         BossVisual.act(k instanceof Mob bvm ? bvm : null, "rock");
-        warnCircle(k, b, 1.6, Particle.SOUL_FIRE_FLAME, 18, () -> { });
+        warnCircle(k, b, 1.6, Warn.Kind.BOSS_DMG, 18, () -> { });
         lob(k, a, b, Particle.SOUL_FIRE_FLAME, 18, at -> {
             at.getWorld().spawnParticle(Particle.SOUL, at.clone().add(0, 0.4, 0), 25, 0.8, 0.3, 0.8, 0.02);
             at.getWorld().playSound(at, Sound.BLOCK_SOUL_SAND_BREAK, 1.2f, 0.6f);
@@ -573,7 +573,7 @@ final class WildAbilities {
             lv.stage++;
             Location c = k.getLocation();
             k.getWorld().playSound(c, Sound.ENTITY_WITHER_AMBIENT, 1.2f, 0.6f);
-            warnCircle(k, c, 4, Particle.SOUL, 30, () -> raiseDead(k, lv, 3, 4));
+            warnCircle(k, c, 4, Warn.Kind.BOSS_CC, 30, () -> raiseDead(k, lv, 3, 4));
             return;
         }
         if (nearest == null || dist > 7 || now < lv.nextRing) return;
@@ -583,7 +583,7 @@ final class WildAbilities {
         face(k, dir);
         k.getWorld().playSound(c, Sound.ITEM_TRIDENT_RETURN, 1.5f, 0.5f);
         BossVisual.act(k instanceof Mob bvm ? bvm : null, "slam", 30);
-        warnLine(k, c, dir, 7, 1.2, Particle.SOUL_FIRE_FLAME, 24, () -> {
+        warnLine(k, c, dir, 7, 1.2, Warn.Kind.BOSS_DMG, 24, () -> {
             k.getWorld().playSound(c, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.6f, 0.6f);
             for (double s2 = 1; s2 <= 7; s2 += 1) {
                 Location l = c.clone().add(dir.clone().multiply(s2));
@@ -795,48 +795,54 @@ final class WildAbilities {
         return f.dot(to) > 0.5;
     }
 
-    /** 地面圈預警：每 5 tick 畫一次，ticks 後結算（施放者死掉就取消）。 */
-    private void warnCircle(LivingEntity owner, Location c, double r, Particle pt, int ticks, Runnable then) {
-        telegraph(owner, ticks, then, () -> {
-            int n = (int) Math.max(16, r * 8);
-            for (int i = 0; i < n; i++) {
-                double a = Math.PI * 2 * i / n;
-                c.getWorld().spawnParticle(pt, c.getX() + Math.cos(a) * r, c.getY() + 0.1, c.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
-            }
-        });
+    /** 地面圈預警：跟首領同一套顏色（Warn，傷害紅、控制紫），填色長滿＝命中；施放者死掉就取消並收掉標示。 */
+    private void warnCircle(LivingEntity owner, Location c, double r, Warn.Kind kind, int ticks, Runnable then) {
+        Warn.Mark m = Warn.disc(plugin, kind, c, r, ticks);
+        telegraph(owner, ticks, then, null, m);
     }
 
-    private void warnCone(LivingEntity owner, Location c, Vector dir, double r, double halfDeg, Particle pt, int ticks, Runnable then) {
+    /** 扇形預警：沒有扇形貼圖，用首領同色的粒子描出扇形（同 BossKit.cone）。 */
+    private void warnCone(LivingEntity owner, Location c, Vector dir, double r, double halfDeg, Warn.Kind kind, int ticks, Runnable then) {
+        Particle.DustOptions dust = new Particle.DustOptions(
+                org.bukkit.Color.fromRGB(kind.color.red(), kind.color.green(), kind.color.blue()), 1.5f);
+        double base = Math.atan2(dir.getZ(), dir.getX()), h = Math.toRadians(halfDeg);
         telegraph(owner, ticks, then, () -> {
-            for (double a = -halfDeg; a <= halfDeg; a += Math.max(6, halfDeg / 6)) {
-                Vector d = rotate(dir, a);
-                for (double s = 1; s <= r; s += 1.2) {
-                    Location l = c.clone().add(d.clone().multiply(s));
-                    c.getWorld().spawnParticle(pt, l.getX(), c.getY() + 0.1, l.getZ(), 1, 0, 0, 0, 0);
+            World w = c.getWorld();
+            for (double d = 1; d <= r; d += 0.8) {
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    double ang = base + sgn * h;
+                    w.spawnParticle(Particle.DUST, c.getX() + Math.cos(ang) * d, c.getY() + 0.15, c.getZ() + Math.sin(ang) * d, 1, 0, 0, 0, 0, dust);
                 }
             }
-        });
-    }
-
-    private void warnLine(LivingEntity owner, Location c, Vector dir, double len, double width, Particle pt, int ticks, Runnable then) {
-        Vector side = new Vector(-dir.getZ(), 0, dir.getX());
-        telegraph(owner, ticks, then, () -> {
-            for (double s = 0.5; s <= len; s += 0.8) {
-                for (double w : new double[]{-width, 0, width}) {
-                    Location l = c.clone().add(dir.clone().multiply(s)).add(side.clone().multiply(w));
-                    c.getWorld().spawnParticle(pt, l.getX(), c.getY() + 0.1, l.getZ(), 1, 0, 0, 0, 0);
+            int n = (int) Math.max(8, r * halfDeg / 10);
+            for (int i = 0; i <= n; i++) {
+                double ang = base - h + 2 * h * i / n;
+                w.spawnParticle(Particle.DUST, c.getX() + Math.cos(ang) * r, c.getY() + 0.15, c.getZ() + Math.sin(ang) * r, 1, 0, 0, 0, 0, dust);
+            }
+            for (double d = 2; d < r; d += 1.6) {
+                for (double a = -halfDeg + 8; a <= halfDeg - 8; a += Math.max(10, halfDeg / 4)) {
+                    double ang = base + Math.toRadians(a);
+                    w.spawnParticle(Particle.DUST, c.getX() + Math.cos(ang) * d, c.getY() + 0.15, c.getZ() + Math.sin(ang) * d, 1, 0, 0, 0, 0, dust);
                 }
             }
-        });
+        }, null);
     }
 
-    private void telegraph(LivingEntity owner, int ticks, Runnable then, Runnable draw) {
+    /** 直線預警：首領同色的長條，寬＝實際判定寬度（兩側各 width）。 */
+    private void warnLine(LivingEntity owner, Location c, Vector dir, double len, double width, Warn.Kind kind, int ticks, Runnable then) {
+        Location mid = c.clone().add(dir.clone().multiply(len / 2));
+        float yaw = (float) Math.toDegrees(Math.atan2(-dir.getX(), dir.getZ()));
+        Warn.Mark m = Warn.box(plugin, kind, mid, 2 * width, len, yaw, ticks);
+        telegraph(owner, ticks, then, null, m);
+    }
+
+    private void telegraph(LivingEntity owner, int ticks, Runnable then, Runnable draw, Warn.Mark mark) {
         new BukkitRunnable() {
             int t = 0;
             @Override public void run() {
-                if (!owner.isValid() || owner.isDead()) { cancel(); return; }
+                if (!owner.isValid() || owner.isDead()) { cancel(); if (mark != null) mark.remove(); return; }
                 if (t >= ticks) { cancel(); then.run(); return; }
-                if (t % 5 == 0) draw.run();
+                if (draw != null && t % 5 == 0) draw.run();
                 t++;
             }
         }.runTaskTimer(plugin, 0L, 1L);

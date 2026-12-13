@@ -718,22 +718,8 @@ public final class WildService implements Listener {
         final Location c = k.getLocation().clone();
         final double radius = 4.5;
         final String el = lv.def.element();
-        final Particle ring = switch (el) {
-            case "ice" -> Particle.SNOWFLAKE; case "lightning" -> Particle.ELECTRIC_SPARK; case "earth" -> Particle.CLOUD;
-            case "poison" -> Particle.ITEM_SLIME; default -> Particle.FLAME;
-        };
-        // 前搖 1 秒：地面圈預警
-        new org.bukkit.scheduler.BukkitRunnable() {
-            int t = 0;
-            @Override public void run() {
-                if (!k.isValid() || t >= 4) { cancel(); return; }
-                for (int i = 0; i < 24; i++) {
-                    double a = Math.PI * 2 * i / 24;
-                    c.getWorld().spawnParticle(ring, c.getX() + Math.cos(a) * radius, c.getY() + 0.1, c.getZ() + Math.sin(a) * radius, 1, 0, 0, 0, 0);
-                }
-                t++;
-            }
-        }.runTaskTimer(plugin, 0L, 5L);
+        // 前搖 1 秒：地面圈預警（跟首領同一套顏色：傷害紅）
+        Warn.disc(plugin, Warn.Kind.BOSS_DMG, c, radius, 20);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!k.isValid()) return;
             c.getWorld().spawnParticle(Particle.EXPLOSION, c, 1);

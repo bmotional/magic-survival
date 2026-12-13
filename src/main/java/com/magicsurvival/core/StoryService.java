@@ -853,7 +853,7 @@ public final class StoryService implements Listener {
         r.w.playSound(r.guardian.getLocation(), Sound.ENTITY_WARDEN_EMERGE, 0.6f, 1.3f);
     }
 
-    /** 小首領：每約 5 秒選玩家腳下畫一個發光圈，1.5 秒後重砸（半徑 3 格），砸的時候自己站著不動。 */
+    /** 小首領：每約 5 秒在玩家腳下放紅色預警圓盤（首領同款），1.5 秒後重砸（半徑 3 格），砸的時候自己站著不動。 */
     private void tickGuardian(Player p, Run r) {
         Zombie g = r.guardian;
         if (g == null || !g.isValid()) return;
@@ -863,7 +863,6 @@ public final class StoryService implements Listener {
         if (!inArena) return;
         if (r.slamLeft >= 0) {
             r.slamLeft -= 5;
-            ring(r.w, r.slamAt, 3.0, r.slamLeft < 10);
             if (r.slamLeft <= 0) {
                 r.slamLeft = -1;
                 r.w.playSound(r.slamAt, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 0.7f);
@@ -888,18 +887,9 @@ public final class StoryService implements Listener {
         look.setDirection(r.slamAt.toVector().subtract(look.toVector()));
         g.teleport(look);
         r.w.playSound(g.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 0.8f, 1.2f);
-    }
-
-    private void ring(World w, Location c, double rad, boolean hot) {
-        Particle.DustOptions col = new Particle.DustOptions(hot ? Color.fromRGB(255, 60, 40) : Color.fromRGB(255, 170, 60), 1.6f);
-        for (int i = 0; i < 28; i++) {
-            double a = Math.PI * 2 * i / 28;
-            w.spawnParticle(Particle.DUST, c.getX() + Math.cos(a) * rad, Y + 0.12, c.getZ() + Math.sin(a) * rad, 1, 0, 0, 0, 0, col);
-        }
-        for (int i = 0; i < 10; i++) {
-            double a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * rad;
-            w.spawnParticle(Particle.DUST, c.getX() + Math.cos(a) * d, Y + 0.12, c.getZ() + Math.sin(a) * d, 1, 0, 0, 0, 0, col);
-        }
+        // 跟首領同一套預警（12/13）：紅色圓盤、填色長滿＝砸下，畫面上方顯示招式名
+        Warn.disc(plugin, Warn.Kind.BOSS_DMG, r.slamAt, 3.0, 30);
+        Warn.say(plugin, java.util.List.of(p), Warn.Kind.BOSS_DMG, "重砸", 30, p);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
