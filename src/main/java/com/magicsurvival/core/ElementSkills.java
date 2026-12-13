@@ -178,6 +178,7 @@ final class ElementSkills {
         World w = at.getWorld();
         w.playSound(at, Sound.ENTITY_SPLASH_POTION_BREAK, 1f, 0.6f);
         Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 100);
+        FogFx.poisonCloud(plugin, at, r, 100);                       // 材質包毒霧（取代藥水漩渦粒子）
         new BukkitRunnable() {
             int t = 0;
 
@@ -185,8 +186,7 @@ final class ElementSkills {
             public void run() {
                 if (!p.isOnline() || t >= 5) { cancel(); return; }
                 t++;
-                w.spawnParticle(Particle.ENTITY_EFFECT, at.clone().add(0, 0.8, 0), 60, r * 0.45, 0.6, r * 0.45, 1, org.bukkit.Color.fromRGB(0x5BA02E));
-                w.spawnParticle(Particle.ITEM_SLIME, at.clone().add(0, 0.4, 0), 10, r * 0.4, 0.3, r * 0.4, 0.01);
+                w.spawnParticle(Particle.ITEM_SLIME, at.clone().add(0, 0.4, 0), 6, r * 0.4, 0.3, r * 0.4, 0.01);
                 for (LivingEntity e : c.targets(at, r)) {
                     c.strike(p, d, e, coef / 5, false, "poison");
                     dmg().poison(p, e, coef * 0.14, 3000);
@@ -203,7 +203,7 @@ final class ElementSkills {
         Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 10);
         w.playSound(at, Sound.BLOCK_LAVA_EXTINGUISH, 0.8f, 1.4f);
         w.spawnParticle(Particle.BLOCK, at.clone().add(0, 0.5, 0), 40, r * 0.4, 0.4, r * 0.4, Material.SLIME_BLOCK.createBlockData());
-        w.spawnParticle(Particle.ENTITY_EFFECT, at.clone().add(0, 0.6, 0), 40, r * 0.4, 0.4, r * 0.4, 1, org.bukkit.Color.fromRGB(0x8AB000));
+        FogFx.poisonBurst(plugin, at, r, true);
         for (LivingEntity e : c.targets(at, r)) {
             c.strike(p, d, e, coef, false, "poison");
             dmg().corrode(e, dmg().bossTier(e) == null ? 1.20 : 1.10, 6000);
@@ -224,7 +224,7 @@ final class ElementSkills {
         for (LivingEntity e : c.targets(p.getLocation(), 8 + d.rangeBonus())) if (dmg().isPoisoned(e)) sick.add(e);
         for (LivingEntity src : sick) {
             Location l = src.getLocation().add(0, src.getHeight() * 0.5, 0);
-            w.spawnParticle(Particle.ENTITY_EFFECT, l, 30, spreadR * 0.4, 0.5, spreadR * 0.4, 1, org.bukkit.Color.fromRGB(0x3E8E1E));
+            FogFx.poisonBurst(plugin, l, spreadR, false);
             c.strike(p, d, src, coef, false, "poison");
             for (LivingEntity e : c.targets(src.getLocation(), spreadR)) {
                 if (e != src) dmg().spreadPoison(src, e, 5000);
