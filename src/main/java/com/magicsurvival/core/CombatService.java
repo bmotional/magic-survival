@@ -564,8 +564,8 @@ public class CombatService {
                         }
                         if (hit != null || !pos.getBlock().isPassable()) {
                             if (poison) {
-                                w.spawnParticle(Particle.ITEM_SLIME, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
-                                w.spawnParticle(Particle.ENTITY_EFFECT, pos, 20, blastR * 0.4, blastR * 0.3, blastR * 0.4, 1, org.bukkit.Color.fromRGB(0x5BA02E));
+                                w.spawnParticle(Particle.ITEM_SLIME, pos, 16, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
+                                FogFx.poisonBurst(plugin, pos, blastR, false);
                                 w.playSound(pos, Sound.ENTITY_SLIME_SQUISH, 0.8f, 1.3f);
                             } else if (earth) {
                                 w.spawnParticle(Particle.BLOCK, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, org.bukkit.Material.COBBLESTONE.createBlockData());
