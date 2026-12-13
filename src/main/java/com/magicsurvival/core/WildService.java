@@ -113,9 +113,9 @@ public final class WildService implements Listener {
 
     // 亡魂墓原（12/13）：無屬性亡靈系列，只在亡魂墓原出現（不進一般隨機池）。白怪沿用墓窟遺骸。
     static {
-        add(new Def("grave_digger", "掘墓人", Tier.BLUE, "", EntityType.WITHER_SKELETON, 0.9, 30, 2.6, "停下來挖墳 2 秒，挖完爬出 2 隻遺骸；挖的時候打夠痛會被打斷"));
-        add(new Def("lantern_wraith", "墓燈幽魂", Tier.BLUE, "", EntityType.SKELETON, 1.0, 22, 2.2, "看不見身體、只看到墓燈；中距離丟鬼火，落點先亮圈"));
-        add(new Def("grave_knight", "亡骸騎士", Tier.RARE, "", EntityType.WITHER_SKELETON, 1.5, 130, 4.4, "斷魂斬（直線預警）；血量剩 2/3、1/3 時召來亡者行軍"));
+        add(new Def("grave_digger", "掘墓人", Tier.BLUE, "", EntityType.WITHER_SKELETON, 0.9, 30, 2.6, "停下來挖墳 2 秒，挖完爬出 2 隻遺骸；挖的時候打夠痛會被打斷", "gravedigger", 0.82));
+        add(new Def("lantern_wraith", "墓燈幽魂", Tier.BLUE, "", EntityType.SKELETON, 1.0, 22, 2.2, "黑袍幽影提著墓燈；中距離丟鬼火，落點先亮圈", "lanternwraith", 0.78));
+        add(new Def("grave_knight", "亡骸騎士", Tier.RARE, "", EntityType.WITHER_SKELETON, 1.5, 130, 4.4, "斷魂斬（直線預警）；血量剩 2/3、1/3 時召來亡者行軍", "graveknight", 1.25));
     }
     /** 亡魂墓原的魔物（依階級）。 */
     static final java.util.Set<String> UNDEAD = java.util.Set.of("crypt_sword", "crypt_archer", "grave_digger", "lantern_wraith", "grave_knight");

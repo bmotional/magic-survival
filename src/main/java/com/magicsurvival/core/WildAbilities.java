@@ -76,19 +76,7 @@ final class WildAbilities {
             case "nether_jailer" -> hold(eq, Material.STONE_SWORD);
             case "drowned_ghost" -> { if (rng.nextDouble() < 0.1) hold(eq, Material.TRIDENT); }
             case "nether_boar" -> { if (le instanceof org.bukkit.entity.Hoglin h) h.setImmuneToZombification(true); }
-            case "grave_digger" -> hold(eq, Material.IRON_SHOVEL);
-            case "grave_knight" -> {
-                hold(eq, Material.NETHERITE_SWORD);
-                if (eq != null) { eq.setHelmet(new ItemStack(Material.IRON_HELMET)); eq.setHelmetDropChance(0f); }
-            }
-            case "lantern_wraith" -> {             // 身體隱形、只看得到頭上的墓燈；不拿弓（不射箭）
-                le.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
-                if (eq != null) {
-                    eq.setItemInMainHand(new ItemStack(Material.AIR));
-                    eq.setHelmet(new ItemStack(Material.SOUL_LANTERN));
-                    eq.setHelmetDropChance(0f);
-                }
-            }
+            // 掘墓人、墓燈幽魂、亡骸騎士用自訂模型（鏟子、墓燈、大劍都做在模型上），不拿原版裝備
             default -> { }
         }
     }
@@ -527,6 +515,7 @@ final class WildAbilities {
             }
             lv.digUntil = 0;
             k.setAI(true);
+            BossVisual.act(k instanceof Mob bvm ? bvm : null, "slam");
             raiseDead(k, lv, 2, 2.5);
             return;
         }
@@ -536,6 +525,7 @@ final class WildAbilities {
         lv.digUntil = now + 2000;
         lv.digTaken = 0;
         k.setAI(false);
+        BossVisual.act(k instanceof Mob bvm ? bvm : null, "melee", 40);
         k.getWorld().playSound(k.getLocation(), Sound.ENTITY_SKELETON_AMBIENT, 1.5f, 0.5f);
     }
 
@@ -567,6 +557,7 @@ final class WildAbilities {
         Location a = k.getEyeLocation();
         Location b = ground(nearest.getLocation());
         k.getWorld().playSound(a, Sound.PARTICLE_SOUL_ESCAPE, 2f, 0.8f);
+        BossVisual.act(k instanceof Mob bvm ? bvm : null, "rock");
         warnCircle(k, b, 1.6, Particle.SOUL_FIRE_FLAME, 18, () -> { });
         lob(k, a, b, Particle.SOUL_FIRE_FLAME, 18, at -> {
             at.getWorld().spawnParticle(Particle.SOUL, at.clone().add(0, 0.4, 0), 25, 0.8, 0.3, 0.8, 0.02);
@@ -594,6 +585,7 @@ final class WildAbilities {
         Vector dir = flat(nearest.getLocation().toVector().subtract(c.toVector()));
         face(k, dir);
         k.getWorld().playSound(c, Sound.ITEM_TRIDENT_RETURN, 1.5f, 0.5f);
+        BossVisual.act(k instanceof Mob bvm ? bvm : null, "slam", 30);
         warnLine(k, c, dir, 7, 1.2, Particle.SOUL_FIRE_FLAME, 24, () -> {
             k.getWorld().playSound(c, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.6f, 0.6f);
             for (double s2 = 1; s2 <= 7; s2 += 1) {
