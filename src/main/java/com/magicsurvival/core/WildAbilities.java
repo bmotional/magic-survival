@@ -881,7 +881,7 @@ final class WildAbilities {
             int t = 0;
             @Override public void run() {
                 if (!owner.isValid() || owner.isDead()) { cancel(); if (mark != null) mark.remove(); return; }
-                if (t >= ticks) { cancel(); then.run(); return; }
+                if (t >= ticks) { cancel(); if (mark != null) mark.remove(); then.run(); return; }   // 時間到先收掉地面標示（12/13 修：原本沒收，標示永久留在地上）
                 if (draw != null && t % 5 == 0) draw.run();
                 t++;
             }

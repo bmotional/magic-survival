@@ -65,7 +65,7 @@ public final class Warn {
 
     // ═════════════ 地面標示 ═════════════
 
-    /** 外框＋倒數填色。外框由呼叫端移除（remove）；填色長滿後自己消失。 */
+    /** 外框＋倒數填色。外框由呼叫端移除（remove，或用 removeLater）；填色長滿後自己消失；超過 30 秒的一律由安全網收掉。 */
     public static final class Mark {
         public final ItemDisplay edge, fill;
 
@@ -84,6 +84,29 @@ public final class Warn {
     }
 
     private static final Map<ItemDisplay, ItemDisplay> FILL = new WeakHashMap<>();
+    /** 每片預警的出生時間：安全網，超過 MAX_AGE_MS 一定收掉（12/13 修：野怪預警忘了收，地上留著不消失）。 */
+    private static final Map<ItemDisplay, Long> BORN = new WeakHashMap<>();
+    private static final long MAX_AGE_MS = 30_000;
+    private static BukkitRunnable sweeper;
+
+    private static void born(MagicSurvivalPlugin plugin, ItemDisplay d) {
+        if (d == null) return;
+        BORN.put(d, System.currentTimeMillis());
+        if (sweeper == null) {
+            sweeper = new BukkitRunnable() {
+                @Override public void run() {
+                    long now = System.currentTimeMillis();
+                    for (Iterator<Map.Entry<ItemDisplay, Long>> it = BORN.entrySet().iterator(); it.hasNext(); ) {
+                        Map.Entry<ItemDisplay, Long> e = it.next();
+                        ItemDisplay d = e.getKey();
+                        if (d == null || !d.isValid()) { it.remove(); continue; }
+                        if (now - e.getValue() > MAX_AGE_MS) { d.remove(); it.remove(); }
+                    }
+                }
+            };
+            sweeper.runTaskTimer(plugin, 100L, 100L);
+        }
+    }
     private static final Map<ItemDisplay, Boolean> EDGES = new WeakHashMap<>();
 
     private static ItemStack stack(String model) {
@@ -125,6 +148,8 @@ public final class Warn {
             FILL.put(edge, fill);
         }
         EDGES.put(edge, Boolean.TRUE);
+        born(plugin, edge);
+        born(plugin, fill);
         return new Mark(edge, fill);
     }
 
@@ -142,6 +167,8 @@ public final class Warn {
             FILL.put(edge, fill);
         }
         EDGES.put(edge, Boolean.TRUE);
+        born(plugin, edge);
+        born(plugin, fill);
         return new Mark(edge, fill);
     }
 
@@ -290,5 +317,8 @@ public final class Warn {
         }
         ALERTS.clear();
         if (ticker != null) { ticker.cancel(); ticker = null; }
+        for (ItemDisplay d : new ArrayList<>(BORN.keySet())) if (d != null && d.isValid()) d.remove();
+        BORN.clear();
+        if (sweeper != null) { sweeper.cancel(); sweeper = null; }
     }
 }

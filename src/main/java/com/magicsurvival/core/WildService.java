@@ -720,7 +720,7 @@ public final class WildService implements Listener {
         final double radius = 4.5;
         final String el = lv.def.element();
         // 前搖 1 秒：地面圈預警（跟首領同一套顏色：傷害紅）
-        Warn.disc(plugin, Warn.Kind.BOSS_DMG, c, radius, 20);
+        Warn.removeLater(plugin, Warn.disc(plugin, Warn.Kind.BOSS_DMG, c, radius, 20), 20);   // 爆開時收掉
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!k.isValid()) return;
             c.getWorld().spawnParticle(Particle.EXPLOSION, c, 1);
