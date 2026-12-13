@@ -147,10 +147,22 @@ public final class BossVisual {
 
     /** 野外魔物：原版 AI 的身體朝向會落後視線，所以有目標時直接面向目標。 */
     public static void attachWild(MagicSurvivalPlugin plugin, Mob mob, String modelId, double scale) {
-        attach(plugin, mob, modelId, scale, 0);
-        Entry e = BY_MOB.get(mob.getUniqueId());
-        if (e != null) e.wild = true;
+        attachWild(plugin, mob, modelId, scale, 0, 4);
     }
+
+    /**
+     * 野外魔物的朝向規則（12/13）：身體與頭朝移動方向；只有在「交戰距離內（engage 格）看得到目標」、出招中、
+     * 或站著不動時才轉向目標；閒晃停下來時只轉頭左右張望。drop：模型往下移的格數（飄浮怪的判定框對齊身體）。
+     */
+    public static void attachWild(MagicSurvivalPlugin plugin, Mob mob, String modelId, double scale, double drop, double engage) {
+        if (BY_MOB.containsKey(mob.getUniqueId())) return;        // 已經掛著模型（區塊重新載入時避免重複）
+        attach(plugin, mob, modelId, scale, drop);
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e != null) { e.wild = true; e.engage = engage; }
+    }
+
+    /** 這隻有沒有掛著自製模型。 */
+    public static boolean has(Mob mob) { return mob != null && BY_MOB.containsKey(mob.getUniqueId()); }
 
     /** 觸發動作：melee（單手揮擊）、slam（雙手高舉重擊）、rock（單手投擲）、charge（低頭衝撞）。 */
     public static void act(Mob mob, String action) {
@@ -235,6 +247,9 @@ public final class BossVisual {
         double base = -0.9;
         double drop = 0;
         boolean flier = false, wild = false;
+        /** 野外魔物：交戰距離（格）、頭部左右轉角（弧度，正值＝往左）與張望的目標角、下次換張望方向的 tick。 */
+        double engage = 4, headYaw = 0, headYawTo = 0;
+        int nextGlance = 0;
         final Map<String, Bone> byName = new HashMap<>();
 
         Entry(MagicSurvivalPlugin plugin, Mob mob, List<Bone> bones, float s, float lift) {
@@ -273,18 +288,42 @@ public final class BossVisual {
             }
 
             double yy = l.getYaw();
+            double turn = 0.35;
             if (wild) {
-                double tx = Double.NaN, tz = 0;
-                if (mob.getTarget() != null) {
-                    Location tl = mob.getTarget().getLocation();
-                    tx = tl.getX() - l.getX(); tz = tl.getZ() - l.getZ();
-                } else if (sp > 0.03) { tx = dx; tz = dz; }
-                if (!Double.isNaN(tx) && tx * tx + tz * tz > 0.04) yy = Math.toDegrees(Math.atan2(-tx, tz));
+                // 身體朝向：出招中、交戰距離內看得到目標、剛被打（擊退中）→ 面向目標；在走動 → 面向移動方向；
+                // 站著不動 → 有目標就慢慢轉向目標，沒有就維持原本方向。頭另外轉（見 headYaw）。
+                var tgt = mob.getTarget();
+                double gx = Double.NaN, gz = 0, tdist = 999;
+                if (tgt != null && tgt.isValid() && tgt.getWorld().equals(l.getWorld())) {
+                    Location tl = tgt.getLocation();
+                    gx = tl.getX() - l.getX(); gz = tl.getZ() - l.getZ();
+                    tdist = Math.sqrt(gx * gx + gz * gz);
+                }
+                boolean engaged = !Double.isNaN(gx) && (action != null || mob.getNoDamageTicks() > 0
+                        || (tdist <= engage + mob.getWidth() * 0.5 && mob.hasLineOfSight(tgt)));
+                boolean moving = sp > 0.03;
+                double fx = Double.NaN, fz = 0;
+                if (engaged) { fx = gx; fz = gz; }
+                else if (moving) { fx = dx; fz = dz; }
+                else if (!Double.isNaN(gx)) { fx = gx; fz = gz; turn = 0.12; }
+                if (!Double.isNaN(fx) && fx * fx + fz * fz > 1e-4) yy = Math.toDegrees(Math.atan2(-fx, fz));
                 else if (!Double.isNaN(yawAcc)) yy = yawAcc;
+                // 頭：交戰中正對前方；走動時若目標在 16 格內，頭先轉過去看（最多 50°）；閒著站定時隨機張望
+                if (engaged || Double.isNaN(yawAcc)) headYawTo = 0;
+                else if (!Double.isNaN(gx) && tdist < 16) {
+                    double want = Math.toDegrees(Math.atan2(-gx, gz));
+                    headYawTo = -Math.toRadians(Math.max(-50, Math.min(50, ((want - yawAcc) % 360 + 540) % 360 - 180)));   // 矩陣裡轉角與遊戲 yaw 方向相反
+                } else if (moving) headYawTo = 0;
+                else if (t >= nextGlance) {
+                    var rnd = java.util.concurrent.ThreadLocalRandom.current();
+                    headYawTo = rnd.nextDouble() < 0.3 ? 0 : Math.toRadians(rnd.nextDouble() * 80 - 40);
+                    nextGlance = t + 40 + rnd.nextInt(60);
+                }
+                headYaw += (headYawTo - headYaw) * 0.15;
             }
             if (Double.isNaN(yawAcc)) yawAcc = yy;
             double diff = ((yy - yawAcc) % 360 + 540) % 360 - 180;
-            yawAcc += diff * 0.35;
+            yawAcc += diff * turn;
             double dyNow = bones.get(0).disp.getLocation().getY() - l.getY();
             if (Math.abs(dyNow - dy) > 0.02) dy = dyNow;
             double dyEff = dy + OFFSET + drop;
@@ -439,11 +478,12 @@ public final class BossVisual {
                     case "legFR" -> joint(m, b, Double.isNaN(legFront) ? legR * 0.8 : legFront + legR * 0.2);
                     case "legBL" -> joint(m, b, Double.isNaN(legHind) ? legR * 0.8 : legHind + legR * 0.2);
                     case "legBR" -> joint(m, b, Double.isNaN(legHind) ? legL * 0.8 : legHind + legL * 0.2);
-                    case "neck" -> joint(m, b, neckA);
+                    case "neck" -> { jointY(m, b, headYaw * 0.5); joint(m, b, neckA); }
                     case "armL" -> joint(m, b, armL);
                     case "armR" -> joint(m, b, armR);
                     case "head" -> {
-                        if (neck != null) joint(m, neck, neckA);
+                        if (neck != null) { jointY(m, neck, headYaw * 0.5); joint(m, neck, neckA); }
+                        jointY(m, b, neck != null ? headYaw * 0.5 : headYaw);
                         joint(m, b, headA);
                     }
                     case "head1", "head2", "head3" -> {
@@ -451,7 +491,8 @@ public final class BossVisual {
                         jointY(m, b, Math.sin(t * 0.045 + b.idx * 2.1) * 0.08 + (b.idx == 2 ? 0.12 : b.idx == 3 ? -0.12 : 0) * strike);
                     }
                     case "jaw" -> {
-                        if (neck != null) { joint(m, neck, neckA); if (head != null) joint(m, head, headA); }
+                        if (neck != null) { jointY(m, neck, headYaw * 0.5); joint(m, neck, neckA); }
+                        if (head != null) { jointY(m, head, neck != null ? headYaw * 0.5 : headYaw); if (neck != null) joint(m, head, headA); }
                         joint(m, b, jawA);
                     }
                     case "tail" -> jointY(m, b, Math.sin(t * 0.09) * 0.22 + Math.sin(phase) * 0.18 * move);

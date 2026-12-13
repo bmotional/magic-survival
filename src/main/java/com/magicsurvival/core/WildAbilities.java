@@ -62,28 +62,25 @@ final class WildAbilities {
                     if (w != null) wild.markMinion(w);
                 }
             }
-            case "spore_shroom" -> {
-                if (eq != null) { eq.setHelmet(new ItemStack(Material.RED_MUSHROOM_BLOCK)); eq.setHelmetDropChance(0f); }
-            }
-            case "muspel_guard" -> {
-                if (le instanceof org.bukkit.entity.PiglinAbstract pa) pa.setImmuneToZombification(true);
-                if (eq != null) { eq.setItemInMainHand(new ItemStack(Material.NETHERITE_SWORD)); eq.setItemInMainHandDropChance(0f); }
-            }
-            case "thunder_cyclops" -> hold(eq, Material.IRON_AXE);
-            case "crypt_sword" -> hold(eq, Material.IRON_SWORD);
-            case "crypt_archer" -> hold(eq, Material.BOW);
-            case "lost_dwarf" -> hold(eq, Material.IRON_PICKAXE);
-            case "nether_jailer" -> hold(eq, Material.STONE_SWORD);
-            case "drowned_ghost" -> { if (rng.nextDouble() < 0.1) hold(eq, Material.TRIDENT); }
+            // 12/13 起全部野怪都有自製模型（劍、斧、鎬、菇傘都做在模型上）：不再拿看得見的原版裝備。
+            // 原版 AI 要靠手上的東西才會射箭、丟三叉戟的，給一把「看不見的」（物品模型是空的）。
+            case "muspel_guard" -> { if (le instanceof org.bukkit.entity.PiglinAbstract pa) pa.setImmuneToZombification(true); }
+            case "crypt_archer" -> holdHidden(eq, Material.BOW);
+            case "drowned_ghost" -> { if (rng.nextDouble() < 0.1) holdHidden(eq, Material.TRIDENT); }
             case "nether_boar" -> { if (le instanceof org.bukkit.entity.Hoglin h) h.setImmuneToZombification(true); }
             // 掘墓人、墓燈幽魂、亡骸騎士用自訂模型（鏟子、墓燈、大劍都做在模型上），不拿原版裝備
             default -> { }
         }
     }
 
-    private static void hold(org.bukkit.inventory.EntityEquipment eq, Material m) {
+    /** 手上拿著但畫面上看不到（物品模型 magicsurvival:hidden 是空的）：讓原版 AI 照常射箭、丟三叉戟，外觀交給自製模型。 */
+    private static void holdHidden(org.bukkit.inventory.EntityEquipment eq, Material m) {
         if (eq == null) return;
-        eq.setItemInMainHand(new ItemStack(m));
+        ItemStack it = new ItemStack(m);
+        var meta = it.getItemMeta();
+        meta.setItemModel(new org.bukkit.NamespacedKey("magicsurvival", "hidden"));
+        it.setItemMeta(meta);
+        eq.setItemInMainHand(it);
         eq.setItemInMainHandDropChance(0f);
     }
 

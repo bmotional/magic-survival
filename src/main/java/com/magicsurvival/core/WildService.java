@@ -36,7 +36,7 @@ import java.util.UUID;
 
 /**
  * 野外魔物：取消原版怪物的自然生成，改由這裡依距離分區生成白怪、藍怪、稀有怪。
- * 外觀先借原版身體（Def.body），之後有自創模型再換。
+ * 外觀：全部野怪都有自製骨架模型（Def.model），原版身體只當隱形的判定框與行走 AI。
  */
 public final class WildService implements Listener {
     public enum Tier { WHITE, BLUE, RARE }
@@ -77,38 +77,38 @@ public final class WildService implements Listener {
         add(new Def("snake_mother", "蛇母", Tier.RARE, "poison", EntityType.ZOMBIE, 1.5, 100, 3.8, "毒環（中毒）", "snakemother", 0.9));
         add(new Def("ash_king", "灰燼獸王", Tier.RARE, "fire", EntityType.RAVAGER, 1.2, 110, 4.0, "火焰環、血量一半時召喚炎蜥", "ashking", 1.15));
         // 封測前草稿（12/12）：離出生點 600 格外才出現的第二隻藍怪與第二隻稀有怪（強度約 1.2 倍，掉落 1.2 倍），先借原版外觀
-        add(new Def("scorch_scorpion", "焦岩蠍", Tier.BLUE, "fire", EntityType.SPIDER, 1.15, 38, 3.2, "鉗夾後接尾刺燃燒；被冰傷打中岩殼碎裂"));
-        add(new Def("snow_mane", "雪鬃獸", Tier.BLUE, "ice", EntityType.POLAR_BEAR, 1.2, 42, 3.0, "丟雪球緩速、近身拍擊；低血量凍成冰繭回血"));
-        add(new Def("thunder_goat", "雷角山羊", Tier.BLUE, "lightning", EntityType.GOAT, 1.3, 36, 3.4, "低頭頂撞擊退；站高處時電擊會跳人"));
-        add(new Def("gravel_worm", "礫行蠕蟲", Tier.BLUE, "earth", EntityType.SILVERFISH, 2.6, 40, 3.2, "鑽進土裡，從腳下鑽出咬擊"));
-        add(new Def("spore_shroom", "孢子菇人", Tier.BLUE, "poison", EntityType.ZOMBIE, 1.1, 34, 2.8, "孢子雲模糊視線；死亡爆出毒孢子圈"));
-        add(new Def("muspel_guard", "穆斯貝爾火衛", Tier.RARE, "fire", EntityType.PIGLIN_BRUTE, 1.6, 140, 5.0, "炎劍橫掃留下火地；每掉 25% 血更快"));
-        add(new Def("ice_bear_king", "冰甲熊王", Tier.RARE, "ice", EntityType.POLAR_BEAR, 1.9, 150, 5.0, "冰甲吸收傷害；火系一擊擊碎"));
-        add(new Def("thunder_cyclops", "雷霆獨眼", Tier.RARE, "lightning", EntityType.ZOMBIE, 2.1, 160, 5.0, "直線雷霆留下電場；正面打眼睛傷害提高"));
-        add(new Def("stone_jotun", "石心約頓", Tier.RARE, "earth", EntityType.IRON_GOLEM, 1.7, 180, 5.0, "磨石投擲；投完石心露出是弱點"));
-        add(new Def("nidhogg_whelp", "尼德霍格幼龍", Tier.RARE, "poison", EntityType.RAVAGER, 0.9, 150, 4.8, "腐蝕吐息與毒灘"));
+        add(new Def("scorch_scorpion", "焦岩蠍", Tier.BLUE, "fire", EntityType.SPIDER, 1.15, 38, 3.2, "鉗夾後接尾刺燃燒；被冰傷打中岩殼碎裂", "scorchscorpion", 1.6));
+        add(new Def("snow_mane", "雪鬃獸", Tier.BLUE, "ice", EntityType.POLAR_BEAR, 1.2, 42, 3.0, "丟雪球緩速、近身拍擊；低血量凍成冰繭回血", "snowmane", 1.1));
+        add(new Def("thunder_goat", "雷角山羊", Tier.BLUE, "lightning", EntityType.GOAT, 1.3, 36, 3.4, "低頭頂撞擊退；站高處時電擊會跳人", "thundergoat", 1.0));
+        add(new Def("gravel_worm", "礫行蠕蟲", Tier.BLUE, "earth", EntityType.SILVERFISH, 2.6, 40, 3.2, "鑽進土裡，從腳下鑽出咬擊", "gravelworm", 1.4));
+        add(new Def("spore_shroom", "孢子菇人", Tier.BLUE, "poison", EntityType.ZOMBIE, 1.1, 34, 2.8, "孢子雲模糊視線；死亡爆出毒孢子圈", "sporeshroom", 0.83));
+        add(new Def("muspel_guard", "穆斯貝爾火衛", Tier.RARE, "fire", EntityType.PIGLIN_BRUTE, 1.6, 140, 5.0, "炎劍橫掃留下火地；每掉 25% 血更快", "muspelguard", 1.08));
+        add(new Def("ice_bear_king", "冰甲熊王", Tier.RARE, "ice", EntityType.POLAR_BEAR, 1.9, 150, 5.0, "冰甲吸收傷害；火系一擊擊碎", "icebearking", 1.75));
+        add(new Def("thunder_cyclops", "雷霆獨眼", Tier.RARE, "lightning", EntityType.ZOMBIE, 2.1, 160, 5.0, "直線雷霆留下電場；正面打眼睛傷害提高", "thundercyclops", 1.37));
+        add(new Def("stone_jotun", "石心約頓", Tier.RARE, "earth", EntityType.IRON_GOLEM, 1.7, 180, 5.0, "磨石投擲；投完石心露出是弱點", "stonejotun", 1.53));
+        add(new Def("nidhogg_whelp", "尼德霍格幼龍", Tier.RARE, "poison", EntityType.RAVAGER, 0.9, 150, 4.8, "腐蝕吐息與毒灘", "nidhoggwhelp", 1.0));
     }
 
     // 封測前草稿三（12/12）：地下、水域、冥府、虛空的替代魔物。不進地表隨機池，只取代原版怪物的生成。
     static {
-        add(new Def("crypt_sword", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 14, 1.6, "持劍近戰（地下）"));
-        add(new Def("crypt_archer", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 11, 1.4, "持弓遠程（地下）"));
-        add(new Def("blind_spider", "盲眼穴蛛", Tier.WHITE, "", EntityType.SPIDER, 0.85, 10, 1.3, "會爬牆，命中緩速"));
-        add(new Def("sulfur_beetle", "硫磺甲蟲", Tier.WHITE, "", EntityType.CREEPER, 0.9, 10, 3.0, "發光後自爆，不破壞方塊"));
-        add(new Def("cave_slime", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 12, 1.2, "打碎後分裂"));
-        add(new Def("lost_dwarf", "迷失的矮人礦工", Tier.BLUE, "earth", EntityType.ZOMBIE, 0.75, 30, 2.6, "丟鎬子；工藝石掉率較高（Y 0 以下）"));
-        add(new Def("abyss_keeper", "深淵守門者", Tier.RARE, "earth", EntityType.WARDEN, 1.0, 160, 5.0, "看不見人，靠聲音找人（深暗之域）"));
-        add(new Def("drowned_ghost", "溺亡水鬼", Tier.WHITE, "", EntityType.DROWNED, 1.0, 14, 1.6, "水中近戰，偶爾持三叉戟"));
-        add(new Def("abyss_fish", "海淵守衛魚", Tier.BLUE, "lightning", EntityType.GUARDIAN, 1.0, 26, 2.6, "海底神殿的守衛"));
-        add(new Def("sea_priest", "海神祭司", Tier.RARE, "lightning", EntityType.ELDER_GUARDIAN, 1.0, 120, 4.0, "海底神殿的祭司"));
-        add(new Def("trial_wind", "試煉風靈", Tier.BLUE, "lightning", EntityType.BREEZE, 1.0, 24, 2.6, "試煉密室的風"));
-        add(new Def("nether_flame", "冥火精", Tier.BLUE, "fire", EntityType.BLAZE, 1.0, 26, 2.6, "飄浮、連射火球"));
-        add(new Def("wailing_soul", "哀泣魂靈", Tier.BLUE, "fire", EntityType.GHAST, 0.6, 24, 3.0, "遠程火球，死前哭嚎"));
-        add(new Def("slag", "熔渣塊", Tier.WHITE, "fire", EntityType.MAGMA_CUBE, 1.0, 14, 1.6, "打碎後分裂"));
-        add(new Def("nether_jailer", "冥府獄卒", Tier.BLUE, "earth", EntityType.WITHER_SKELETON, 1.1, 34, 3.0, "冥府堡壘的看守"));
-        add(new Def("nether_boar", "冥府野豬", Tier.WHITE, "", EntityType.HOGLIN, 1.0, 18, 2.0, "食物與皮革來源"));
-        add(new Def("void_walker", "虛空行者", Tier.BLUE, "", EntityType.ENDERMAN, 1.0, 30, 3.0, "會瞬移，盯著牠看不會被惹怒"));
-        add(new Def("void_clam", "虛空貝", Tier.WHITE, "", EntityType.SHULKER, 1.0, 12, 1.4, "固定在城市牆上射漂浮彈"));
+        add(new Def("crypt_sword", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 14, 1.6, "持劍近戰（地下）", "cryptsword", 0.75));
+        add(new Def("crypt_archer", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 11, 1.4, "持弓遠程（地下）", "cryptarcher", 0.75));
+        add(new Def("blind_spider", "盲眼穴蛛", Tier.WHITE, "", EntityType.SPIDER, 0.85, 10, 1.3, "會爬牆，命中緩速", "blindspider", 1.3));
+        add(new Def("sulfur_beetle", "硫磺甲蟲", Tier.WHITE, "", EntityType.CREEPER, 0.7, 10, 3.0, "發光後自爆，不破壞方塊", "sulfurbeetle", 1.0));
+        add(new Def("cave_slime", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 12, 1.2, "打碎後分裂", "caveslime", 1.1));
+        add(new Def("lost_dwarf", "迷失的矮人礦工", Tier.BLUE, "earth", EntityType.ZOMBIE, 0.75, 30, 2.6, "丟鎬子；工藝石掉率較高（Y 0 以下）", "lostdwarf", 0.73));
+        add(new Def("abyss_keeper", "深淵守門者", Tier.RARE, "earth", EntityType.WARDEN, 1.0, 160, 5.0, "看不見人，靠聲音找人（深暗之域）", "abysskeeper", 1.05));
+        add(new Def("drowned_ghost", "溺亡水鬼", Tier.WHITE, "", EntityType.DROWNED, 1.0, 14, 1.6, "水中近戰，偶爾持三叉戟", "drownedghost", 0.67));
+        add(new Def("abyss_fish", "海淵守衛魚", Tier.BLUE, "lightning", EntityType.GUARDIAN, 1.0, 26, 2.6, "海底神殿的守衛", "abyssfish", 1.15));
+        add(new Def("sea_priest", "海神祭司", Tier.RARE, "lightning", EntityType.ELDER_GUARDIAN, 1.0, 120, 4.0, "海底神殿的祭司", "seapriest", 2.7));
+        add(new Def("trial_wind", "試煉風靈", Tier.BLUE, "lightning", EntityType.BREEZE, 1.0, 24, 2.6, "試煉密室的風", "trialwind", 0.9));
+        add(new Def("nether_flame", "冥火精", Tier.BLUE, "fire", EntityType.BLAZE, 1.0, 26, 2.6, "飄浮、連射火球", "netherflame", 0.88));
+        add(new Def("wailing_soul", "哀泣魂靈", Tier.BLUE, "fire", EntityType.GHAST, 0.6, 24, 3.0, "遠程火球，死前哭嚎", "wailingsoul", 1.4));
+        add(new Def("slag", "熔渣塊", Tier.WHITE, "fire", EntityType.MAGMA_CUBE, 1.0, 14, 1.6, "打碎後分裂", "slag", 1.15));
+        add(new Def("nether_jailer", "冥府獄卒", Tier.BLUE, "earth", EntityType.WITHER_SKELETON, 1.1, 34, 3.0, "冥府堡壘的看守", "netherjailer", 0.9));
+        add(new Def("nether_boar", "冥府野豬", Tier.WHITE, "", EntityType.HOGLIN, 1.0, 18, 2.0, "食物與皮革來源", "netherboar", 0.93));
+        add(new Def("void_walker", "虛空行者", Tier.BLUE, "", EntityType.ENDERMAN, 1.0, 30, 3.0, "會瞬移，盯著牠看不會被惹怒", "voidwalker", 1.0));
+        add(new Def("void_clam", "虛空貝", Tier.WHITE, "", EntityType.SHULKER, 1.0, 12, 1.4, "固定在城市牆上射漂浮彈", "voidclam", 1.05));
     }
 
     // 亡魂墓原（12/13）：無屬性亡靈系列，只在亡魂墓原出現（不進一般隨機池）。白怪沿用墓窟遺骸。
@@ -122,8 +122,8 @@ public final class WildService implements Listener {
     static final java.util.Set<String> SPECIAL = java.util.Set.of("crypt_sword", "crypt_archer", "blind_spider", "sulfur_beetle", "cave_slime",
             "lost_dwarf", "abyss_keeper", "drowned_ghost", "abyss_fish", "sea_priest", "trial_wind", "nether_flame", "wailing_soul", "slag",
             "nether_jailer", "nether_boar", "void_walker", "void_clam", "grave_digger", "lantern_wraith", "grave_knight");
-    static final Def CAVE_SLIME_SMALL = new Def("cave_slime_small", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 4, 0.8, "分裂出的小塊");
-    static final Def SLAG_SMALL = new Def("slag_small", "熔渣塊", Tier.WHITE, "fire", EntityType.MAGMA_CUBE, 1.0, 5, 1.0, "分裂出的小塊");
+    static final Def CAVE_SLIME_SMALL = new Def("cave_slime_small", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 4, 0.8, "分裂出的小塊", "caveslime", 0.55);
+    static final Def SLAG_SMALL = new Def("slag_small", "熔渣塊", Tier.WHITE, "fire", EntityType.MAGMA_CUBE, 1.0, 5, 1.0, "分裂出的小塊", "slag", 0.58);
     /** 冥府強度固定等同主世界 1000 格。 */
     static final double NETHER_FACTOR = 1.0 + 1000.0 / 600.0;
 
@@ -145,7 +145,7 @@ public final class WildService implements Listener {
             "muspel_guard", "ice_bear_king", "thunder_cyclops", "stone_jotun", "nidhogg_whelp");
     static final double FAR_DIST = 600, FAR_BUDGET = 1.2;
     /** 蛇母孵出的小毒蛇（召喚小怪，不在隨機池裡）。 */
-    static final Def HATCHLING = new Def("hatchling", "小毒蛇", Tier.WHITE, "poison", EntityType.SILVERFISH, 1.3, 6, 1.2, "蛇母孵出的小蛇");
+    static final Def HATCHLING = new Def("hatchling", "小毒蛇", Tier.WHITE, "poison", EntityType.SILVERFISH, 1.3, 6, 1.2, "蛇母孵出的小蛇", "hatchling", 1.2);
 
     public static Def get(String id) { return DEFS.get(id); }
     public static java.util.Set<String> ids() { return DEFS.keySet(); }
@@ -210,6 +210,7 @@ public final class WildService implements Listener {
     private final Map<UUID, Live> live = new HashMap<>();
     private final Random rng = new Random();
     private final WildAbilities abilities;
+    private final WildSounds sounds;
     private int tickCount = 0;
 
     public WildService(MagicSurvivalPlugin plugin) {
@@ -219,6 +220,7 @@ public final class WildService implements Listener {
         this.dropKey = new NamespacedKey(plugin, "wild_drop");
         this.factorKey = new NamespacedKey(plugin, "wild_factor");
         this.abilities = new WildAbilities(plugin, this);
+        this.sounds = new WildSounds(plugin, this);
     }
 
     void markMinion(Entity e) {
@@ -245,6 +247,8 @@ public final class WildService implements Listener {
     }
 
     public void start() {
+        Bukkit.getPluginManager().registerEvents(sounds, plugin);
+        sounds.start();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 10L);
     }
 
@@ -566,7 +570,7 @@ public final class WildService implements Listener {
             var kb = le.getAttribute(Attribute.ATTACK_KNOCKBACK);
             if (kb != null) kb.setBaseValue(1.5);
         }
-        if (d.model() != null && le instanceof Mob vm) BossVisual.attachWild(plugin, vm, d.model(), d.vis());
+        attachModel(le, d);
         NamedTextColor tc = d.tier() == Tier.RARE ? NamedTextColor.GOLD : d.tier() == Tier.BLUE ? NamedTextColor.AQUA : NamedTextColor.WHITE;
         Component name = Component.text((d.element().isEmpty() ? "" : "【" + Elements.name(d.element()) + "】") + d.name(), tc);
         le.customName(name);
@@ -592,7 +596,22 @@ public final class WildService implements Listener {
             lv.factor = f == null ? 1.0 : f;
             lv.nextRing = System.currentTimeMillis() + 5000;
             live.put(le.getUniqueId(), lv);
+            attachModel(le, d);          // 模型的顯示實體不存檔，區塊重新載入時要重新掛上
         }
+    }
+
+    /** 遠程為主的魔物：交戰距離拉長（距離內看得到人才轉身面對，其餘時間朝移動方向）。 */
+    private static final java.util.Set<String> RANGED = java.util.Set.of("rock_thrower", "frost_walker", "ember_lizard", "crypt_archer",
+            "lantern_wraith", "nether_flame", "wailing_soul", "abyss_fish", "sea_priest", "trial_wind", "void_clam");
+    private static final java.util.Set<String> MID = java.util.Set.of("snow_mane", "lost_dwarf", "stone_jotun", "thunder_cyclops", "nidhogg_whelp");
+
+    /** 掛上自製模型與換音效（新生成、接手原版生成、區塊重新載入都走這裡）。 */
+    private void attachModel(LivingEntity le, Def d) {
+        sounds.setup(le, d);
+        if (d.model() == null || !(le instanceof Mob vm)) return;
+        double engage = RANGED.contains(d.id()) ? 14 : MID.contains(d.id()) ? 7 : 3.5;
+        double drop = d.id().equals("wailing_soul") ? 1.2 : 0;      // 魂靈的頭對齊判定框，魂尾垂在下面
+        BossVisual.attachWild(plugin, vm, d.model(), d.vis(), drop, engage);
     }
 
     private void trySpawnNear(Player p) {
@@ -668,9 +687,13 @@ public final class WildService implements Listener {
             }
             if (lv.def.tier() == Tier.RARE) le.setCustomNameVisible(rareNear && nearest != null && best < 20 * 20);
             if (le instanceof Mob m && !lv.noRetarget) {
+                // 目標跑遠（32 格外）、換了世界或已離線就放掉，否則模型會一直轉頭看著根本追不到的人，移動方向跟看的方向對不上
+                if (m.getTarget() instanceof Player tp && (!tp.isOnline() || !tp.getWorld().equals(e.getWorld())
+                        || tp.getLocation().distanceSquared(e.getLocation()) > 32 * 32)) m.setTarget(null);
                 if (m.getTarget() == null && nearest != null) m.setTarget(nearest);
                 else if (m.getTarget() instanceof Player tp && (plugin.death().isDowned(tp) || plugin.death().inSpirit(tp))) m.setTarget(nearest);
             }
+            sounds.tick(le, lv.def);
             if (!abilities.tick(le, lv, nearest, best, now) && lv.def.tier() == Tier.RARE) kingTick(le, lv, nearest, now);
         }
     }
