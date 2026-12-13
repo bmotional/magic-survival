@@ -73,10 +73,10 @@ public final class ZonePainter extends BlockPopulator {
     @Override
     public void populate(WorldInfo info, Random random, int chunkX, int chunkZ, LimitedRegion reg) {
         int bx = chunkX << 4, bz = chunkZ << 4;
-        // 先粗略判斷：四角與中心都不在域裡就跳過
+        // 先粗略判斷：四角與中心都不在任何域的形狀裡就跳過（溫度帶之後逐欄判斷）
         boolean any = false;
         int[][] probe = {{0, 0}, {15, 0}, {0, 15}, {15, 15}, {8, 8}};
-        for (int[] pr : probe) if (zones.at(bx + pr[0], bz + pr[1]) != null) { any = true; break; }
+        for (int[] pr : probe) if (zones.nearAny(bx + pr[0], bz + pr[1])) { any = true; break; }
         if (!any) return;
         Random r = new Random(Zones.mix(info.getSeed() ^ (chunkX * 341873128712L + chunkZ * 132897987541L)));
         int minY = info.getMinHeight(), maxY = info.getMaxHeight();

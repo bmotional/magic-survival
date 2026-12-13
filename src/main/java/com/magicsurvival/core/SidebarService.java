@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /** 側邊資訊欄：顯示確切生命、魔力、修為、魔法石（取代「E 畫面」想法，【草稿】）。 */
 public class SidebarService {
-    private static final int LINES = 5;
+    private static final int LINES = 6;
 
     private final MagicSurvivalPlugin plugin;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
@@ -66,6 +66,24 @@ public class SidebarService {
                         NamedTextColor.YELLOW)));
         set(sb, 4, Component.text("魔法石：", NamedTextColor.GRAY)
                 .append(Component.text(d.stoneLow + "/" + d.stoneMid + "/" + d.stoneHigh, NamedTextColor.LIGHT_PURPLE)));
+        set(sb, 5, Component.text("所在：", NamedTextColor.GRAY).append(where(p)));
+    }
+
+    /** 狀態欄「所在」：主城、元素生態域名稱、一般荒野、地獄、終界或副本。 */
+    private Component where(Player p) {
+        org.bukkit.Location l = p.getLocation();
+        org.bukkit.World w = l.getWorld();
+        if (w == null) return Component.text("—", NamedTextColor.DARK_GRAY);
+        if (w.getName().startsWith("ms_")) return Component.text("副本", NamedTextColor.DARK_AQUA);
+        switch (w.getEnvironment()) {
+            case NETHER -> { return Component.text("地獄", NamedTextColor.DARK_RED); }
+            case THE_END -> { return Component.text("終界", NamedTextColor.DARK_PURPLE); }
+            default -> { }
+        }
+        try { if (plugin.city().inCityRange(l)) return Component.text("主城", NamedTextColor.WHITE); } catch (Throwable ignored) { }
+        String el = plugin.zones() == null ? null : plugin.zones().current(p);
+        if (el != null) return Component.text(com.magicsurvival.world.Zones.name(el), Elements.color(el));
+        return Component.text("一般荒野", NamedTextColor.GREEN);
     }
 
     private void set(Scoreboard sb, int line, Component text) {
