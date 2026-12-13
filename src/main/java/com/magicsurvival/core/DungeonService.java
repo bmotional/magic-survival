@@ -60,7 +60,7 @@ public class DungeonService implements Listener {
         SPECS.put("cerberus", new Spec(EntityType.RAVAGER, 2.7, 1000, 1.0, 0, 0.3, false, false, NamedTextColor.RED, BossBar.Color.RED, "冥府之門前，三雙燃燒的眼睛同時盯上了你……"));
         SPECS.put("ares", new Spec(EntityType.IRON_GOLEM, 2.65, 1500, 1.0, 0, 0.2, false, false, NamedTextColor.DARK_RED, BossBar.Color.RED, "戰鼓震天，戰神阿瑞斯拔出了他的長矛。"));
         SPECS.put("hel", new Spec(EntityType.IRON_GOLEM, 1.7, 1600, 1.0, 0, 0.18, false, false, NamedTextColor.DARK_PURPLE, BossBar.Color.PURPLE, "海姆冥界的寒風吹熄了所有的光，亡者女王抬起頭。"));
-        SPECS.put("fenrir", new Spec(EntityType.RAVAGER, 4.5, 2200, 1.0, 0, 0.3, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "鎖鏈崩斷的聲音響徹冰原，芬里爾張開了嘴。"));
+        SPECS.put("fenrir", new Spec(EntityType.RAVAGER, 6.0, 2200, 1.5, 0, 0.3, false, false, NamedTextColor.AQUA, BossBar.Color.BLUE, "鎖鏈崩斷的聲音響徹冰原，芬里爾張開了嘴。"));
         // 第三批（12/13）：還沒有專屬模型，先用原版身體顯示（見 hasRig）
         SPECS.put("cacus", new Spec(EntityType.HUSK, 1.5, 420, 1.0, 0, 0.21, false, false, NamedTextColor.GOLD, BossBar.Color.RED, "濃煙從洞口湧出，卡庫斯拖著燒紅的手走了出來……"));
         SPECS.put("arachne", new Spec(EntityType.SPIDER, 2.2, 560, 1.0, 0, 0.24, false, false, NamedTextColor.DARK_GREEN, BossBar.Color.GREEN, "石柱間掛滿了蛛網，織女阿拉克涅從暗處垂了下來……"));
@@ -157,6 +157,38 @@ public class DungeonService implements Listener {
     private Run runOf(Player p) {
         for (Run r : runs) if (r.origin.containsKey(p.getUniqueId())) return r;
         return null;
+    }
+
+    /** 首領的弱點（芬里爾的臉）：打中它＝打中首領並乘上倍率。 */
+    public record Weak(LivingEntity boss, double mult) {}
+
+    /** 這個實體如果是某隻首領的弱點判定，回傳首領與倍率；否則 null。 */
+    public Weak weakPoint(org.bukkit.entity.Entity e) {
+        if (e == null) return null;
+        for (Run r : runs) {
+            if (r.troll == null || r.kit == null) continue;
+            double m = r.kit.weakMult(e);
+            if (m > 0) return new Weak(r.troll, m);
+        }
+        return null;
+    }
+
+    /** 這隻首領身上有沒有弱點判定（有的話，同一下技能同時打到身體和弱點只算一次）。 */
+    public boolean hasWeakPoint(org.bukkit.entity.Entity e) {
+        for (Run r : runs) if (r.troll != null && r.troll.equals(e) && r.kit != null) return r.kit.hasWeakPoint();
+        return false;
+    }
+
+    /** 弱點判定本身不會受傷：原版攻擊（近戰、箭）轉給首領，其他傷害一律取消。 */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onWeakDamaged(org.bukkit.event.entity.EntityDamageEvent e) {
+        Weak w = weakPoint(e.getEntity());
+        if (w == null) return;
+        e.setCancelled(true);
+        if (plugin.damage().hitting || !(e instanceof EntityDamageByEntityEvent be) || !(e.getEntity() instanceof LivingEntity le)) return;
+        Player p = be.getDamager() instanceof Player pl ? pl
+                : be.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player pl2 ? pl2 : null;
+        if (p != null && e.getDamage() > 0) plugin.damage().hit(p, le, e.getDamage(), false);
     }
 
     /** 這個實體是不是某一場副本的首領（首領有自己的血條）。 */
@@ -882,7 +914,7 @@ public class DungeonService implements Listener {
     public void groundStep(org.bukkit.util.Vector v) {
         Location l = troll.getLocation();
         double nx = l.getX() + v.getX(), nz = l.getZ() + v.getZ();
-        double lim = half - 2;
+        double lim = half - 2 - (bossId.equals("fenrir") ? 14 : 0);      // 芬里爾身長 36 格：身體中心離牆遠一點，頭才不會插進牆裡
         nx = Math.max(center.getX() - lim, Math.min(center.getX() + lim, nx));
         nz = Math.max(center.getZ() - lim, Math.min(center.getZ() + lim, nz));
         if (leashR > 0) {         // 拴住（芬里爾）：離中心太遠就拉回圓周上
@@ -909,8 +941,9 @@ public class DungeonService implements Listener {
     private boolean blockedAt(Location l, double ang) {
         double cx = Math.cos(ang), cz = Math.sin(ang);
         double px = -cz, pz = cx;
-        for (double d : new double[]{1.6, 3.2}) {
-            for (double side : new double[]{0, 2.2, -2.2}) {
+        double ps = Math.max(1.0, spec().scale() / 4.0);      // 體型特別大（芬里爾）的探得更遠更寬，才不會一頭撞進冰刺
+        for (double d : new double[]{1.6 * ps, 3.2 * ps}) {
+            for (double side : new double[]{0, 2.2 * ps, -2.2 * ps}) {
                 double x = cx * d + px * side, z = cz * d + pz * side;
                 if (solidAt(l, x, 1.2, z) || solidAt(l, x, 2.2, z)) return true;
             }

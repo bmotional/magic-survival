@@ -159,6 +159,31 @@ public final class BossVisual {
         if (e == null) return;
         e.action = action;
         e.actionT = 0;
+        e.actionDur = 0;
+    }
+
+    /** 指定長度的動作（tick）：bite（低頭預警後咬下）、pounce（伏低預警後撲出）由招式決定預警多久。 */
+    public static void act(Mob mob, String action, int ticks) {
+        act(mob, action);
+        if (mob == null) return;
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e != null) e.actionDur = Math.max(1, ticks);
+    }
+
+    /**
+     * 模型上某一點目前在世界裡的位置（跟著動作、轉向、伏低）。座標用 tools/gen_boss*.py 的模型像素
+     * （x 以 8 為中線、腳底 y＝0、前方是 −z），bone 是那一點跟著動的骨頭（head、jaw、body…）。沒有模型時回傳 null。
+     */
+    public static Location modelPoint(Mob mob, String bone, double x, double y, double z) {
+        if (mob == null) return null;
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e == null || e.bones.isEmpty()) return null;
+        Matrix4f m = e.mats.get(bone);
+        if (m == null) m = e.mats.get("body");
+        if (m == null) return null;
+        Vector3f v = new Vector3f((float) (-(x - 8) / 16.0), (float) ((y - 24) / 16.0), (float) (-(z - 8) / 16.0));
+        m.transformPosition(v);
+        return e.bones.get(0).disp.getLocation().add(v.x, v.y, v.z);
     }
 
     /** 模型膨脹／縮回（亡靈戰士的膨脹劈砍）：每 tick 往目標倍率靠近一點。 */
@@ -203,7 +228,9 @@ public final class BossVisual {
         double phase = 0, move = 0, dy = 0, yawAcc = Double.NaN;
         int t = 0;
         String action = null;
-        int actionT = 0;
+        int actionT = 0, actionDur = 0;
+        /** 每根骨頭這一 tick 的變換（切塊平移之前），給 modelPoint 用。 */
+        final Map<String, Matrix4f> mats = new HashMap<>();
         /** 武器平常的傾斜（刃頭朝前），避免直立的武器穿進前臂。 */
         double base = -0.9;
         double drop = 0;
@@ -217,6 +244,7 @@ public final class BossVisual {
 
         /** 動作長度（tick）。 */
         private int duration() {
+            if (actionDur > 0) return actionDur;
             return switch (action) { case "melee" -> 12; case "slam" -> 30; case "rock" -> 22; case "charge" -> 56; case "dive" -> 30; case "volley" -> 36; case "gust" -> 36; case "land" -> 46; default -> 1; };
         }
 
@@ -275,6 +303,10 @@ public final class BossVisual {
             Double wpnT = null;   // 武器的整體朝向（模型座標，正值＝刃頭往後、負值＝往前下）；null＝跟著手走並略微反向補償
 
             double wingF = 0;      // 翅膀拍動角（正值＝向上）
+            // 有脖子的四足首領（芬里爾）：脖子、頭、下顎是一條關節鏈；crouch＝身體伏低的像素數（腿跟著壓縮）
+            double neckA = Math.sin(t * 0.05) * 0.03, headAdd = 0, jawAdd = 0, crouch = 0;
+            double legFront = Double.NaN, legHind = Double.NaN;
+            boolean ownHead = false;   // 動作自己控制頭與下顎（不再套用 strike 的通用撲咬）
             if (flier) {
                 wingF = 0.75 + Math.sin(t * 0.33) * 0.6;
                 legL = 0.35 + Math.sin(t * 0.12) * 0.08; legR = 0.35 - Math.sin(t * 0.12) * 0.08;
@@ -334,6 +366,37 @@ public final class BossVisual {
                             wingF = u < 0.7 ? lerp(0.75, 1.7, ease(u / 0.7)) : lerp(1.7, -0.9, ease((u - 0.7) / 0.1));
                             lean = u < 0.7 ? 0.2 : -0.1;
                         }
+                        case "bite" -> {
+                            // 低頭到玩家的高度並停住（預警），最後 12 tick 咬下再抬頭
+                            ownHead = true;
+                            int at = actionT, low = Math.min(10, dur / 4), snap = Math.max(low, dur - 12);
+                            double k = at < snap ? ease((double) at / low) : 1 - ease((at - snap - 4) / 8.0);
+                            crouch = 24 * k;
+                            neckA = lerp(neckA, -1.35, k);
+                            headAdd = 0.7 * k;
+                            if (at < snap) jawAdd = -0.45 * k + Math.sin(t * 0.7) * 0.03 * k;          // 張口低吼、微微顫動
+                            else if (at < snap + 4) { double q = ease((at - snap) / 4.0); jawAdd = lerp(-0.6, 0.12, q); neckA += 0.25 * q; headAdd -= 0.15 * q; lean = -0.1; }
+                            else jawAdd = 0.12 * k;
+                        }
+                        case "pounce" -> {
+                            // 伏低預警 → 騰空（前腳前伸、後腳後蹬）→ 落地緩衝
+                            ownHead = true;
+                            int at = actionT, low = 10, jump = Math.max(low, dur - 24), land = jump + 14;
+                            if (at < jump) {
+                                double k = ease((double) at / low);
+                                crouch = 30 * k; neckA = lerp(neckA, -1.2, k); headAdd = 0.6 * k; jawAdd = -0.25 * k;
+                                legFront = -0.25 * k; legHind = 0.2 * k;
+                            } else if (at < land) {
+                                double q = ease((at - jump) / 4.0);
+                                crouch = 30 * (1 - q); neckA = lerp(-1.2, -0.25, q); headAdd = lerp(0.6, 0.15, q); jawAdd = -0.55 * q;
+                                legFront = lerp(-0.25, 0.95, q); legHind = lerp(0.2, -0.85, q); lean = -0.12 * q;
+                            } else {
+                                double q = ease((at - land) / 10.0);
+                                double k = Math.sin(Math.PI * Math.min(1, (at - land) / 10.0));
+                                crouch = 18 * k; neckA = lerp(-0.25, neckA, q); headAdd = 0.15 * (1 - q); jawAdd = -0.55 * (1 - q);
+                                legFront = lerp(0.95, 0, q); legHind = lerp(-0.85, 0, q);
+                            }
+                        }
                         case "land" -> {
                             wingF = lerp(-0.2, 0.8, ease((u - 0.5) * 2)) + Math.sin(t * 0.25) * 0.08;
                             legL = legR = -0.1; lean = lerp(-0.2, 0, ease(u * 3));
@@ -348,6 +411,10 @@ public final class BossVisual {
             grow += (growTo - grow) * 0.12f;
             float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.02 * (1 - move));
             double wpnRel = wpnT != null ? wpnT - armR : base - armR * 0.3;
+            final Bone neck = byName.get("neck"), head = byName.get("head");
+            final double headA = headX + headAdd - (ownHead ? 0 : strike * (byName.containsKey("jaw") ? 0.3 : byName.containsKey("armR") ? 0 : 0.3));
+            final double jawA = -(0.16 + Math.sin(t * 0.08) * 0.03 + (ownHead ? 0 : strike * 0.55)) + jawAdd;
+            final float cr = (float) (crouch / 16.0);
             for (Bone b : bones) {
                 // ItemDisplay 會先把模型繞 Y 轉 180°，所以矩陣座標裡「前」是 +z；
                 // 關節位置要取 (−x, y, −z)、轉角取反，才等於在模型座標裡「正值＝往前」。
@@ -358,19 +425,35 @@ public final class BossVisual {
                         .rotateZ((float) sway)
                         .translate(0, lift, 0)
                         .scale(s * breathe * grow);
+                if (cr > 0.001) {
+                    if (b.key.startsWith("leg")) {          // 腿以腳底為基準壓縮，腳掌留在地上
+                        float hp = b.pivot.y + 1.5f;
+                        float k = hp > 0.1f ? Math.max(0.3f, (hp - cr) / hp) : 1f;
+                        m.translate(0, -1.5f, 0).scale(1, k, 1).translate(0, 1.5f, 0);
+                    } else m.translate(0, -cr, 0);
+                }
                 switch (b.key) {
                     case "legL" -> joint(m, b, legL);
                     case "legR" -> joint(m, b, legR);
-                    case "legFL", "legBR" -> joint(m, b, legL * 0.8);       // 四足：對角同時邁步
-                    case "legFR", "legBL" -> joint(m, b, legR * 0.8);
+                    case "legFL" -> joint(m, b, Double.isNaN(legFront) ? legL * 0.8 : legFront + legL * 0.2);       // 四足：對角同時邁步
+                    case "legFR" -> joint(m, b, Double.isNaN(legFront) ? legR * 0.8 : legFront + legR * 0.2);
+                    case "legBL" -> joint(m, b, Double.isNaN(legHind) ? legR * 0.8 : legHind + legR * 0.2);
+                    case "legBR" -> joint(m, b, Double.isNaN(legHind) ? legL * 0.8 : legHind + legL * 0.2);
+                    case "neck" -> joint(m, b, neckA);
                     case "armL" -> joint(m, b, armL);
                     case "armR" -> joint(m, b, armR);
-                    case "head" -> joint(m, b, headX - strike * (byName.containsKey("jaw") ? 0.3 : byName.containsKey("armR") ? 0 : 0.3));
+                    case "head" -> {
+                        if (neck != null) joint(m, neck, neckA);
+                        joint(m, b, headA);
+                    }
                     case "head1", "head2", "head3" -> {
                         joint(m, b, headX + Math.sin(t * 0.06 + b.idx * 1.9) * 0.05 - strike * 0.35 * (b.idx == 1 ? 1 : 0.7));
                         jointY(m, b, Math.sin(t * 0.045 + b.idx * 2.1) * 0.08 + (b.idx == 2 ? 0.12 : b.idx == 3 ? -0.12 : 0) * strike);
                     }
-                    case "jaw" -> joint(m, b, -(0.16 + Math.sin(t * 0.08) * 0.03 + strike * 0.55));
+                    case "jaw" -> {
+                        if (neck != null) { joint(m, neck, neckA); if (head != null) joint(m, head, headA); }
+                        joint(m, b, jawA);
+                    }
                     case "tail" -> jointY(m, b, Math.sin(t * 0.09) * 0.22 + Math.sin(phase) * 0.18 * move);
                     case "hair" -> { jointZ(m, b, Math.sin(t * 0.11) * 0.05); joint(m, b, Math.sin(t * 0.07 + 1) * 0.04); }
                     case "chain" -> jointZ(m, b, Math.sin(t * 0.08) * 0.04);
@@ -389,6 +472,7 @@ public final class BossVisual {
                     }
                     default -> { }
                 }
+                mats.put(b.key, new Matrix4f(m));
                 if (b.off.x != 0 || b.off.y != 0 || b.off.z != 0) m.translate(-b.off.x, b.off.y, -b.off.z);   // 大型首領切塊骨頭的平移（單位：模型格）
                 b.disp.setInterpolationDelay(0);
                 b.disp.setInterpolationDuration(2);

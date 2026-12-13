@@ -68,6 +68,10 @@ public abstract class BossKit {
     public void onPlayerHit(Player src, LivingEntity target, double amount, String element) {}
     /** 這個實體是不是這隻首領的召喚物（小怪、戰旗）：打它也算首領戰。 */
     public boolean owns(org.bukkit.entity.Entity e) { return false; }
+    /** 這個實體是首領的弱點判定時回傳傷害倍率（例如 1.5）；不是就回傳 0。 */
+    public double weakMult(org.bukkit.entity.Entity e) { return 0; }
+    /** 首領有沒有弱點判定。 */
+    public boolean hasWeakPoint() { return false; }
     /** 首領是否會自己追擊（false＝站著不動，招式自己移動）。 */
     public boolean chases() { return true; }
 

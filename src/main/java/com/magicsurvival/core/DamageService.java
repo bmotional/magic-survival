@@ -162,7 +162,50 @@ public class DamageService {
 
     public void basicHit(boolean b) { basicHit = b; }
 
+    /** 弱點（首領的臉）判定：同一位玩家在同一 tick 打到弱點的時間，與打到本體的時間（同一下技能只算一次）。 */
+    private final Map<UUID, Integer> weakTick = new HashMap<>(), bodyTick = new HashMap<>();
+    private final Map<UUID, Long> weakFx = new HashMap<>();
+
     public boolean hit(Player src, LivingEntity target, double amount, boolean crit, String element) {
+        if (!isTarget(target) || amount <= 0) return false;
+        var dg = plugin.dungeon();
+        if (dg != null) {
+            var wk = dg.weakPoint(target);
+            if (wk != null) {
+                if (burnTick || poisonTick) return false;          // 持續傷害不算打中弱點（首領本體照常吃）
+                int now = Bukkit.getCurrentTick();
+                UUID id = src.getUniqueId();
+                double mult = wk.mult();
+                if (Integer.valueOf(now).equals(weakTick.get(id))) return true;          // 同一下已經算過弱點
+                weakTick.put(id, now);
+                if (Integer.valueOf(now).equals(bodyTick.get(id))) mult -= 1.0;        // 同一下已經打到身體：只補弱點的加成
+                weakFeedback(src, target);
+                return mult <= 0 || hitRaw(src, wk.boss(), amount * mult, crit, element);
+            }
+            if (!burnTick && !poisonTick && dg.hasWeakPoint(target)) {
+                int now = Bukkit.getCurrentTick();
+                UUID id = src.getUniqueId();
+                if (Integer.valueOf(now).equals(weakTick.get(id))) return true;          // 同一下已經打到弱點（含本體那一份）
+                bodyTick.put(id, now);
+            }
+        }
+        return hitRaw(src, target, amount, crit, element);
+    }
+
+    /** 打中弱點的回饋：碎冰與高音，讓玩家知道這一下打在臉上。 */
+    private void weakFeedback(Player src, LivingEntity weak) {
+        long ms = System.currentTimeMillis();
+        Long last = weakFx.get(src.getUniqueId());
+        if (last != null && ms - last < 250) return;
+        weakFx.put(src.getUniqueId(), ms);
+        var l = weak.getLocation().add(0, weak.getHeight() / 2, 0);
+        weak.getWorld().spawnParticle(org.bukkit.Particle.ENCHANTED_HIT, l, 18, 0.8, 0.8, 0.8, 0.3);
+        weak.getWorld().spawnParticle(org.bukkit.Particle.SNOWFLAKE, l, 10, 0.6, 0.6, 0.6, 0.15);
+        src.playSound(src.getLocation(), org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 1.6f);
+        src.playSound(src.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.8f, 1.3f);
+    }
+
+    private boolean hitRaw(Player src, LivingEntity target, double amount, boolean crit, String element) {
         if (!isTarget(target) || amount <= 0) return false;
         if (poisonTick) element = "poison";
         double rel = Elements.attack(element, elementOf(target));

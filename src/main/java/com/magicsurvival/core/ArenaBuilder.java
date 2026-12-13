@@ -18,7 +18,7 @@ public final class ArenaBuilder {
     /** 各首領的場地半徑與天花板高度。 */
     public static int halfOf(String boss) {
         return switch (boss) { case "minotaur" -> 34; case "centaur" -> 22; case "harpy", "draugr", "valkyrie" -> 18; case "sphinx", "frost_giant" -> 20;
-            case "medusa" -> 26; case "cerberus", "ares" -> 46; case "hydra" -> 54; case "hel" -> 40; case "fenrir" -> 58;
+            case "medusa" -> 26; case "cerberus", "ares" -> 46; case "hydra" -> 54; case "hel" -> 40; case "fenrir" -> 72;
             case "arachne" -> 24; case "skadi" -> 34; case "siren" -> 30; case "jormungandr" -> 56; case "typhon" -> 54; case "nidhogg" -> 48; default -> 16; };
     }
 

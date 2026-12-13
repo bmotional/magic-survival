@@ -471,100 +471,282 @@ def _cerb():
 B["cerberus"] = _cerb()
 
 
-# ============================================================ 芬里爾（肩高 8 公尺，身長約 15 公尺）
+# ============================================================ 芬里爾（重製 12/13：模型倍率 1.5 → 肩高約 12 公尺、身長約 20 公尺）
+# 像素座標以模型倍率 1.0 計（1 格＝16 像素），遊戲裡再放大 1.5 倍（DungeonService 的 vis）。
+# 骨頭：legFL/FR/BL/BR（腿，關節在肩、髖）、body、neck（頸與項圈斷鏈，關節在肩前）、head（頭，跟著頸）、jaw（下顎，跟著頭）、tail。
+FEN_HEAD_DY, FEN_HEAD_DZ = 40, 22
+FEN_FACE = (8, 146 + FEN_HEAD_DY, -196 + FEN_HEAD_DZ)     # 臉部弱點的中心（兩眼與口鼻之間），FenrirKit 用同一個點
+
+
 def make_fenrir():
     col = {
-        "fur": ((98, 106, 124), "fur"), "fur_dark": ((56, 62, 80), "fur"), "fur_light": ((176, 186, 206), "fur"), "snow": ((236, 244, 252), "plain"),
-        "ice": ((150, 214, 250), "stone"), "eye": ((120, 244, 255), "plain"), "bone": ((242, 240, 228), "plain"), "gum": ((120, 34, 44), "plain"),
-        "tongue": ((190, 62, 78), "plain"), "dark": ((12, 14, 20), "plain"), "chain": ((190, 198, 214), "metal"), "rune": ((110, 200, 255), "plain"),
-        "scar": ((176, 156, 160), "scar"), "gold": ((220, 190, 90), "metal"),
+        "fur": ((88, 98, 120), "fur"), "fur_d": ((50, 56, 74), "fur"), "fur_dd": ((30, 33, 46), "fur"),
+        "fur_l": ((146, 158, 182), "fur"), "frost": ((206, 220, 238), "fur"), "snow": ((236, 244, 252), "plain"),
+        "ice": ((128, 196, 240), "stone"), "glow": ((150, 236, 255), "plain"), "eye": ((226, 255, 255), "plain"),
+        "dark": ((12, 14, 20), "plain"), "gum": ((104, 28, 40), "plain"), "tongue": ((166, 52, 66), "plain"),
+        "bone": ((236, 230, 210), "plain"), "claw": ((36, 38, 46), "metal"),
+        "iron": ((104, 108, 120), "metal"), "iron_d": ((62, 64, 74), "metal"), "silk": ((244, 214, 120), "metal"),
+        "scar": ((168, 136, 142), "scar"), "steel": ((196, 204, 220), "metal"), "gold": ((206, 164, 64), "metal"),
+        "blood": ((96, 18, 28), "plain"),
     }
     parts = []
 
-    def leg(pre, xc, zc, hind):
-        w = 8 if not hind else 9
-        out = [P(f"{pre}_upper", (xc - w, 36, zc - w), (xc + w, 74 if not hind else 84, zc + w + (4 if hind else 0)), "fur"),
-               P(f"{pre}_lower", (xc - 5.6, 8, zc - 5.6 + (4 if hind else 0)), (xc + 5.6, 40, zc + 5.6 + (6 if hind else 0)), "fur_dark"),
-               P(f"{pre}_paw", (xc - 7.4, 0, zc - 12), (xc + 7.4, 10, zc + 6), "fur_dark"),
-               P(f"{pre}_fetter", (xc - 6.8, 22, zc - 6.8 + (4 if hind else 0)), (xc + 6.8, 27, zc + 6.8 + (6 if hind else 0)), "chain"),
-               P(f"{pre}_link1", (xc - 1.2, 11, zc - 8.4), (xc + 1.2, 22, zc - 6.8), "chain"),
-               P(f"{pre}_fur", (xc - w - 1.4, 52, zc - 5), (xc - w + 1.2, 74, zc + 6), "fur_light")]
-        out += [P(f"{pre}_claw{i}", (xc - 6 + i * 4.8, 0.4, zc - 14.6), (xc - 3.8 + i * 4.8, 4, zc - 11.6), "bone") for i in range(3)]
+    def B(n, x0, x1, y0, y1, z0, z1, g, rot=None):
+        return P(n, (x0, y0, z0), (x1, y1, z1), g, rot)
+
+    # ── 鎖鏈：一節一節的環（四根細條圍出中空），相鄰兩節轉 90°，一看就是鐵鍊 ──
+    def links_down(pre, x, ytop, z, n, L=10, W=7, t=1.8, g=("iron", "iron_d")):
+        out = []
+        for i in range(n):
+            y1 = ytop - i * (L - t * 1.6); y0 = y1 - L
+            gg = g[i % 2]
+            if i % 2 == 0:      # 環面朝前（xy 平面）
+                out += [B(f"{pre}{i}a", x - W / 2, x - W / 2 + t, y0, y1, z - t / 2, z + t / 2, gg), B(f"{pre}{i}b", x + W / 2 - t, x + W / 2, y0, y1, z - t / 2, z + t / 2, gg),
+                        B(f"{pre}{i}c", x - W / 2, x + W / 2, y1 - t, y1, z - t / 2, z + t / 2, gg), B(f"{pre}{i}d", x - W / 2, x + W / 2, y0, y0 + t, z - t / 2, z + t / 2, gg)]
+            else:               # 環面朝側（zy 平面）
+                out += [B(f"{pre}{i}a", x - t / 2, x + t / 2, y0, y1, z - W / 2, z - W / 2 + t, gg), B(f"{pre}{i}b", x - t / 2, x + t / 2, y0, y1, z + W / 2 - t, z + W / 2, gg),
+                        B(f"{pre}{i}c", x - t / 2, x + t / 2, y1 - t, y1, z - W / 2, z + W / 2, gg), B(f"{pre}{i}d", x - t / 2, x + t / 2, y0, y0 + t, z - W / 2, z + W / 2, gg)]
         return out
-    for n, xc, zc, hind in (("legFL", -2, -26, False), ("legFR", 18, -26, False), ("legBL", -3, 64, True), ("legBR", 19, 64, True)):
-        parts += leg(n, xc, zc, hind)
-    parts += [
-        P("body_main", (-14, 62, -40), (30, 112, 76), "fur"), P("body_chest", (-12, 52, -50), (28, 108, -20), "fur"),
-        P("body_belly", (-8, 54, -34), (24, 64, 70), "fur_dark"), P("body_rump", (-10, 60, 58), (26, 108, 90), "fur"),
-        P("body_mane1", (-12, 104, -46), (28, 130, -12), "fur_light"), P("body_mane2", (-8, 108, -14), (24, 124, 30), "fur"),
-        P("body_snow", (-10, 124, -40), (26, 127, 0), "snow"), P("body_snow2", (-8, 112, 0), (24, 114.4, 70), "snow"),
-        P("body_fetter", (-15, 76, -6), (31, 84, 4), "chain"), P("body_rune1", (30, 84, 8), (30.8, 98, 16), "rune"), P("body_rune2", (30, 74, 22), (30.8, 90, 28), "rune"),
-        P("body_rune3", (-14.8, 86, 12), (-14, 100, 20), "rune"),
-        P("body_scarA", (30, 66, 36), (30.6, 94, 40), "scar"), P("body_scarB", (30, 70, 46), (30.6, 98, 49), "scar"),
+
+    def links_flat(pre, x, y, z0, n, L=10, W=7, t=1.8, g=("iron", "iron_d"), d=-1):
+        """平躺在地上、沿 z 方向（d=−1 往前）延伸的鎖鏈；最後一節是斷口。"""
+        out = []
+        for i in range(n):
+            a = z0 + d * i * (L - t * 1.6); b = a + d * L
+            z0_, z1_ = min(a, b), max(a, b)
+            gg = g[i % 2]
+            if i % 2 == 0:      # 平放（xz 平面）
+                out += [B(f"{pre}{i}a", x - W / 2, x - W / 2 + t, y, y + t, z0_, z1_, gg), B(f"{pre}{i}b", x + W / 2 - t, x + W / 2, y, y + t, z0_, z1_, gg),
+                        B(f"{pre}{i}c", x - W / 2, x + W / 2, y, y + t, z0_, z0_ + t, gg), B(f"{pre}{i}d", x - W / 2, x + W / 2, y, y + t, z1_ - t, z1_, gg)]
+            else:               # 立著（yz 平面）
+                out += [B(f"{pre}{i}a", x - t / 2, x + t / 2, y, y + W, z0_, z0_ + t, gg), B(f"{pre}{i}b", x - t / 2, x + t / 2, y, y + W, z1_ - t, z1_, gg),
+                        B(f"{pre}{i}c", x - t / 2, x + t / 2, y + W - t, y + W, z0_, z1_, gg)]
+        return out
+
+    # ════════ 腿：粗壯、腳掌大，重心壓低 ════════
+    def fore(pre, xc, zc):
+        o = []
+        o += [B(f"{pre}_arm", xc - 15, xc + 15, 58, 100, zc - 18, zc + 18, "fur"),               # 上臂（埋進胸側）
+              B(f"{pre}_armf", xc - 16, xc + 16, 70, 96, zc - 20, zc - 10, "fur_l"),           # 肩前的淺色毛
+              B(f"{pre}_elbow", xc - 13, xc + 13, 52, 66, zc + 8, zc + 20, "fur_d"),           # 肘後毛簇
+              B(f"{pre}_fore", xc - 12, xc + 12, 24, 62, zc - 12, zc + 11, "fur"),              # 前臂
+              B(f"{pre}_feath", xc - 11, xc + 11, 28, 56, zc + 10, zc + 15, "fur_l"),          # 前臂後側的飾毛
+              B(f"{pre}_feath2", xc - 9, xc + 9, 24, 40, zc + 13, zc + 17, "frost"),
+              B(f"{pre}_wrist", xc - 11, xc + 11, 10, 26, zc - 15, zc + 7, "fur_d"),            # 腕
+              B(f"{pre}_paw", xc - 15, xc + 15, 0, 11, zc - 30, zc + 8, "fur_d"),               # 大腳掌
+              B(f"{pre}_pad", xc - 13, xc + 13, 0, 3, zc - 6, zc + 9, "fur_dd"),
+              B(f"{pre}_dew", xc + 10, xc + 14, 12, 18, zc - 4, zc + 2, "claw")]
+        for i in range(4):     # 四根趾頭與黑爪
+            tx = xc - 13.5 + i * 7.2
+            o += [B(f"{pre}_toe{i}", tx, tx + 6, 6, 14, zc - 32, zc - 18, "fur" if i % 3 else "fur_l"),
+                  B(f"{pre}_claw{i}", tx + 1, tx + 5, 0, 7, zc - 38, zc - 30, "claw"),
+                  B(f"{pre}_clawt{i}", tx + 1.6, tx + 4.4, 0, 3, zc - 41, zc - 37, "claw")]
+        return o
+
+    def hind(pre, xc, zc):
+        o = []
+        o += [B(f"{pre}_thigh", xc - 17, xc + 17, 62, 120, zc - 24, zc + 24, "fur"),             # 大腿（很厚）
+              B(f"{pre}_thighd", xc - 18, xc + 18, 96, 122, zc - 14, zc + 20, "fur_d"),
+              B(f"{pre}_gask", xc - 13, xc + 13, 38, 72, zc + 2, zc + 28, "fur"),               # 小腿往後斜
+              B(f"{pre}_gaskf", xc - 12, xc + 12, 44, 64, zc + 26, zc + 31, "fur_l"),
+              B(f"{pre}_hock", xc - 11, xc + 11, 22, 42, zc + 10, zc + 30, "fur_d"),             # 跗關節
+              B(f"{pre}_meta", xc - 10, xc + 10, 9, 26, zc + 4, zc + 24, "fur_d"),
+              B(f"{pre}_paw", xc - 15, xc + 15, 0, 11, zc - 24, zc + 22, "fur_d"),
+              B(f"{pre}_pad", xc - 13, xc + 13, 0, 3, zc + 4, zc + 20, "fur_dd")]
+        for i in range(4):
+            tx = xc - 13.5 + i * 7.2
+            o += [B(f"{pre}_toe{i}", tx, tx + 6, 6, 13, zc - 26, zc - 12, "fur" if i % 3 else "fur_l"),
+                  B(f"{pre}_claw{i}", tx + 1, tx + 5, 0, 6, zc - 32, zc - 24, "claw")]
+        return o
+
+    FX, FZ, HX, HZ = -16, -74, -17, 84
+    legs = fore("legFL", FX, FZ) + hind("legBL", HX, HZ)
+    # 左前腿：腕上的鐵銬（掙斷的鎖鏈拖在地上）＋纏著一段斷掉的格萊普尼爾（金色絲帶）
+    shk = [B("legFL_cuff", FX - 13.5, FX + 13.5, 12, 22, FZ - 17, FZ + 9, "iron"), B("legFL_cuffr", FX - 14, FX + 14, 15, 18, FZ - 17.6, FZ + 9.6, "iron_d"),
+           B("legFL_rune1", FX - 14.4, FX - 13.6, 13.6, 20.4, FZ - 10, FZ - 5, "glow"), B("legFL_rune2", FX - 14.4, FX - 13.6, 13.6, 20.4, FZ + 1, FZ + 5, "glow"),
+           B("legFL_rune3", FX - 4, FX + 2, 13.6, 20.4, FZ - 18, FZ - 17.2, "glow")]
+    shk += links_flat("legFL_lk", FX - 6, 0, FZ - 18, 5, d=-1)        # 拖在前方地上的斷鏈
+    shk += [B("legFL_silk1", FX - 12.6, FX + 12.6, 40, 44, FZ - 12.6, FZ + 11.6, "silk"),
+            B("legFL_silk2", FX - 12.6, FX + 12.6, 33, 36, FZ - 12.6, FZ + 11.6, "silk", ("x", 22.5, (FX, 34, FZ))),
+            B("legFL_silkt1", FX - 14, FX - 12.4, 18, 40, FZ + 4, FZ + 8, "silk", ("z", -22.5, (FX - 13, 40, FZ + 6))),
+            B("legFL_silkt2", FX - 15, FX - 13.4, 22, 36, FZ - 2, FZ + 1, "silk", ("z", 22.5, (FX - 14, 36, FZ)))]
+    # 右後腿：另一個鐵銬，斷鏈往後拖
+    shk_r = [B("legBR_cuff", 16 - HX - 11.5, 16 - HX + 11.5, 12, 21, HZ + 3, HZ + 25, "iron"), B("legBR_cuffr", 16 - HX - 12, 16 - HX + 12, 15, 18, HZ + 2.4, HZ + 25.6, "iron_d"),
+             B("legBR_rune1", 16 - HX + 11.6, 16 - HX + 12.4, 13.6, 19.4, HZ + 8, HZ + 13, "glow")]
+    shk_r += links_flat("legBR_lk", 16 - HX + 6, 0, HZ + 25, 4, d=1)
+    parts += legs + M(legs) + shk + shk_r
+
+    # ════════ 身體：胸深、腰收、背線微降；層疊的長毛垂到肚子下緣 ════════
+    body = [
+        B("body_chest", -26, 42, 62, 128, -104, -56, "fur"),      # 深胸
+        B("body_ribs", -28, 44, 70, 130, -58, -2, "fur"),
+        B("body_waist", -22, 38, 82, 124, -4, 42, "fur"),
+        B("body_hips", -24, 40, 80, 124, 40, 100, "fur"),
+        B("body_rump", -18, 34, 86, 120, 98, 116, "fur_d"),
+        B("body_saddle", -16, 32, 124, 134, -70, -20, "fur_d"),    # 深色背鞍（分段，不是一整塊）
+        B("body_saddle1", -14, 30, 122, 131, -20, 40, "fur_d"), B("body_saddle3", -16, 32, 120, 130, 40, 96, "fur_d"),
+        B("body_saddle2", -6, 22, 132, 136, -62, -10, "fur_dd"), B("body_saddle4", -4, 20, 128, 133, 0, 60, "fur_dd"),
+        B("body_belly", -18, 34, 66, 72, -96, -20, "frost"),       # 胸口淺色
+        B("body_belly2", -16, 32, 78, 84, -20, 50, "fur_l"),
+        B("body_brisket", -14, 30, 52, 64, -104, -74, "frost"),    # 胸前垂毛（往下拉重心）
+        B("body_brisket2", -8, 24, 44, 54, -100, -84, "snow"),
     ]
-    for i in range(16):   # 脊背冰刺
-        z = -36 + i * 7.6
-        base = 112 + (14 if z < -12 else 0) if z < 0 else 114
-        h = 14 + (i % 3) * 5 - (4 if i > 11 else 0)
-        parts.append(P(f"body_sp{i}", (5.6, base, z), (10.4, base + h, z + 4.4), "ice" if i % 2 else "fur_light"))
-    for i, (x, z, ang) in enumerate([(-8, -6, -22.5), (24, 6, 22.5), (-6, 34, -22.5), (22, 44, 22.5)]):
-        parts.append(P(f"body_cr{i}", (x - 2.4, 112, z - 3), (x + 2.4, 138, z + 3), "ice", ("z", ang, (x, 112, z))))
-    # 頭與頸（頭朝 −z）
-    neck = tube("head_neck", [(8, 96, -44), (8, 112, -62), (8, 124, -80)], 22, 17, "fur", n=10)
+    for side in (0, 1):    # 身側長毛：一排排往下垂、比肚子低一點
+        for i in range(9):
+            z = -96 + i * 22
+            top = 108 - (i % 2) * 6
+            x0, x1 = (-30, -26) if side == 0 else (42, 46)
+            g = ("fur_l" if i % 3 == 0 else "fur") if i < 4 else ("fur" if i % 2 else "fur_d")
+            bot = 58 if i < 3 else 70 if i < 6 else 76
+            body.append(B(f"body_sh{side}{i}", x0, x1, bot, top, z, z + 16, g))
+            body.append(B(f"body_sht{side}{i}", x0 + (-1 if side == 0 else 1), x1 + (-1 if side == 0 else 1), bot - 4, bot + 8, z + 3, z + 12, "frost" if i < 4 else "fur_l"))
+    for i in range(11):    # 背脊的鬃毛（往後梳）
+        z = -96 + i * 18
+        h = 16 - abs(i - 3) * 1.2
+        body.append(B(f"body_mn{i}", 0, 16, 130, 130 + h, z, z + 14, "fur_d" if i % 2 else "fur", ("x", -22.5, (8, 130, z + 7))))
+        if i < 7: body.append(B(f"body_mnt{i}", 3, 13, 132 + h * 0.6, 136 + h, z + 6, z + 12, "fur_l", ("x", -22.5, (8, 132, z + 9))))
+    # 頸根與肩上的大鬃：一簇簇往外翻、往後梳的長毛（前半身厚重，視覺重心往下）
+    for side, sx in ((0, -1), (1, 1)):
+        for row, (y0, y1, out_) in enumerate([(66, 96, 34), (88, 122, 36), (114, 148, 32)]):
+            for j, z in enumerate((-114, -100, -86, -72)):
+                if row == 2 and j == 3: continue
+                xin = 8 + sx * (out_ - 6)
+                x0, x1 = (xin - 10, xin) if sx < 0 else (xin, xin + 10)
+                g = ("frost", "fur_l", "fur")[(row + j) % 3] if row < 2 else ("fur_l", "fur", "fur_d")[j % 3]
+                ang = 22.5 * sx * (1 if row > 0 else -1)
+                body.append(B(f"body_rf{side}{row}{j}", x0, x1, y0 - (j % 2) * 4, y1 + (j % 2) * 3, z, z + 13, g, ("z", ang, ((x0 + x1) / 2, (y0 + y1) / 2, z))))
+    for j, z in enumerate((-110, -96, -82, -68)):       # 肩頂往後梳
+        body.append(B(f"body_rft{j}", -14 + (j % 2) * 4, 30 - (j % 2) * 4, 136, 150 - j * 2, z, z + 16, ("fur_l", "fur", "frost", "fur_d")[j], ("x", -22.5, (8, 138, z + 8))))
+    body += [B("body_rffront", -18, 34, 64, 120, -112, -104, "fur_l"), B("body_rffront2", -12, 28, 56, 96, -116, -110, "frost")]
+    # 冰晶：肩上與背上幾簇（凍在毛裡），不再到處亂插
+    for i, (x, z, h, ang, ax) in enumerate([(-10, -64, 26, -22.5, "z"), (-4, -54, 18, 22.5, "x"), (24, -66, 22, 22.5, "z"), (22, -50, 16, -22.5, "x"),
+                                             (6, -30, 14, 22.5, "x"), (12, 10, 12, -22.5, "z"), (2, 50, 10, 22.5, "z")]):
+        body.append(B(f"body_ic{i}", x - 3, x + 3, 132, 132 + h, z - 3, z + 3, "ice", (ax, ang, (x, 132, z))))
+        body.append(B(f"body_icg{i}", x - 1.5, x + 1.5, 132 + h * 0.5, 132 + h + 2, z - 1.5, z + 1.5, "glow", (ax, ang, (x, 132, z))))
+    # 左側身的三道舊爪痕（提爾之戰？），右側一道長疤；兩側沿著肋骨有發光的符文（眾神刻下的封印）
+    for i in range(3):
+        body.append(B(f"body_scl{i}", -28.6, -27.8, 84 + i * 3, 118 + i * 3, -30 + i * 9, -27 + i * 9, "scar", ("x", 22.5, (-28, 100, -28 + i * 9))))
+    body.append(B("body_scr", 43.8, 44.6, 90, 124, 10, 13, "scar", ("x", -22.5, (44, 108, 12))))
+    for i, (y, z, h) in enumerate([(96, -44, 12), (104, -28, 8), (92, -18, 10), (100, 0, 14), (110, 14, 8)]):
+        body.append(B(f"body_rnR{i}", 44.2, 45, y, y + h, z, z + 2, "glow"))
+        body.append(B(f"body_rnRb{i}", 44.2, 45, y + h / 2 - 1, y + h / 2 + 1, z - 2, z + 4, "glow"))
+    parts += body
+
+    # ════════ 頸：粗、往前上伸；項圈與掙斷的鐵鍊掛在頸上（跟著頸動） ════════
+    # （頸直接用最後的座標：身體縮短後頸根在 z≈−70，往前上方斜伸）
+    neck = [B("neck_a", -18, 34, 100, 158, -98, -66, "fur"), B("neck_b", -14, 30, 118, 180, -116, -94, "fur"),
+            B("neck_c", -10, 26, 138, 188, -128, -112, "fur_d"),
+            B("neck_fl", -20, 36, 94, 120, -112, -74, "fur_l"), B("neck_fr", -16, 32, 86, 104, -108, -80, "frost"),     # 喉下長毛
+            B("neck_fl2", -14, 30, 110, 136, -124, -108, "fur_l"),
+            B("neck_top", -10, 26, 160, 176, -118, -78, "fur_d", ("x", -22.5, (8, 168, -98))),
+            B("neck_top2", -4, 20, 176, 186, -124, -100, "fur", ("x", -22.5, (8, 180, -112)))]
+    # 項圈：套在頸上的厚鐵框（中間是空的）＋發光的符文鉚釘
+    neck += [B("neck_colT", -22, 38, 180, 188, -108, -98, "iron"), B("neck_colB", -22, 38, 104, 112, -108, -98, "iron"),
+             B("neck_colL", -22, -16, 104, 188, -108, -98, "iron"), B("neck_colR", 32, 38, 104, 188, -108, -98, "iron"),
+             B("neck_colLb", -23, -15, 140, 146, -109, -97, "iron_d"), B("neck_colRb", 31, 39, 140, 146, -109, -97, "iron_d")]
+    for i, (x0, x1, y0) in enumerate([(-22.8, -22, 118), (-22.8, -22, 160), (38, 38.8, 118), (38, 38.8, 160)]):
+        neck.append(B(f"neck_rn{i}", x0, x1, y0, y0 + 8, -105, -101, "glow"))
+    for i, x in enumerate((-4, 8, 20)):
+        neck.append(B(f"neck_rnt{i}", x - 2, x + 2, 181, 187, -108.8, -108, "glow"))
+    neck += links_down("neck_chL", -19, 108, -103, 6)          # 左邊垂下的斷鏈
+    neck += links_down("neck_chR", 35, 108, -103, 4)           # 右邊比較短（另一截被扯斷）
+    neck += [B("neck_brkL", -22, -16, 46, 50, -105, -101, "iron_d", ("z", 22.5, (-19, 48, -103))), B("neck_brkR", 32, 38, 70, 74, -105, -101, "iron_d", ("z", -22.5, (35, 72, -103)))]
+    # 格萊普尼爾的殘段：一條細細的金色絲帶纏在頸上、斷頭飄著
+    neck += [B("neck_silk", -15, 31, 150, 154, -120, -116, "silk", ("x", 22.5, (8, 152, -118))),
+             B("neck_silkt", 30, 32, 128, 152, -120, -116, "silk", ("z", -22.5, (31, 152, -118))),
+             B("neck_silkt2", 28, 30, 132, 148, -124, -121, "silk", ("z", 22.5, (29, 148, -122)))]
     parts += neck
-    ox, oy, oz = 8, 124, -98
-    HK = 1.4
-    def hd(n, a, b, g, rot=None): return P(f"head_{n}", (ox + a[0] * HK, oy + a[1] * HK, oz + a[2] * HK), (ox + b[0] * HK, oy + b[1] * HK, oz + b[2] * HK), g, rot)
-    parts += [
-        hd("skull", (-16, -14, -20), (16, 16, 14), "fur"), hd("snout", (-10, -10, -54), (10, 5, -20), "fur_dark"), hd("bridge", (-7, 5, -52), (7, 9, -18), "fur"),
-        hd("nose", (-6, 3, -56), (6, 8, -52), "dark"), hd("browL", (-17, 9, -22), (-4, 15, -10), "fur_dark"), hd("brow", (4, 9, -22), (17, 15, -10), "fur_dark"),
-        hd("eyeL", (-14, 4, -22), (-8, 9, -20.4), "eye"), hd("eyeR", (8, 4, -22), (14, 9, -20.4), "eye"),
-        hd("upgum", (-9, -12, -50), (9, -9, -14), "gum"),
-        hd("earL", (-15, 14, -4), (-7, 38, 6), "fur_dark"), hd("earR", (7, 14, -4), (15, 38, 6), "fur_dark"),
-        hd("earinL", (-13.6, 16, -5), (-8.4, 32, -3.6), "fur_light"), hd("earinR", (8.4, 16, -5), (13.6, 32, -3.6), "fur_light"),
-        hd("mane", (-20, -16, 6), (20, 22, 26), "fur_light"), hd("mane2", (-12, 16, 4), (12, 30, 22), "fur"),
-        hd("scar1", (15.6, -4, -30), (16.4, 10, -24), "scar"), hd("scar2", (15.6, -4, -22), (16.4, 8, -17), "scar"),
-        hd("collar", (-21, -16, 8), (21, -8, 12), "chain"),
-        hd("frost1", (-8, 15, -14), (-4, 24, -10), "ice"), hd("frost2", (4, 15, -14), (8, 24, -10), "ice"),
+
+    # ════════ 頭：頭不放大；眉骨深、眼睛發光、長吻、臉頰鬃毛外翻 ════════
+    head = [
+        B("head_skull", -12, 28, 128, 164, -176, -136, "fur"),
+        B("head_crown", -8, 24, 162, 170, -170, -138, "fur_d"),
+        B("head_back", -14, 30, 126, 160, -144, -132, "fur_d"),
+        B("head_brow", -14, 30, 154, 162, -182, -168, "fur_d"),         # 厚眉骨，壓在眼睛上
+        B("head_browc", -2, 18, 150, 158, -186, -176, "fur"),           # 鼻樑起點
+        B("head_snout", -2, 18, 128, 148, -208, -174, "fur_l"),
+        B("head_bridge", 0, 16, 146, 152, -206, -176, "fur_d"),
+        B("head_bridge2", 2, 14, 150, 154, -196, -180, "fur_d"),
+        B("head_muz", -3, 19, 128, 138, -206, -180, "frost"),           # 吻部下半淺色（狼的面具花紋）
+        B("head_nose", 1, 15, 142, 152, -213, -206, "dark"),
+        B("head_nostL", 2, 6, 143, 146, -213.6, -212.8, "fur_dd"), B("head_nostR", 10, 14, 143, 146, -213.6, -212.8, "fur_dd"),
+        B("head_lip", -2.6, 18.6, 126, 130, -208, -172, "fur_dd"),      # 黑色上唇線
+        B("head_gum", -1, 17, 124, 128, -204, -174, "gum"),
+        B("head_mouth", 0, 16, 128, 132, -202, -170, "dark"),
+        B("head_cheekL", -15, -10, 124, 148, -172, -142, "fur_l"), B("head_cheekR", 26, 31, 124, 148, -172, -142, "fur_l"),
+        B("head_chinfur", -8, 24, 116, 128, -168, -140, "fur_l"),
+        B("head_mask", -8, 24, 150, 162, -178.4, -176, "fur_d"),         # 額頭深色面具
+        B("head_dotL", -9, -2, 157, 160, -179.2, -178.2, "frost"), B("head_dotR", 18, 25, 157, 160, -179.2, -178.2, "frost"),   # 眼睛上方的淺色眉斑（狼的表情）
     ]
-    for i, x in enumerate((-8, -3, 3, 8)):   # 上排獠牙
-        parts.append(hd(f"fangU{i}", (x - 1.6, -20 if i in (0, 3) else -16, -52), (x + 1.6, -9, -49), "bone"))
-    for i in range(5):
-        parts.append(hd(f"toothU{i}", (-8 + i * 3.6, -14, -44 + i * 0), (-6.6 + i * 3.6, -9, -42), "bone"))
-    # 下顎（開闔）
-    jaw = [P("jaw_main", (ox - 8.6 * HK, oy - 21 * HK, oz - 50 * HK), (ox + 8.6 * HK, oy - 13 * HK, oz - 8 * HK), "fur_dark"), P("jaw_chin", (ox - 6 * HK, oy - 24 * HK, oz - 48 * HK), (ox + 6 * HK, oy - 21 * HK, oz - 30 * HK), "fur"),
-           P("jaw_tongue", (ox - 3.6 * HK, oy - 15 * HK, oz - 46 * HK), (ox + 3.6 * HK, oy - 13.4 * HK, oz - 14 * HK), "tongue"), P("jaw_gum", (ox - 7.6 * HK, oy - 14.4 * HK, oz - 48 * HK), (ox + 7.6 * HK, oy - 12.6 * HK, oz - 10 * HK), "gum")]
-    for i, x in enumerate((-7, -2.4, 2.4, 7)):
-        jaw.append(P(f"jaw_fang{i}", (ox + (x - 1.4) * HK, oy - 14 * HK, oz - 50 * HK), (ox + (x + 1.4) * HK, oy + (-4 - (i % 2) * 2) * HK, oz - 47.4 * HK), "bone"))
+    for s_, sx in ((0, -1), (1, 1)):     # 臉頰鬃毛：一簇簇往外、往後翻
+        for j, (y0, y1, z0, g) in enumerate([(132, 152, -162, "frost"), (120, 144, -152, "fur_l"), (128, 156, -142, "fur"), (112, 134, -140, "frost")]):
+            x0 = 8 + sx * (19 + j * 2)
+            xa, xb = (x0 - 7, x0) if sx < 0 else (x0, x0 + 7)
+            head.append(B(f"head_rf{s_}{j}", xa, xb, y0, y1, z0, z0 + 12, g, ("y", 22.5 * sx * -1, ((xa + xb) / 2, y0, z0 + 6))))
+    # 眼睛：深陷的眼窩、外圈冰藍、中間白亮的瞳；斜斜往上挑（狼眼）
+    for s, (x0, x1, ang) in enumerate([(-11, -1, -22.5), (17, 27, 22.5)]):
+        cx = (x0 + x1) / 2
+        head += [B(f"head_sock{s}", x0 - 2, x1 + 2, 143, 155, -179, -176.4, "dark", ("z", ang, (cx, 149, -177))),
+                 B(f"head_eye{s}", x0, x1, 145, 152.5, -179.6, -178.6, "glow", ("z", ang, (cx, 148.5, -179))),
+                 B(f"head_pup{s}", cx - 1.8, cx + 1.8, 146, 151.4, -180.2, -179.4, "eye", ("z", ang, (cx, 148.5, -179))),
+                 B(f"head_tear{s}", cx - 0.8, cx + 0.8, 132, 145, -178.4, -177.6, "glow")]       # 結冰的淚痕
+    head += [B("head_scar", -6, -4.4, 138, 164, -179.6, -178.8, "scar", ("z", 22.5, (-5, 151, -179))),   # 劃過左眼的舊傷
+             B("head_scar2", -14.6, -13.8, 130, 150, -168, -160, "scar")]
+    # 耳朵：高而尖、往後倒；右耳缺了一角
+    for s, (x0, x1) in enumerate([(-11, -1), (17, 27)]):
+        head += [B(f"head_ear{s}", x0, x1, 162, 190, -152, -142, "fur_d", ("x", -22.5, ((x0 + x1) / 2, 164, -147))),
+                 B(f"head_earin{s}", x0 + 2, x1 - 2, 164, 184, -153, -151.6, "fur_dd", ("x", -22.5, ((x0 + x1) / 2, 164, -147))),
+                 B(f"head_eartuf{s}", x0 + 1, x1 - 1, 162, 172, -154, -150, "frost", ("x", -22.5, ((x0 + x1) / 2, 164, -147)))]
+        if s == 0: head.append(B("head_eartip", x0 + 2, x1 - 2, 190, 196, -150, -144, "fur_d", ("x", -22.5, ((x0 + x1) / 2, 164, -147))))
+    head.append(B("head_earnotch", 20, 24, 182, 188, -150, -144, "fur_dd", ("x", -22.5, (22, 164, -147))))
+    # 上排牙：長犬齒、門牙
+    head += [B("head_fangL", 0, 3, 112, 126, -205, -201, "bone"), B("head_fangR", 13, 16, 112, 126, -205, -201, "bone"),
+             B("head_fangL2", 0.6, 2.4, 108, 113, -204.4, -201.6, "bone"), B("head_fangR2", 13.6, 15.4, 108, 113, -204.4, -201.6, "bone")]
+    for i in range(4): head.append(B(f"head_inc{i}", 4 + i * 2.2, 5.6 + i * 2.2, 120, 126, -207, -205, "bone"))
+    for i in range(4): head += [B(f"head_mo{i}L", -1, 1, 118, 126, -196 + i * 7, -192 + i * 7, "bone"), B(f"head_mo{i}R", 15, 17, 118, 126, -196 + i * 7, -192 + i * 7, "bone")]
+    # 額頭的冰冠（像結了霜的毛尖）
+    for i, (x, h) in enumerate([(-6, 10), (2, 14), (10, 16), (18, 12), (24, 8)]):
+        head.append(B(f"head_fr{i}", x - 2, x + 2, 164, 164 + h, -164 + abs(i - 2) * 3, -158 + abs(i - 2) * 3, "frost" if i % 2 else "ice", ("x", -22.5, (x, 164, -160))))
+    parts += head
+
+    # ════════ 下顎：開闔；諸神塞進牠嘴裡的那把劍，斷劍還卡在右顎 ════════
+    jaw = [B("jaw_main", 0, 16, 112, 124, -204, -150, "fur_d"), B("jaw_chin", 1, 15, 106, 114, -200, -170, "fur_l"),
+           B("jaw_beard", -2, 18, 100, 110, -180, -152, "frost"), B("jaw_beard2", 2, 14, 94, 102, -172, -156, "snow"),
+           B("jaw_gum", 1, 15, 124, 126, -200, -154, "gum"), B("jaw_tongue", 3, 13, 123, 127, -196, -160, "tongue"),
+           B("jaw_fangL", 1, 4, 124, 136, -201, -197, "bone"), B("jaw_fangR", 12, 15, 124, 136, -201, -197, "bone")]
+    for i in range(4): jaw += [B(f"jaw_t{i}L", 0.6, 2.4, 124, 130, -192 + i * 8, -188 + i * 8, "bone"), B(f"jaw_t{i}R", 13.6, 15.4, 124, 130, -192 + i * 8, -188 + i * 8, "bone")]
+    for i, (x, z, h) in enumerate([(2, -198, 14), (6, -188, 9), (11, -194, 12), (14, -178, 8), (3, -170, 10)]):    # 垂下的冰涎
+        jaw += [B(f"jaw_ic{i}", x - 1.2, x + 1.2, 112 - h, 112, z - 1.2, z + 1.2, "ice"), B(f"jaw_icg{i}", x - 0.6, x + 0.6, 112 - h - 2, 112 - h + 3, z - 0.6, z + 0.6, "glow")]
+    jaw += [B("jaw_bladeA", 15, 17, 116, 150, -184, -180, "steel", ("z", -22.5, (16, 118, -182))),        # 刃身從右顎斜穿出去
+            B("jaw_bladeE", 15.5, 16.5, 116, 150, -184.6, -179.4, "steel", ("z", -22.5, (16, 118, -182))),
+            B("jaw_guard", 8, 26, 106, 110, -185, -179, "gold", ("z", -22.5, (16, 118, -182))),
+            B("jaw_grip", 15, 17, 94, 106, -183, -181, "fur_dd", ("z", -22.5, (16, 118, -182))),
+            B("jaw_pommel", 14, 18, 90, 94, -184, -180, "gold", ("z", -22.5, (16, 118, -182))),
+            B("jaw_wound", 15.6, 17.6, 110, 118, -188, -176, "blood")]
     parts += jaw
-    # 斷裂的鎖鏈（頸圈拖下來）
-    ch = tube("chain_c", [(8, 98, -66), (30, 74, -70), (38, 40, -62), (30, 8, -58), (14, 2, -44)], 2.6, 2.6, ["chain", "dark"], n=26)
-    ch += tube("chain_d", [(8, 98, -66), (-22, 70, -66), (-32, 36, -56), (-24, 4, -48)], 2.6, 2.6, ["chain", "dark"], n=22)
-    parts += ch
-    # 尾
-    tail = tube("tail_t", [(8, 96, 86), (8, 112, 106), (8, 128, 126), (8, 134, 148), (8, 124, 166)], 14, 6, ["fur", "fur", "fur_light"], n=22)
-    tail += [C(f"tail_p{i}", (8 + (i - 2) * 5, 118 + (i % 2) * 6, 166 + i * 2), (9, 14, 9), "fur_light") for i in range(5)]
+
+    # ════════ 尾：蓬鬆、先垂下再往上勾 ════════
+    tail = tube("tail_t", [(8, 116, 112), (8, 104, 140), (8, 84, 166), (8, 70, 190), (8, 74, 210)], 16, 9, ["fur", "fur_d", "fur"], n=14)
+    for i in range(7):     # 外層長毛
+        z = 122 + i * 13
+        y = 112 - i * 7 + (i > 4) * 6
+        tail.append(B(f"tail_f{i}", -6, 22, y - 8, y + 10, z, z + 12, "fur_l" if i % 2 else "fur_d"))
+    tail += [B("tail_tip", -2, 18, 70, 88, 200, 218, "frost"), B("tail_tip2", 2, 14, 76, 92, 212, 222, "snow")]
     parts += tail
-    return dict(colors=col, parts=parts, big=True, pscale=1.0, psize=(1300, 900),
-                pivots={"legFL": (-2, 76, -26), "legFR": (18, 76, -26), "legBL": (-3, 84, 64), "legBR": (19, 84, 64),
-                        "head": (8, 100, -50), "jaw": (8, 118, -98), "tail": (8, 96, 86), "chain": (8, 98, -66)})
+
+    sp = dict(colors=col, parts=parts, big=True, pscale=1.0, psize=(1300, 900),
+              pivots={"legFL": (FX, 98, FZ), "legFR": (16 - FX, 98, FZ), "legBL": (HX, 112, HZ), "legBR": (16 - HX, 112, HZ),
+                      "neck": (8, 118, -72), "head": (8, 140, -140), "jaw": (8, 124, -150), "tail": (8, 114, 112)})
+    # 比例：身體縮短（狼的身長約為肩高的 1.2 倍），腿與尾巴跟著移；頭抬高、往前接上頸
+    remap(sp, {"body"}, lambda v: (v[0], v[1], v[2] * 0.74))
+    remap(sp, {"legFL", "legFR"}, lambda v: (v[0], v[1], v[2] + 20))
+    remap(sp, {"legBL", "legBR"}, lambda v: (v[0], v[1], v[2] - 24))
+    remap(sp, {"tail"}, lambda v: (v[0], v[1], v[2] - 28))
+    remap(sp, {"head", "jaw"}, lambda v: (v[0], v[1] + FEN_HEAD_DY, v[2] + FEN_HEAD_DZ))     # 頭抬高：頭頂高過肩，站姿像在俯視
+    return sp
 
 
-def _fen():
-    sp = upscale(make_fenrir(), 1.25, {"fur": "fur_light", "fur_dark": "fur", "fur_light": "snow", "ice": "ice", "chain": "gold"}, seed=31, cap=4, per=0.006)
-    ex = []
-    for i in range(20):    # 符文與舊傷沿著身側
-        z = -70 + i * 11
-        ex.append(P(f"body_xrR{i}", (35.6, 90 + (i % 4) * 9, z), (36.6, 104 + (i % 3) * 8, z + 3), "rune"))
-        ex.append(P(f"body_xrL{i}", (-20.6, 92 + (i % 3) * 10, z + 5), (-19.6, 106 + (i % 4) * 7, z + 8), "rune" if i % 3 else "scar"))
-    for i in range(10):    # 肩頸冰霜結晶
-        ex.append(P(f"head_xic{i}", (-28 + i * 6, 150 + (i % 3) * 4, -90 - (i % 2) * 6), (-24 + i * 6, 166 + (i % 4) * 5, -86 - (i % 2) * 6), "ice"))
-    sp["parts"] = sp["parts"] + ex
-    proportion(sp, 1.32, 0.84, ["head", "jaw"], chains=["chain"])
-    return broaden(sp, {"body": 1.65, "legFL": 1.65, "legFR": 1.65, "legBL": 1.65, "legBR": 1.65, "head": 1.3, "jaw": 1.3, "chain": 1.3, "tail": 1.2})
-
-
-B["fenrir"] = _fen()
+B["fenrir"] = make_fenrir()
 
 
 # ============================================================ 九頭蛇（身長約 12 公尺，頸高 4～7 公尺）
