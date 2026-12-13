@@ -44,3 +44,8 @@ worldgen:
   zones: true        # 元素生態域
   summon-zone: true  # 野外是否出亡魂墓原（無屬性亡靈）
   landmarks: true    # 地標建築與地形奇觀
+
+# 技能手感（設計書「技能手感與特效改版」）：畫面震動與命中頓幀，覺得暈可以關
+fx:
+  shake: true        # 大招落地時附近玩家的畫面輕晃（只轉視角，不移動位置）
+  hitstop: true      # 重擊命中時一般怪物頓一下（首領與玩家不受影響）
