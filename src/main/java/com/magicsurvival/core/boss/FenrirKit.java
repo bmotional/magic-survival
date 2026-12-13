@@ -30,6 +30,14 @@ final class FenrirKit extends BossKit {
     private static final double BITE_REACH = 19.0, BITE_R = 4.5;
     private static final double WEAK_MULT = 1.5;
     private org.bukkit.entity.Slime face;
+    /** 看得見的鎖鏈：從中央巨岩拉到項圈的一串鐵鍊（掙鏈時貼地橫掃，30% 時斷掉）。 */
+    private final List<org.bukkit.entity.BlockDisplay> links = new java.util.ArrayList<>();
+    private static final double LINK = 1.6;
+    private static final double[] COLLAR = {8, 112, -104};
+    private boolean sweeping = false;
+    /** 最近一次畫出來的鍊子各點（掙鏈的傷害就沿著這條線算）。 */
+    private final List<Location> chainPts = new java.util.ArrayList<>();
+    private int sweepTick = 0;
     private int phase = 0;
     private final Stacks frost = new Stacks("寒霜", 3, 6000);
     private boolean blizzard;
@@ -46,6 +54,7 @@ final class FenrirKit extends BossKit {
         nMelee = now + 2500; nJaw = now + 9000; nChain = now + 14000; nHowl = now + 20000; nHunt = now;
         nBite = now + 5000; nPounce = now + 11000;
         spawnFace();
+        loop(2, 2, Integer.MAX_VALUE, k -> drawChain());
         a.leash(leashR());
         Location c = a.center();
         double ang = Math.toRadians(-90 + 22.5);
@@ -58,13 +67,17 @@ final class FenrirKit extends BossKit {
         double hp = a.hpFrac();
         if (phase == 0 && hp <= 0.6) {
             phase = 1;
-            say("鎖鏈發出了一聲輕得像貓步的脆響。");
+            say("鎖鏈發出了一聲輕得像貓步的脆響，從巨岩裡又被扯出了一大截。");
+            Location an = anchor();
+            an.getWorld().spawnParticle(Particle.BLOCK, an, 60, 1.5, 1.5, 1.5, 0, org.bukkit.Material.STONE.createBlockData());
+            an.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, an, 30, 1, 1, 1, 0.2);
             sound(a.center(), org.bukkit.Sound.BLOCK_ANVIL_LAND, 2f, 1.6f);
             a.leash(leashR());
         }
         if (phase == 1 && hp <= 0.3) {
             phase = 2;
             say("鎖鏈斷了。諸神黃昏開始了。");
+            breakChain();
             sound(a.center(), Sound.ENTITY_WITHER_BREAK_BLOCK, 3f, 0.5f);
             sound(a.center(), Sound.ENTITY_WOLF_GROWL, 3f, 0.5f);
             a.leash(0);
@@ -161,26 +174,23 @@ final class FenrirKit extends BossKit {
             }
         });
         Set<UUID> hitSet = new HashSet<>();
+        sweeping = true;
         later(w, () -> loop(0, 1, dur, k -> {
             double ang = ang0 + side * Math.PI * (k + 1) / dur;
             Location to = new Location(c.getWorld(), c.getX() + Math.cos(ang) * R, c.getY(), c.getZ() + Math.sin(ang) * R);
             Location g = a.groundNear(to, 0, 0.1);
             if (g != null) { g.setYaw(yawOf(new Vector(-Math.sin(ang) * side, 0, Math.cos(ang) * side))); a.place(g); }
-            Vector d = new Vector(Math.cos(ang), 0, Math.sin(ang));
-            for (double r = ROCK; r <= R + 3; r += 0.8)
-                c.getWorld().spawnParticle(Particle.CRIT, c.getX() + d.getX() * r, c.getY() + 0.4, c.getZ() + d.getZ() * r, 1, 0, 0, 0, 0);
             for (Player p : a.inside()) {
-                double pr = dxz(p.getLocation(), c);
-                if (pr < ROCK - 0.5 || pr > R + 3) continue;
-                double pa = Math.atan2(p.getLocation().getZ() - c.getZ(), p.getLocation().getX() - c.getX());
-                double diff = Math.abs(Math.atan2(Math.sin(pa - ang), Math.cos(pa - ang)));
-                if (diff * pr < 1.2 && hitSet.add(p.getUniqueId())) {
+                Location pl = p.getLocation();
+                if (pl.getY() > c.getY() + 3.5) continue;                   // 跳上巨岩或掩體頂端可以躲過
+                if (distToChain(pl) < 1.6 && hitSet.add(p.getUniqueId())) {
                     hit(p, 4.0, "掙鏈");
                     p.setVelocity(new Vector(-Math.sin(ang) * side, 0.3, Math.cos(ang) * side).multiply(1.2));
                 }
             }
-            if (k == dur - 1) a.hold(false);
+            if (k == dur - 1) { a.hold(false); sweeping = false; }
         }));
+        later(w + dur + 20, () -> sweeping = false);
     }
 
     /** 芬布爾寒嚎：8 秒暴風雪，站著不動超過 1.5 秒就疊寒霜，3 層凍結。 */
@@ -341,6 +351,115 @@ final class FenrirKit extends BossKit {
         }
         Location g = a.groundNear(new Location(c.getWorld(), x, from.getY() + 2, z), 0, 0.1);
         return g == null ? null : g;
+    }
+
+    // ───────── 看得見的鎖鏈 ─────────
+
+    /** 鎖鏈釘在巨岩朝向芬里爾的那一面。 */
+    private Location anchor() {
+        Location c = a.center(), b = bossLoc();
+        Vector d = new Vector(b.getX() - c.getX(), 0, b.getZ() - c.getZ());
+        if (d.lengthSquared() < 1e-4) d = new Vector(1, 0, 0);
+        d.normalize();
+        return c.clone().add(d.multiply(ROCK - 1)).add(0, 3, 0);
+    }
+
+    /** 每 2 tick 重畫：鬆的時候垂在地上，拉到底就繃直；掙鏈時整條貼地掃過（就是傷害判定的那條線）。 */
+    private void drawChain() {
+        if (phase >= 2 || a.boss() == null) return;
+        Location from = anchor();
+        Location to = BossVisual.modelPoint(a.boss(), "neck", COLLAR[0], COLLAR[1], COLLAR[2]);
+        if (to == null) return;
+        double groundY = a.center().getY();
+        Vector span = to.toVector().subtract(from.toVector());
+        double len = span.length();
+        if (len < 1) return;
+        double slack = Math.max(0, leashR() + 8 - len);           // 離拴住的極限越遠，鍊子越鬆
+        double sag = sweeping ? 0 : Math.min(9, slack * 0.6);
+        int n = (int) Math.ceil(len / LINK);
+        while (links.size() < n) links.add(newLink(from));
+        Location prev = from.clone();
+        chainPts.clear();
+        chainPts.add(from.clone());
+        for (int i = 0; i < links.size(); i++) {
+            org.bukkit.entity.BlockDisplay d = links.get(i);
+            if (i >= n) { d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(), new org.joml.Vector3f(0, 0, 0), new org.joml.Quaternionf())); continue; }
+            double u = (i + 1.0) / n;
+            Location p = from.clone().add(span.clone().multiply(u));
+            p.setY(p.getY() - sag * Math.sin(Math.PI * u));
+            if (sweeping) p.setY(groundY + 1.2 + (to.getY() - groundY - 1.2) * Math.pow(u, 6));   // 掃地：除了靠近項圈那一段，整條在玩家腰的高度
+            p.setY(Math.max(groundY + 0.35, p.getY()));
+            Location mid = prev.clone().add(p).multiply(0.5);
+            Vector dir = p.toVector().subtract(prev.toVector());
+            placeLink(d, mid, dir, i);
+            chainPts.add(p.clone());
+            prev = p;
+        }
+        if (sweeping && (++sweepTick % 2 == 0)) {
+            for (int i = 0; i < n; i += 3) {
+                Location p = from.clone().add(span.clone().multiply((double) i / n)); p.setY(groundY + 0.3);
+                p.getWorld().spawnParticle(Particle.SNOWFLAKE, p, 2, 0.4, 0.1, 0.4, 0.02);
+            }
+        }
+    }
+
+    /** 玩家離鍊子（水平距離）多遠。 */
+    private double distToChain(Location l) {
+        double best = 1e9;
+        for (int i = 1; i < chainPts.size(); i++) {
+            Location p = chainPts.get(i - 1), q = chainPts.get(i);
+            double ax = q.getX() - p.getX(), az = q.getZ() - p.getZ(), bx = l.getX() - p.getX(), bz = l.getZ() - p.getZ();
+            double len2 = ax * ax + az * az;
+            double t = len2 < 1e-6 ? 0 : Math.max(0, Math.min(1, (ax * bx + az * bz) / len2));
+            best = Math.min(best, Math.hypot(bx - ax * t, bz - az * t));
+        }
+        return best;
+    }
+
+    private org.bukkit.entity.BlockDisplay newLink(Location at) {
+        return a.fx().track(at.getWorld().spawn(at, org.bukkit.entity.BlockDisplay.class, e -> {
+            e.setBlock(org.bukkit.Material.IRON_CHAIN.createBlockData());
+            e.setBrightness(new org.bukkit.entity.Display.Brightness(12, 12));
+            e.setTeleportDuration(2);
+            e.setInterpolationDuration(2);
+            e.setViewRange(3f);
+            e.setPersistent(false);
+        }));
+    }
+
+    /** 一節鍊環：鐵鍊方塊的長軸（y）轉到鍊子的方向，每節再繞自己轉 90°，看起來一環扣一環。 */
+    private void placeLink(org.bukkit.entity.BlockDisplay d, Location mid, Vector dir, int i) {
+        double l = dir.length();
+        if (l < 1e-3) return;
+        org.joml.Vector3f v = new org.joml.Vector3f((float) (dir.getX() / l), (float) (dir.getY() / l), (float) (dir.getZ() / l));
+        org.joml.Quaternionf left = new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0, 1, 0), v);
+        org.joml.Quaternionf right = new org.joml.Quaternionf().rotationY(i % 2 == 0 ? 0f : (float) (Math.PI / 2));
+        float sy = (float) Math.max(LINK, l) * 1.05f, sx = 3.0f;
+        org.joml.Vector3f scale = new org.joml.Vector3f(sx, sy, sx);
+        // 方塊的原點在角落：先把中心移到原點再旋轉，平移量＝−(旋轉·縮放·右旋轉·(0.5,0.5,0.5))
+        org.joml.Vector3f c = new org.joml.Vector3f(0.5f, 0.5f, 0.5f);
+        right.transform(c); c.mul(scale); left.transform(c); c.negate();
+        mid.setYaw(0); mid.setPitch(0);
+        d.teleport(mid);
+        d.setInterpolationDelay(0);
+        d.setTransformation(new org.bukkit.util.Transformation(c, left, scale, right));
+    }
+
+    /** 30%：鎖鏈從項圈處崩斷，整串碎成鐵屑。 */
+    private void breakChain() {
+        for (org.bukkit.entity.BlockDisplay d : links) {
+            Location l = d.getLocation();
+            l.getWorld().spawnParticle(Particle.BLOCK, l, 6, 0.5, 0.5, 0.5, 0, org.bukkit.Material.IRON_CHAIN.createBlockData());
+            d.remove();
+        }
+        links.clear();
+        Location col = BossVisual.modelPoint(a.boss(), "neck", COLLAR[0], COLLAR[1], COLLAR[2]);
+        if (col != null) {
+            col.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, col, 60, 1.5, 1.5, 1.5, 0.3);
+            col.getWorld().spawnParticle(Particle.EXPLOSION, col, 2, 0.5, 0.5, 0.5, 0);
+            sound(col, Sound.ITEM_ARMOR_EQUIP_CHAIN, 3f, 0.4f);
+            sound(col, Sound.ENTITY_WITHER_BREAK_BLOCK, 2f, 0.7f);
+        }
     }
 
     /** 日月追獵：金色的斯庫爾與銀色的哈提沿場邊反向奔跑 10 秒，各橫越戰場一次（打不到牠們）。 */
