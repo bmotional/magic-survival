@@ -468,11 +468,11 @@ public class CombatService {
             Location at = hand.clone().add(Math.cos(a) * Math.cos(b) * rad, Math.sin(b) * rad, Math.sin(a) * Math.cos(b) * rad);
             trail(w, tp, at, 1, 0, 0);
         }
-        if (t % 3 == 1) w.playSound(hand, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.PLAYERS, 0.35f, (float) (0.6 + 1.1 * prog));
+        if (t % 3 == 1) w.playSound(hand, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.PLAYERS, 0.2f, (float) (0.6 + 1.1 * prog));
     }
 
-    /** 放招的後座力（0～1）。位移技能自己會動，只揮手；輕的投射物只揮手加一點點。 */
-    private static double recoilOf(String id) {
+    /** 出手聲的輕重（0～1，輕的高而短、重的低沉）。位移技能自己有聲音，不加。 */
+    private static double releaseOf(String id) {
         return switch (id) {
             case "fireball", "ice_shard", "rock_shot", "venom_bolt" -> 0.15;
             case "toxic_cloud", "corrosion", "summon_imp", "summon_wolf", "summon_spider", "summon_stormbird" -> 0.2;
@@ -546,15 +546,14 @@ public class CombatService {
         }
         double coef = def.coef() * Skills.levelMult(lv) * m.dmg();
         double am = m.area();
-        // 放出去的那一下：每招都有出手聲（輕的短促、重的低沉），再加後座力
-        double rc = recoilOf(def.id());
+        // 放出去的那一下：每招都有出手聲（輕的短促、重的低沉）。12/13 使用者：後座力拿掉；出手聲要比擊中聲小，打中跟打空才聽得出差別
+        double rc = releaseOf(def.id());
         if (rc > 0) {
             Location eye = p.getEyeLocation();
-            p.getWorld().playSound(eye, Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, (float) (0.25 + 0.4 * rc), (float) (1.5 - 0.8 * rc));
+            p.getWorld().playSound(eye, Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, 0.18f, (float) (1.5 - 0.8 * rc));
             if (!def.id().equals("fireball") && !def.id().equals("ice_shard") && !def.id().equals("rock_shot") && !def.id().equals("venom_bolt"))
-                p.getWorld().playSound(eye, shotSound(def.element()), SoundCategory.PLAYERS, (float) (0.3 + 0.3 * rc), (float) (1.2 - 0.5 * rc));
+                p.getWorld().playSound(eye, shotSound(def.element()), SoundCategory.PLAYERS, 0.22f, (float) (1.2 - 0.5 * rc));
         }
-        Juice.recoil(plugin, p, rc);
         switch (def.id()) {
             case "ember_pillar" -> pillar(p, d, coef, am);
             case "blast" -> blast(p, d, coef, am);
@@ -594,7 +593,7 @@ public class CombatService {
         final boolean poison = el.equals("poison");
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
-        w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : earth ? Sound.BLOCK_STONE_BREAK : poison ? Sound.ENTITY_LLAMA_SPIT : Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
+        w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : earth ? Sound.BLOCK_STONE_BREAK : poison ? Sound.ENTITY_LLAMA_SPIT : Sound.ENTITY_BLAZE_SHOOT, 0.45f, 0.9f);
         double blastR = (earth ? 1.0 : poison ? 1.6 : 1.5) * am + d.rangeBonus() * 0.3;
         double spread = Math.min(70.0, 9.0 * (n - 1));
         // 第一人稱視角的起點偏移與近距離無粒子範圍（可在 config.yml 的 fireball 底下調整）
@@ -808,7 +807,7 @@ public class CombatService {
         Location sky = c.clone().add(back.getX() * -7, 16, back.getZ() * -7);
         SkillFx.meteor(plugin, sky, c.clone().add(0, 0.7, 0), 30, 1.4);
         w.playSound(c, Sound.ENTITY_GHAST_SHOOT, 1f, 0.5f);
-        w.playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.6f, 0.5f);
+        w.playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.4f, 0.5f);
         new BukkitRunnable() {
             int t = 0;
 
@@ -1009,8 +1008,8 @@ public class CombatService {
                 if (ds < best) { best = ds; first = e; }
             }
         }
-        w.playSound(eye, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.PLAYERS, 0.5f, 1.8f);
-        w.playSound(eye, Sound.ITEM_TRIDENT_THUNDER, SoundCategory.PLAYERS, 0.35f, 1.6f);
+        w.playSound(eye, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.PLAYERS, 0.35f, 1.8f);
+        w.playSound(eye, Sound.ITEM_TRIDENT_THUNDER, SoundCategory.PLAYERS, 0.25f, 1.6f);
         Location hand = eye.clone().add(eye.getDirection().multiply(0.8)).add(0, -0.3, 0);
         SkillFx.flash(plugin, "lightning", hand, 1.2);
         if (first == null) return;

@@ -187,7 +187,6 @@ final class ElementSkills {
                     w.playSound(e.getLocation(), Sound.BLOCK_STONE_BREAK, 0.8f, 0.7f);
                     if (dmg().bossTier(e) == null) e.setVelocity(e.getVelocity().add(dir.clone().multiply(0.9).setY(0.35)));
                     Juice.hitstop(plugin, e, 3);                       // 先套擊退，停 3 tick 後才飛出去
-                    Juice.recoil(plugin, p, 0.3);                      // 撞到的反作用力：自己被頂回來一點
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);

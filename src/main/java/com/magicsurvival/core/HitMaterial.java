@@ -71,25 +71,33 @@ public final class HitMaterial {
         };
     }
 
-    /** 播材質聲（跟 Juice.hitSound 同一刻；音量比技能命中聲小一點，重擊或爆擊大一點）。 */
+    /**
+     * 播材質聲（跟 Juice.hitSound 同一刻）。12/13 使用者：擊中的肉感聲要最大聲，比施法聲明顯，打中跟打空聽得出差別。
+     * 音量 1 已是原版上限（再大只會傳更遠），爆擊另有一聲重擊。
+     */
     public static void play(MagicSurvivalPlugin plugin, LivingEntity e, Location at, float j, boolean crit) {
         World w = at.getWorld();
         if (w == null) return;
-        float v = crit ? 1.2f : 1f;
         switch (of(plugin, e)) {
-            case FLESH -> w.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 0.45f * v, 0.75f * j);
-            case BONE -> w.playSound(at, Sound.BLOCK_BONE_BLOCK_BREAK, SoundCategory.PLAYERS, 0.7f * v, 1.15f * j);
+            case FLESH -> {
+                w.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 1.0f, 0.75f * j);
+                w.playSound(at, Sound.ENTITY_GOAT_RAM_IMPACT, SoundCategory.PLAYERS, 0.5f, 1.4f * j);
+            }
+            case BONE -> {
+                w.playSound(at, Sound.BLOCK_BONE_BLOCK_BREAK, SoundCategory.PLAYERS, 1.0f, 1.15f * j);
+                w.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 0.5f, 1.0f * j);
+            }
             case STONE -> {
-                w.playSound(at, Sound.BLOCK_STONE_BREAK, SoundCategory.PLAYERS, 0.5f * v, 0.8f * j);
-                w.playSound(at, Sound.BLOCK_CHAIN_HIT, SoundCategory.PLAYERS, 0.6f * v, 0.7f * j);
+                w.playSound(at, Sound.BLOCK_STONE_BREAK, SoundCategory.PLAYERS, 0.9f, 0.8f * j);
+                w.playSound(at, Sound.BLOCK_CHAIN_HIT, SoundCategory.PLAYERS, 0.9f, 0.7f * j);
             }
             case SCALE -> {
-                w.playSound(at, Sound.ITEM_ARMOR_EQUIP_TURTLE, SoundCategory.PLAYERS, 0.55f * v, 1.3f * j);
-                w.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 0.25f * v, 0.9f * j);
+                w.playSound(at, Sound.ITEM_ARMOR_EQUIP_TURTLE, SoundCategory.PLAYERS, 0.9f, 1.3f * j);
+                w.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 0.7f, 0.9f * j);
             }
             case SOFT -> {
-                w.playSound(at, Sound.ENTITY_SLIME_SQUISH_SMALL, SoundCategory.PLAYERS, 0.45f * v, 1.0f * j);
-                w.playSound(at, Sound.BLOCK_WOOL_HIT, SoundCategory.PLAYERS, 0.6f * v, 0.8f * j);
+                w.playSound(at, Sound.ENTITY_SLIME_SQUISH_SMALL, SoundCategory.PLAYERS, 0.9f, 1.0f * j);
+                w.playSound(at, Sound.BLOCK_WOOL_HIT, SoundCategory.PLAYERS, 0.8f, 0.8f * j);
             }
         }
     }

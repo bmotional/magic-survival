@@ -29,12 +29,13 @@ import java.util.UUID;
  * 打擊手感（2026-12-13【草稿】，技能手感第三輪）。
  *
  * 12/13 使用者：「受傷式」的鏡頭歪斜像被怪打，第一人稱不要沒有原因的震動。所以不再晃鏡頭，改成：
- * 後座力 recoil：放招那一下，施放者揮手、身體被往後推一點（重招推多一點），前搖的緩速在放出時解除，視野回彈。
+ * （後座力做過一版，12/13 使用者實測：技能多是輕手感、雷從天上劈下來卻把人往後推不合理，已拿掉。）
  * 地面震盪 groundJolt：招式砸到地面時，落點噴出真實地面的碎屑；站在附近地上的玩家與小怪依距離被往上震一下、
  * 腳下揚起碎屑、聽到一聲悶響（越近越強，太遠沒感覺，人在空中不受影響）。
  * 頓幀 hitstop：只用在單發重擊；同一隻怪 1 秒內只停一次；停 2～4 tick 後才把擊退放出去。
  * 命中音效：每個元素一種「打到了」的聲音，疊在怪物受傷聲上，每段傷害都響，聽得出段數。
- * config.yml 的 fx.recoil、fx.ground-jolt、fx.hitstop、fx.hit-sound 可整個關掉。
+ * 音量排序（12/13 使用者）：身體材質聲（肉感）最大 ＞ 元素命中聲 ＞ 出手聲 ＞ 蓄力聲，打中跟打空聽得出差別。
+ * config.yml 的 fx.ground-jolt、fx.hitstop、fx.hit-sound 可整個關掉。
  */
 public final class Juice {
     private Juice() {}
@@ -45,22 +46,6 @@ public final class Juice {
     private static final Map<UUID, Integer> LAST_HIT_SOUND = new HashMap<>();
     /** 每隻怪最後一次頓幀的 tick（1 秒內只停一次，避免多段招把怪一直卡住）。 */
     private static final Map<UUID, Integer> LAST_HITSTOP = new HashMap<>();
-
-    /**
-     * 後座力：weight 0～1（輕招 0.15、一般 0.3～0.45、重招 0.6～0.8）。一定會揮手；0.15 以上把人往視線反方向推。
-     */
-    public static void recoil(MagicSurvivalPlugin plugin, Player p, double weight) {
-        p.swingMainHand();
-        if (!plugin.getConfig().getBoolean("fx.recoil", true) || weight < 0.15) return;
-        Vector back = p.getLocation().getDirection().setY(0);
-        if (back.lengthSquared() < 1e-4) return;
-        double w = Math.min(1.2, weight);
-        back.normalize().multiply(-(0.06 + 0.32 * w));
-        Vector v = p.getVelocity();
-        double y = p.isOnGround() ? Math.max(v.getY(), 0.04 * w) : v.getY();
-        p.setVelocity(new Vector(v.getX() + back.getX(), y, v.getZ() + back.getZ()));
-        if (w >= 0.4) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, SoundCategory.PLAYERS, (float) (0.2 + 0.4 * w), 0.6f);
-    }
 
     /**
      * 地面震盪：招式砸在 center，radius 格內站在地上的玩家與小怪被往上震一下。strength：輕 0.35、中 0.6～0.8、重 1.4。
@@ -179,14 +164,14 @@ public final class Juice {
             }
             case "ice" -> {
                 w.playSound(at, Sound.BLOCK_GLASS_BREAK, SoundCategory.PLAYERS, 0.45f, 1.5f * j);
-                w.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_HIT, SoundCategory.PLAYERS, 0.8f, 0.9f * j);
+                w.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_HIT, SoundCategory.PLAYERS, 0.55f, 0.9f * j);
             }
             case "lightning" -> {
                 w.playSound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, SoundCategory.PLAYERS, 0.35f, 1.7f * j);
                 w.playSound(at, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, SoundCategory.PLAYERS, 0.6f, 1.6f * j);
             }
             case "earth" -> {
-                w.playSound(at, Sound.BLOCK_BASALT_BREAK, SoundCategory.PLAYERS, 0.8f, 0.7f * j);
+                w.playSound(at, Sound.BLOCK_BASALT_BREAK, SoundCategory.PLAYERS, 0.55f, 0.7f * j);
                 w.playSound(at, Sound.ENTITY_IRON_GOLEM_HURT, SoundCategory.PLAYERS, 0.25f, 1.4f * j);
             }
             case "poison" -> {
