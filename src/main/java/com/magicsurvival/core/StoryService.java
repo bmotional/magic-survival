@@ -101,8 +101,8 @@ public final class StoryService implements Listener {
             "往前走到六座發光的根脈石碑，對任一座按右鍵，選一個主修元素。對我按右鍵也能選。",
             "把魔法陣拿在手上，對著練習靶按左鍵，打 3 下就好。",
             "寶石已經放進你的背包了。",
-            "按數字鍵把寶石拿到手上，對著元素殘影按左鍵施放。要用寶石打死 3 隻，平 A 打死的不算。",
-            "地上發光的白色石頭就是魔法石。走到它旁邊就會自動撿起來，不用按任何鍵，撿滿 12 個就過關。",
+            "按數字鍵把寶石拿到手上，對著元素殘影按左鍵施放。3 隻都要用寶石打死；有平 A 打死的，等 3 隻都倒下，裂隙會再放出 3 隻。",
+            "地上發光的白色石頭就是魔法石。走到它旁邊就會自動撿起來，不用按任何鍵。12 個全部撿完，前面的門才會打開。",
             "打開寶石介面：拿著寶石按右鍵，或拿著魔法陣按 Q，兩種都可以。",
             "在寶石介面點有 ▶ ◀ 標記的綠色「升級」按鈕，把寶石升到 2 級。還沒打開的話：拿著寶石按右鍵，或拿著魔法陣按 Q，再點那顆寶石。",
             "在同一個寶石介面點有 ▶ ◀ 標記的「＋快速施放」，買下就會裝上並啟用。",
@@ -125,6 +125,7 @@ public final class StoryService implements Listener {
         final World w;
         int step;
         int basic, kills, missing, slamCd = 100, slamLeft = -1, endIn = -1;
+        int waves;                       // 第 5 步已經放出幾波元素殘影
         int ticks;                       // 自己數，每 5 tick 加 1（伺服器 tick 數跟排程不一定對齊）
         int idle;                        // 這一步已經過了幾次 tick（每 20 秒提醒一次）
         boolean toppedUp;
@@ -397,11 +398,13 @@ public final class StoryService implements Listener {
                 Component.text("序章　第 " + s + "／" + STEPS + " 步", NamedTextColor.GRAY),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1800), Duration.ofMillis(400))));
         say(p, s);
+        remind(p, r);
         switch (s) {
             case 4 -> giveGem(p, d, true);
             case 5 -> {
                 for (Zombie z : r.wraiths) if (z.isValid()) z.remove();
                 r.wraiths.clear();
+                r.waves = 0;
                 r.w.spawnParticle(Particle.REVERSE_PORTAL, r.at(0, 1.5, 46), 120, 1.5, 1.2, 0.4, 0.05);
                 r.w.playSound(r.at(0, 1, 46), Sound.BLOCK_END_PORTAL_SPAWN, 0.5f, 1.6f);
             }
@@ -469,7 +472,7 @@ public final class StoryService implements Listener {
             case 4 -> "收下入門寶石";
             case 5 -> heldGem(p) ? "左鍵施放寶石，擊殺元素殘影（" + r.kills + "／3，平 A 打死的不算）"
                     : "按數字鍵把寶石拿到手上，再左鍵施放（" + r.kills + "／3）";
-            case 6 -> "走到發光的魔法石旁邊，會自動撿起來（" + Math.min(d.stoneLow, STONES) + "／" + STONES + "）";
+            case 6 -> "走到發光的魔法石旁邊會自動撿起，撿完 12 個門才會開（" + Math.min(d.stoneLow, STONES) + "／" + STONES + "）";
             case 7 -> "打開寶石介面：拿著寶石按右鍵，或拿著魔法陣按 Q";
             case 8 -> "寶石介面裡點有 ▶ ◀ 標記的「升級」，升到 2 級（拿寶石右鍵或魔法陣按 Q 打開）";
             case 9 -> "寶石介面裡點有 ▶ ◀ 標記的「＋快速施放」裝上輔助";
@@ -789,9 +792,19 @@ public final class StoryService implements Listener {
 
     private void tickWraiths(Player p, Run r) {
         r.wraiths.removeIf(z -> !z.isValid());
-        int want = 3 - r.kills;
-        if (r.wraiths.size() >= want || r.ticks % 4 != 0) return;      // 約每秒補一隻
-        double rx = (Math.random() - 0.5) * 8;
+        // 一波 3 隻：全部倒下還沒用寶石殺滿 3 隻，才一次再放 3 隻
+        if (!r.wraiths.isEmpty() || r.kills >= 3 || r.ticks % 4 != 0) return;
+        if (r.waves > 0) {
+            p.sendMessage(Component.text("【先知薇拉】", NamedTextColor.GOLD, TextDecoration.BOLD)
+                    .append(Component.text("有幾隻是平 A 打死的，不算。裂隙又放出 3 隻了，這次用寶石打（已經算 " + r.kills + "／3）。",
+                            NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false)));
+        }
+        r.waves++;
+        for (double rx : new double[]{-3, 0, 3}) spawnWraith(p, r, rx);
+        r.w.playSound(r.at(0, 1, 46), Sound.BLOCK_END_PORTAL_SPAWN, 0.4f, 1.8f);
+    }
+
+    private void spawnWraith(Player p, Run r, double rx) {
         Location at = r.at(rx, 0, 44 + Math.random() * 3);
         r.w.spawnParticle(Particle.REVERSE_PORTAL, at.clone().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.02);
         r.wraiths.add(r.w.spawn(at, Zombie.class, z -> {
