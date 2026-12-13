@@ -83,17 +83,32 @@ public final class StoryService implements Listener {
 
     private static final String[] LINES = {"",
             "魔法陣選中了你。世界樹的根斷了，元素從裂縫流出來，你得學會駕馭它。",
-            "選一條根脈當你的根；之後回主城也能換。",
+            "選一條根脈當你的根。序章裡隨時對我按右鍵，就能換一條試試別的風格。",
             "陣就是你的手，先學會揮手。",
             "寶石是凝結的咒文，握在手上才唸得出來。",
             "裂隙開了，拿起寶石對付它們。",
             "那是元素結晶，大家叫它魔法石，寶石吃了會成長。",
-            "把魔法石餵給寶石。",
-            "握著寶石按右鍵，就能看到它還能怎麼成長。",
-            "咒文可以加上修飾，同一道咒能打得更廣、更快。",
+            "寶石介面有兩種開法：拿著寶石按右鍵，或拿著魔法陣按 Q。學會一種就好。",
+            "把魔法石餵給寶石就能升級。升級按鈕我幫你用 ▶ ◀ 標出來了。",
+            "咒文可以加上修飾。輔助一樣在寶石介面裝，點有 ▶ ◀ 標記的「＋快速施放」試試。",
             "你通過了。這是你的第一分修為，靈魂能多扛一點元素了。",
             "地上發光的地方就是它要砸的地方，躲開再打。",
             "這樣的裂隙遍地都是，要塞裡封著被腐化的神話，還有人看見巨蛇在啃樹根。去主城，傳送使者會送你出去。"};
+
+    /** 薇拉定時提醒、右鍵對話時說的「具體要做什麼」。 */
+    private static final String[] HINTS = {"",
+            "到我這邊來，地上的金色光點會帶路。",
+            "往前走到六座發光的根脈石碑，對任一座按右鍵，選一個主修元素。對我按右鍵也能選。",
+            "把魔法陣拿在手上，對著練習靶按左鍵，打 3 下就好。",
+            "寶石已經放進你的背包了。",
+            "按數字鍵把寶石拿到手上，對著元素殘影按左鍵施放。要用寶石打死 3 隻，平 A 打死的不算。",
+            "地上發光的白色石頭就是魔法石。走到它旁邊就會自動撿起來，不用按任何鍵，撿滿 12 個就過關。",
+            "打開寶石介面：拿著寶石按右鍵，或拿著魔法陣按 Q，兩種都可以。",
+            "在寶石介面點有 ▶ ◀ 標記的綠色「升級」按鈕，把寶石升到 2 級。還沒打開的話：拿著寶石按右鍵，或拿著魔法陣按 Q，再點那顆寶石。",
+            "在同一個寶石介面點有 ▶ ◀ 標記的「＋快速施放」，買下就會裝上並啟用。",
+            "先按 Esc 關掉介面，再按 F 打開天賦，任選一個分類點 1 點。",
+            "地上出現發光的圈就快躲開，它砸完會停一下，趁那時候用寶石打它。",
+            ""};
 
     private final MagicSurvivalPlugin plugin;
     private final NamespacedKey tagKey;
@@ -111,6 +126,7 @@ public final class StoryService implements Listener {
         int step;
         int basic, kills, missing, slamCd = 100, slamLeft = -1, endIn = -1;
         int ticks;                       // 自己數，每 5 tick 加 1（伺服器 tick 數跟排程不一定對齊）
+        int idle;                        // 這一步已經過了幾次 tick（每 20 秒提醒一次）
         boolean toppedUp;
         Villager vera;
         final List<Entity> stuff = new ArrayList<>();
@@ -373,6 +389,7 @@ public final class StoryService implements Listener {
         r.kills = 0;
         r.missing = 0;
         r.toppedUp = false;
+        r.idle = 0;
         d.storyStep = s;
         if (r.vera != null && r.vera.isValid()) r.vera.teleport(veraSpot(r, s));
         for (int i = 0; i < DOOR_Z.length; i++) if (s >= DOOR_STEP[i]) openDoor(r, DOOR_Z[i], s == DOOR_STEP[i]);
@@ -419,6 +436,14 @@ public final class StoryService implements Listener {
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_CELEBRATE, 0.5f, 1.2f);
     }
 
+    /** 薇拉提醒現在具體要做什麼。 */
+    private void remind(Player p, Run r) {
+        if (HINTS[r.step].isEmpty()) return;
+        p.sendMessage(Component.text("【先知薇拉】", NamedTextColor.GOLD, TextDecoration.BOLD)
+                .append(Component.text(HINTS[r.step], NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false)));
+        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 0.5f, 1.3f);
+    }
+
     private void advance(Player p, Run r) {
         p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.3f);
         if (r.step >= STEPS) return;
@@ -439,17 +464,16 @@ public final class StoryService implements Listener {
     private String prompt(Player p, Run r, PlayerData d) {
         return switch (r.step) {
             case 1 -> "走到先知薇拉身邊（跟著地上的光點）";
-            case 2 -> "右鍵一座根脈石碑，選擇你的主修元素";
+            case 2 -> "右鍵任一座根脈石碑（或對薇拉按右鍵），選擇主修元素";
             case 3 -> "拿著魔法陣，左鍵平 A 打練習靶（" + r.basic + "／3）";
             case 4 -> "收下入門寶石";
             case 5 -> heldGem(p) ? "左鍵施放寶石，擊殺元素殘影（" + r.kills + "／3，平 A 打死的不算）"
                     : "按數字鍵把寶石拿到手上，再左鍵施放（" + r.kills + "／3）";
-            case 6 -> "撿起地上發光的魔法石（" + Math.min(d.stoneLow, STONES) + "／" + STONES + "）";
-            case 7 -> MagicCircle.is(p.getInventory().getItemInMainHand()) ? "按 Q 打開「我的技能寶石」"
-                    : "把魔法陣拿到手上，按 Q 打開「我的技能寶石」";
-            case 8 -> heldGem(p) ? "按右鍵打開寶石設定，點「升級」把寶石升到 2 級" : "把寶石拿到手上，按右鍵打開寶石設定";
-            case 9 -> heldGem(p) ? "在寶石設定裡點「＋快速施放」買下輔助（買了就是啟用）" : "把寶石拿到手上，按右鍵打開寶石設定";
-            case 10 -> "按 F 打開天賦，任選一個分類點 1 點";
+            case 6 -> "走到發光的魔法石旁邊，會自動撿起來（" + Math.min(d.stoneLow, STONES) + "／" + STONES + "）";
+            case 7 -> "打開寶石介面：拿著寶石按右鍵，或拿著魔法陣按 Q";
+            case 8 -> "寶石介面裡點有 ▶ ◀ 標記的「升級」，升到 2 級（拿寶石右鍵或魔法陣按 Q 打開）";
+            case 9 -> "寶石介面裡點有 ▶ ◀ 標記的「＋快速施放」裝上輔助";
+            case 10 -> "按 Esc 關掉介面，再按 F 打開天賦，任選一個分類點 1 點";
             case 11 -> "擊敗裂隙看守：地上發光的圈是它要砸的地方，先躲開";
             default -> "聽薇拉說完，馬上送你回主城";
         };
@@ -564,6 +588,7 @@ public final class StoryService implements Listener {
         PlayerData d = plugin.data().get(p);
         if (d == null) return;
         r.ticks++;
+        if (++r.idle % 80 == 0) remind(p, r);   // 同一步卡 20 秒，薇拉再說一次要做什麼
         p.sendActionBar(Component.text(prompt(p, r, d), NamedTextColor.YELLOW));
         if (r.vera == null || !r.vera.isValid()) spawnVera(r, veraSpot(r, r.step));   // 薇拉不見了就補回來
         if (r.ticks % 40 == 0) {           // 每 10 秒再壓一次白天晴天（其他系統可能改過）
@@ -671,16 +696,81 @@ public final class StoryService implements Listener {
         if (!first) p.sendMessage(Component.text("【先知薇拉】寶石弄丟了？再給你一顆「" + name + "」。", NamedTextColor.GOLD));
     }
 
-    /** GameMenus.openGems 呼叫。 */
+    /** GameMenus.openGems（魔法陣按 Q）與 openGem（寶石按右鍵）打開前呼叫：兩種開法都算第 7 步完成。 */
     public void onGemsOpened(Player p) {
         Run r = runs.get(p.getUniqueId());
         if (r != null && r.step == 7) advance(p, r);
     }
 
-    /** ElementMenu 選完主修呼叫。 */
+    /** GameMenus 升級或買輔助之後呼叫：馬上判斷第 8、9 步，重開的介面就會標下一個按鈕。 */
+    public void onGemChanged(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        if (r == null) return;
+        if (r.step == 8 && maxGemLevel(p) >= 2) advance(p, r);
+        else if (r.step == 9 && hasActiveSupport(p)) advance(p, r);
+    }
+
+    /** ElementMenu 選完主修呼叫。第 2 步就往下走；之後換主修，入門寶石一起換成新元素的。 */
     public void onElementChosen(Player p) {
         Run r = runs.get(p.getUniqueId());
-        if (r != null && r.step == 2) advance(p, r);
+        if (r == null) return;
+        if (r.step <= 2) {
+            if (r.step == 2) advance(p, r);
+            return;
+        }
+        PlayerData d = plugin.data().get(p);
+        if (d != null) swapGems(p, d.element);
+    }
+
+    /** 把背包裡的入門寶石換成新元素的入門寶石：等級、魔法石紀錄保留，還能用的輔助保留，不能用的退回魔法石。 */
+    private void swapGems(Player p, String element) {
+        String to = null;
+        for (String id : com.magicsurvival.ui.TradeShop.STARTER) {
+            Skills.Def df = Skills.get(id);
+            if (df != null && df.element().equals(element)) to = id;
+        }
+        Skills.Def def = to == null ? null : Skills.get(to);
+        PlayerData d = plugin.data().get(p);
+        if (def == null || d == null) return;
+        int swapped = 0;
+        ItemStack[] inv = p.getInventory().getContents();
+        for (int i = 0; i < inv.length; i++) {
+            Gems.Gem g = Gems.read(inv[i]);
+            if (g == null || g.skill().equals(to) || !com.magicsurvival.ui.TradeShop.STARTER.contains(g.skill())) continue;
+            List<String> keep = new ArrayList<>();
+            int low = g.low(), mid = g.mid(), high = g.high();
+            for (String e : g.supports()) {
+                Supports.Def sd = Supports.get(Supports.idOf(e));
+                if (sd == null || Supports.fits(sd, def)) {
+                    keep.add(e);
+                    continue;
+                }
+                int paid = Supports.paidOf(e);           // 新技能裝不了：退回魔法石
+                d.addStones(sd.tier(), paid);
+                switch (sd.tier()) {
+                    case "low" -> low = Math.max(0, low - paid);
+                    case "mid" -> mid = Math.max(0, mid - paid);
+                    default -> high = Math.max(0, high - paid);
+                }
+            }
+            ItemStack item = inv[i];
+            Gems.write(item, new Gems.Gem(g.uid(), to, g.level(), keep, low, mid, high));
+            p.getInventory().setItem(i, item);
+            swapped++;
+        }
+        if (swapped > 0) {
+            p.sendMessage(Component.text("你的入門寶石換成了「" + def.name() + "」，等級和輔助都保留。", NamedTextColor.GREEN));
+        } else if (!hasGem(p) && runOf(p) != null && runOf(p).step >= 5) {
+            giveGem(p, d, false);
+        }
+    }
+
+    private Run runOf(Player p) { return runs.get(p.getUniqueId()); }
+
+    /** GameMenus 用：序章第幾步（不在序章回傳 0）。 */
+    public int tutorialStep(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        return r == null ? 0 : r.step;
     }
 
     // ------------------------------------------------------------ 怪
@@ -1084,8 +1174,35 @@ public final class StoryService implements Listener {
             return;
         }
         say(p, r.step);
-        p.sendMessage(Component.text("現在要做的事：" + prompt(p, r, d), NamedTextColor.YELLOW));
+        remind(p, r);
         if (tries.contains(p.getUniqueId())) leaveHint(p);
+        if (r.step >= 2 && r.step < STEPS) com.magicsurvival.ui.ElementMenu.openVera(plugin, p, HINTS[r.step]);
+    }
+
+    /** 元素殘影、裂隙看守不會被太陽燒（技能點火是 ByEntity／ByBlock，照常）。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onSunBurn(org.bukkit.event.entity.EntityCombustEvent e) {
+        if (e.getClass() != org.bukkit.event.entity.EntityCombustEvent.class) return;
+        String tag = e.getEntity().getPersistentDataContainer().get(tagKey, PersistentDataType.STRING);
+        if (tag != null && (tag.startsWith("wraith:") || tag.startsWith("guardian:"))) e.setCancelled(true);
+    }
+
+    /** 序章裡不能丟道具（手持魔法陣按 Q 照常開寶石介面，由 CircleListener 處理）。 */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
+        Player p = e.getPlayer();
+        if (!inRun(p) || MagicCircle.is(e.getItemDrop().getItemStack())) return;
+        e.setCancelled(true);
+        p.sendActionBar(Component.text("序章裡不能丟道具。", NamedTextColor.RED));
+    }
+
+    /** 舊的序章場地可能還留著附魔台：一律不能打開。 */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onTable(PlayerInteractEvent e) {
+        if (e.getClickedBlock() == null || e.getClickedBlock().getType() != Material.ENCHANTING_TABLE) return;
+        if (!inArea(e.getClickedBlock().getLocation())) return;
+        e.setCancelled(true);
+        e.getPlayer().sendMessage(Component.text("祭壇只是裝飾，不用放東西。寶石介面：拿著寶石按右鍵，或拿著魔法陣按 Q。", NamedTextColor.YELLOW));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1101,10 +1218,6 @@ public final class StoryService implements Listener {
         e.setCancelled(true);
         if (r.step < 2) {
             p.sendMessage(Component.text("先去跟先知薇拉說話。", NamedTextColor.YELLOW));
-            return;
-        }
-        if (r.step > 2) {
-            p.sendMessage(Component.text("你已經選好主修了。之後想換，回主城找傳送使者。", NamedTextColor.GRAY));
             return;
         }
         com.magicsurvival.ui.ElementMenu.openStele(plugin, p, el);
@@ -1218,7 +1331,8 @@ public final class StoryService implements Listener {
         for (int rx = -2; rx <= 2; rx++) for (int rz = 56; rz <= 60; rz++) {
             if (Math.abs(rx) == 2 || rz == 56 || rz == 60) set(r, rx, -1, rz, Material.GOLD_BLOCK);
         }
-        set(r, 0, 0, 58, Material.ENCHANTING_TABLE);
+        set(r, 0, 0, 58, Material.GILDED_BLACKSTONE);     // 只是裝飾，不能互動
+        set(r, 0, 1, 58, Material.AMETHYST_CLUSTER);
         // 看守競技場邊的柱子
         for (int[] c : new int[][]{{-9, 72}, {9, 72}, {-9, 88}, {9, 88}}) {
             for (int ry = 0; ry <= 3; ry++) set(r, c[0], ry, c[1], Material.POLISHED_BLACKSTONE_BRICK_WALL);
@@ -1244,7 +1358,10 @@ public final class StoryService implements Listener {
             label(r, r.at(xs[i], 4.4, 11), Component.text(com.magicsurvival.core.Elements.name(el) + "之根脈", com.magicsurvival.core.Elements.color(el), TextDecoration.BOLD));
         }
         label(r, r.at(0, 3.2, 47), Component.text("裂隙", NamedTextColor.DARK_PURPLE, TextDecoration.BOLD));
-        label(r, r.at(0, 2.2, 58), Component.text("寶石祭壇", NamedTextColor.GOLD, TextDecoration.BOLD));
+        label(r, r.at(0, 3.0, 58), Component.text("寶石祭壇", NamedTextColor.GOLD, TextDecoration.BOLD)
+                .append(Component.text("\n這裡只是裝飾，不用放東西", NamedTextColor.WHITE).decoration(TextDecoration.BOLD, false))
+                .append(Component.text("\n寶石介面：拿著寶石按右鍵，或拿著魔法陣按 Q", NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false))
+                .append(Component.text("\n升級寶石、裝輔助都在裡面", NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false)));
     }
 
     private void label(Run r, Location at, Component text) {

@@ -389,6 +389,10 @@ public class GameMenus implements Listener {
         List<Component> lines = new ArrayList<>();
         lines.add(t("拿起寶石：左鍵施放，右鍵設定。魔法陣只負責平 A。", NamedTextColor.GRAY));
         lines.add(t("魔法石　初階 " + d.stoneLow + "　中階 " + d.stoneMid + "　高階 " + d.stoneHigh + "　金幣 " + d.gold, NamedTextColor.AQUA));
+        int st = plugin.story() == null ? 0 : plugin.story().tutorialStep(p);
+        if (st == 7 || st == 8 || st == 9) {
+            lines.add(t("▶ 點下面這顆寶石打開它的設定，升級、裝輔助都在裡面。（拿著寶石按右鍵也會直接打開）", NamedTextColor.GOLD));
+        }
         List<ActionButton> bs = new ArrayList<>();
         for (var g : gemsOf(p)) {
             Skills.Def def = Skills.get(g.skill());
@@ -398,8 +402,8 @@ public class GameMenus implements Listener {
                     def.desc(), 200, who -> openGem(who, uid)));
         }
         if (bs.isEmpty()) lines.add(t("你還沒有技能寶石。去主城東邊的寶石商人買一顆吧。", NamedTextColor.YELLOW));
-        show(p, Component.text("我的技能寶石", NamedTextColor.GOLD), lines, bs, 1, null);
         if (plugin.story() != null) plugin.story().onGemsOpened(p);
+        show(p, Component.text("我的技能寶石", NamedTextColor.GOLD), lines, bs, 1, null);
     }
 
     /** 右鍵寶石：升級、購買輔助、啟用／停用輔助。 */
@@ -414,6 +418,9 @@ public class GameMenus implements Listener {
         var g = com.magicsurvival.core.Gems.read(p.getInventory().getItem(slot));
         Skills.Def def = g == null ? null : Skills.get(g.skill());
         if (def == null) return;
+        if (plugin.story() != null) plugin.story().onGemsOpened(p);      // 序章第 7 步：兩種開法都算
+        int st = plugin.story() == null ? 0 : plugin.story().tutorialStep(p);
+        int markAt = -1;                                                // 序章要標出來的按鈕位置
         var mods = com.magicsurvival.core.Supports.mods(def, g.supports());
         List<Component> lines = new ArrayList<>();
         lines.add(t("Lv " + g.level() + "／" + Skills.MAX_LEVEL + "　傷害 " + (int) Math.round(def.coef() * Skills.levelMult(g.level()) * mods.dmg() * 100) + "%　"
@@ -448,7 +455,11 @@ public class GameMenus implements Listener {
         if (g.level() < Skills.MAX_LEVEL) {
             String tier = Skills.upgradeTier(g.level() + 1);
             int amt = Skills.upgradeAmount(g.level() + 1);
-            bs.add(btn(p, "升級　" + amt + " " + PlayerData.tierName(tier), d.stones(tier) >= amt ? NamedTextColor.GREEN : NamedTextColor.RED,
+            boolean mark = st == 8;
+            if (mark) markAt = bs.size();
+            String lb = "升級　" + amt + " " + PlayerData.tierName(tier);
+            bs.add(btn(p, mark ? Component.text("▶ " + lb + " ◀", NamedTextColor.GOLD, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                            : Component.text(lb, d.stones(tier) >= amt ? NamedTextColor.GREEN : NamedTextColor.RED),
                     "把這顆寶石升到 " + (g.level() + 1) + " 級", 190, who -> gemUpgrade(who, uid)));
         }
         if (g.supports().size() < com.magicsurvival.core.Gems.MAX_SUPPORTS) {
@@ -468,8 +479,12 @@ public class GameMenus implements Listener {
                     bs.add(btn(p, "？" + sd.name() + "（首殺" + (boss == null ? sd.unlockBoss() : boss.name()) + "解鎖）", NamedTextColor.DARK_GRAY, sd.desc(), 190, who -> openGem(who, uid)));
                 } else {
                     int cost = com.magicsurvival.core.Supports.cost(sd, g.supports().size());
-                    bs.add(btn(p, "＋" + sd.name() + "　" + cost + " " + PlayerData.tierName(sd.tier()),
-                            d.stones(sd.tier()) >= cost ? NamedTextColor.GREEN : NamedTextColor.RED, sd.desc(), 190, who -> gemBuy(who, uid, sid)));
+                    boolean mark = st == 9 && plugin.story().teaches(p, sid);
+                    if (mark) markAt = bs.size();
+                    String lb = "＋" + sd.name() + "　" + cost + " " + PlayerData.tierName(sd.tier());
+                    bs.add(btn(p, mark ? Component.text("▶ " + lb + " ◀", NamedTextColor.GOLD, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                                    : Component.text(lb, d.stones(sd.tier()) >= cost ? NamedTextColor.GREEN : NamedTextColor.RED),
+                            sd.desc(), 190, who -> gemBuy(who, uid, sid)));
                 }
             }
         }
@@ -482,6 +497,13 @@ public class GameMenus implements Listener {
             bs.add(btn(p, (off ? "○ 已停用 " : "● 啟用中 ") + nm, off ? NamedTextColor.GRAY : NamedTextColor.GREEN,
                     (sd == null ? "" : sd.desc()) + (sd != null && !sd.group().isEmpty() ? "（同類輔助只能啟用一個，啟用它會自動停用另一個）" : ""),
                     190, who -> gemToggle(who, uid, idx)));
+        }
+        if (markAt >= 0) {
+            String where = "下方按鈕第 " + (markAt / 2 + 1) + " 排的" + (markAt % 2 == 0 ? "左邊" : "右邊");
+            lines.add(0, t(st == 8 ? "▶ 序章：點「升級」把寶石升到 2 級。按鈕在" + where + "，有 ▶ ◀ 標記。"
+                    : "▶ 序章：輔助也在這裡裝。點「＋快速施放」，按鈕在" + where + "，有 ▶ ◀ 標記，買下就會啟用。", NamedTextColor.GOLD));
+        } else if (st == 10) {
+            lines.add(0, t("▶ 序章：寶石設定學完了。按 Esc 關掉，再按 F 打開天賦。", NamedTextColor.GOLD));
         }
         show(p, Component.text(def.name() + "寶石", NamedTextColor.GOLD), lines, bs, 2, null);
     }
@@ -508,6 +530,7 @@ public class GameMenus implements Listener {
                     g.low() + (tier.equals("low") ? amt : 0), g.mid() + (tier.equals("mid") ? amt : 0), g.high() + (tier.equals("high") ? amt : 0));
             gemWrite(p, slot, ng);
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
+            if (plugin.story() != null) plugin.story().onGemChanged(p);
         }
         openGem(p, uid);
     }
@@ -531,6 +554,7 @@ public class GameMenus implements Listener {
                     g.low() + (sd.tier().equals("low") ? cost : 0), g.mid() + (sd.tier().equals("mid") ? cost : 0), g.high() + (sd.tier().equals("high") ? cost : 0));
             gemWrite(p, slot, ng);
             p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
+            if (plugin.story() != null) plugin.story().onGemChanged(p);
         }
         openGem(p, uid);
     }

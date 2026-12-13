@@ -38,6 +38,11 @@ public final class ElementMenu {
         open(plugin, p, false, true, stele);
     }
 
+    /** 劇情序章：右鍵先知薇拉。hint＝這一步具體要做的事，放在最上面。隨時能換，入門寶石跟著換。 */
+    public static void openVera(MagicSurvivalPlugin plugin, Player p, String hint) {
+        open(plugin, p, false, true, "vera:" + hint);
+    }
+
     /** reselect＝在主城更換主修元素（可以按 Esc 關掉；有冷卻）。 */
     public static void open(MagicSurvivalPlugin plugin, Player p, boolean reselect) {
         open(plugin, p, reselect, reselect, null);
@@ -67,7 +72,9 @@ public final class ElementMenu {
                         .canCloseWithEscape(escapable)
                         .body(List.of(
                                 DialogBody.plainMessage(stele == null ? Component.empty()
-                                        : Component.text("你把手放上" + Elements.name(stele) + "之根脈。六條根脈任選一條，之後回主城也能換。", Elements.color(stele)), 300),
+                                        : stele.startsWith("vera:") ? Component.text("現在要做的事：" + stele.substring(5), NamedTextColor.YELLOW)
+                                        .append(Component.text("\n\n【先知薇拉】想試試別的風格？序章裡隨時對我按右鍵就能換主修，手上的入門寶石會一起換成新元素的，等級和輔助都保留。不換就按 Esc 關掉。", NamedTextColor.WHITE))
+                                        : Component.text("你把手放上" + Elements.name(stele) + "之根脈。六條根脈任選一條，序章裡隨時對先知薇拉按右鍵也能換。", Elements.color(stele)), 300),
                                 DialogBody.plainMessage(Component.text("主修元素決定魔法陣平 A 的元素。和主修相同的寶石有增傷與魔力折扣，其他元素的寶石照樣能用。", NamedTextColor.GRAY), 300),
                                 DialogBody.plainMessage(iconBlock, 300),
                                 DialogBody.plainMessage(Component.text("元素相剋是雙向的：火 ↔ 冰、風暴 ↔ 地，互剋的雙方對彼此傷害都 +25%；毒、召喚不剋也不被剋", NamedTextColor.YELLOW), 300)))
