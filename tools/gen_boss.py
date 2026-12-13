@@ -779,19 +779,30 @@ def build(bid, spec):
                         tt = (f[0] + (t[0] - f[0]) * (ix + 1) / nx, f[1] + (t[1] - f[1]) * (iy + 1) / ny, f[2] + (t[2] - f[2]) * (iz + 1) / nz)
                         np_.append((f"{name}.{ix}{iy}{iz}", ff, tt, g) + tuple(p[4:]))
         parts = np_
-    img, where = atlas(colors)
+    import texkit
+    detailed = texkit.wants(bid)          # 野怪：每面獨立、依材質畫紋路的細緻貼圖（texkit.py）
+    if detailed:
+        img, fuv = texkit.paint(bid, colors, parts)
+    else:
+        img, where = atlas(colors)
     W, H = img.size
     elems = []
-    for p in parts:
+    for idx, p in enumerate(parts):
         name, f, t, g = p[:4]
         rot = p[4] if len(p) > 4 else None
-        u, v = where[g]
-        uv = [u, v, u + TILE, v + TILE]                       # Blockbench 用像素
-        guv = [u / W * 16, v / H * 16, (u + TILE) / W * 16, (v + TILE) / H * 16]   # 遊戲模型的 UV 是 0~16 的比例，不是像素
+        if detailed:
+            uv = fuv[idx]
+            faces = {fc: {"uv": [uv[fc][0] / W * 16, uv[fc][1] / H * 16, uv[fc][2] / W * 16, uv[fc][3] / H * 16],
+                          "texture": "#0"} for fc in FACES}
+        else:
+            u, v = where[g]
+            uv = [u, v, u + TILE, v + TILE]                       # Blockbench 用像素
+            guv = [u / W * 16, v / H * 16, (u + TILE) / W * 16, (v + TILE) / H * 16]   # 遊戲模型的 UV 是 0~16 的比例，不是像素
+            faces = {fc: {"uv": guv, "texture": "#0"} for fc in FACES}
         e = {
             "name": name,
             "from": [f[0], f[1] + Y_OFF, f[2]], "to": [t[0], t[1] + Y_OFF, t[2]],
-            "faces": {fc: {"uv": guv, "texture": "#0"} for fc in FACES},
+            "faces": faces,
             "bb_uv": uv,
         }
         if rot:
@@ -891,7 +902,7 @@ def build(bid, spec):
         be = {"name": e["name"], "box_uv": False, "rescale": False, "locked": False, "light_emission": 0,
               "render_order": "default", "allow_mirror_modeling": True, "from": e["from"], "to": e["to"],
               "autouv": 0, "color": 0, "origin": e.get("rotation", {}).get("origin", [8, 8, 8]),
-              "faces": {k: {"uv": e["bb_uv"], "texture": 0} for k in e["faces"]},
+              "faces": {k: {"uv": e["bb_uv"][k] if isinstance(e["bb_uv"], dict) else e["bb_uv"], "texture": 0} for k in e["faces"]},
               "type": "cube", "uuid": u_}
         if "rotation" in e:
             r = e["rotation"]
@@ -909,7 +920,10 @@ def build(bid, spec):
                         "source": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()}]}
     if not big:
         json.dump(bb, open(os.path.join(ART, f"boss_{bid}.bbmodel"), "w"), ensure_ascii=False)
-    preview(bid, elems, img, spec)
+    if detailed:
+        texkit.preview(os.path.join(ART, f"boss_{bid}_preview.png"), elems, img, Y_OFF)
+    else:
+        preview(bid, elems, img, spec)
 
 
 def preview(bid, elems, img, spec=None):

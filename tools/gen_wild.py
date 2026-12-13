@@ -774,6 +774,12 @@ for _s in B.values():
 IDS = list(B)
 G.BOSSES.update(B)
 
+# 原版質感加強：野怪腳掌加爪尖（貼圖細緻化在 gen_boss.build 呼叫 texkit 時處理）
+import texkit as _T
+for _bid in sorted(_T.DETAILED):
+    _T.add_claws(_bid, G.BOSSES[_bid])
+    _clip(G.BOSSES[_bid])
+
 def write_tops():
     """每個野怪模型的頭頂高度（像素，腳底＝0），給伺服器把名字和血量擺在模型頭上。"""
     import json, os
