@@ -68,6 +68,7 @@ final class WildAbilities {
             case "crypt_archer" -> holdHidden(eq, Material.BOW);
             case "drowned_ghost" -> { if (rng.nextDouble() < 0.1) holdHidden(eq, Material.TRIDENT); }
             case "nether_boar" -> { if (le instanceof org.bukkit.entity.Hoglin h) h.setImmuneToZombification(true); }
+            case "cotton_sprite" -> lv.noRetarget = true;        // 中立：被玩家打了才會反擊
             // 掘墓人、墓燈幽魂、亡骸騎士用自訂模型（鏟子、墓燈、大劍都做在模型上），不拿原版裝備
             default -> { }
         }
@@ -108,6 +109,7 @@ final class WildAbilities {
             case "grave_digger" -> digGrave(k, lv, dist, now);
             case "lantern_wraith" -> ghostFire(k, lv, nearest, dist, now);
             case "grave_knight" -> graveKnight(k, lv, nearest, dist, now);
+            case "cotton_sprite" -> silkSpray(k, lv, now);
             default -> { return false; }
         }
         return true;
@@ -566,6 +568,39 @@ final class WildAbilities {
         });
     }
 
+    /** 棉絮精靈被誰惹毛、惹毛到什麼時候（毫秒）。 */
+    private final java.util.Map<UUID, UUID> angryAt = new java.util.HashMap<>();
+    private final java.util.Map<UUID, Long> angryUntil = new java.util.HashMap<>();
+
+    /** 棉絮精靈「噴絲網」：中立，被玩家打後 12 秒內每 3 秒朝那個人噴一團絲（落點先亮圈），打中緩速 II 2 秒。 */
+    private void silkSpray(LivingEntity k, WildService.Live lv, long now) {
+        k.getWorld().spawnParticle(Particle.WHITE_ASH, k.getLocation().add(0, 0.5, 0), 2, 0.25, 0.25, 0.25, 0);
+        UUID id = k.getUniqueId();
+        Long until = angryUntil.get(id);
+        Player p = until != null && now < until ? Bukkit.getPlayer(angryAt.get(id)) : null;
+        if (p == null || !p.getWorld().equals(k.getWorld()) || p.getLocation().distanceSquared(k.getLocation()) > 14 * 14) {
+            if (until != null) { angryUntil.remove(id); angryAt.remove(id); }
+            if (k instanceof Mob m && m.getTarget() != null) m.setTarget(null);
+            return;
+        }
+        if (k instanceof Mob m && m.getTarget() != p) m.setTarget(p);
+        if (now < lv.nextRing) return;
+        lv.nextRing = now + 3000;
+        Location a = k.getLocation().add(0, 0.4, 0);
+        Location b = ground(p.getLocation());
+        k.getWorld().playSound(a, Sound.ENTITY_LLAMA_SPIT, 1.2f, 1.5f);
+        BossVisual.act(k instanceof Mob bvm ? bvm : null, "rock");
+        warnCircle(k, b, 1.3, Warn.Kind.BOSS_CC, 14, () -> { });
+        lob(k, a, b, Particle.WHITE_ASH, 14, at -> {
+            at.getWorld().spawnParticle(Particle.CLOUD, at.clone().add(0, 0.3, 0), 12, 0.5, 0.15, 0.5, 0.01);
+            at.getWorld().playSound(at, Sound.BLOCK_WOOL_PLACE, 1.2f, 1.2f);
+            for (Player q : near(at, 1.3)) {
+                wild.skillDamage(lv, q, 0.6);
+                q.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1, false, true, true));
+            }
+        });
+    }
+
     /** 亡骸騎士：斷魂斬（前方 7 格直線，1.2 秒預警，擊退）；血量剩 2/3、1/3 時「亡者行軍」，地面亮圈 1.5 秒後爬出 3 隻遺骸。 */
     private void graveKnight(LivingEntity k, WildService.Live lv, Player nearest, double dist, long now) {
         double frac = k.getHealth() / maxHp(k);
@@ -602,6 +637,10 @@ final class WildAbilities {
     /** 玩家打到這隻：弱點、護甲、打斷。回傳修正後的傷害。 */
     double onHit(Player src, LivingEntity k, WildService.Live lv, double amount, String element) {
         long now = System.currentTimeMillis();
+        if ("cotton_sprite".equals(lv.def.id())) {        // 被打才惹毛
+            angryAt.put(k.getUniqueId(), src.getUniqueId());
+            angryUntil.put(k.getUniqueId(), now + 12000);
+        }
         switch (lv.def.id()) {
             case "quake_colossus" -> {            // 從背後打符文核心 ×1.5
                 if (behind(k, src)) { amount *= 1.5; k.getWorld().spawnParticle(Particle.END_ROD, k.getLocation().add(0, k.getHeight() * 0.6, 0), 4, 0.2, 0.2, 0.2, 0.02); }
@@ -697,7 +736,8 @@ final class WildAbilities {
         switch (lv.def.id()) {
             case "crypt_sword" -> add(out, Material.BONE, 0, 2);
             case "crypt_archer" -> { add(out, Material.BONE, 0, 2); add(out, Material.ARROW, 0, 3); }
-            case "cave_olm" -> { add(out, Material.STRING, 0, 2); chance(out, Material.SPIDER_EYE, 0.33); }
+            case "cave_olm" -> chance(out, Material.SPIDER_EYE, 0.33);
+            case "cotton_sprite" -> add(out, Material.STRING, 1, 3);
             case "sulfur_gecko" -> add(out, Material.GUNPOWDER, 1, 2);
             case "cave_slime" -> add(out, Material.SLIME_BALL, 1, 3);
             case "drowned_ghost" -> { chance(out, Material.NAUTILUS_SHELL, 0.04); chance(out, Material.TRIDENT, 0.008); }

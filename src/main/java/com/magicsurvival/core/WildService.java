@@ -94,6 +94,7 @@ public final class WildService implements Listener {
         add(new Def("crypt_sword", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 14, 1.6, "持劍近戰（地下）", "cryptsword", 0.75));
         add(new Def("crypt_archer", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 11, 1.4, "持弓遠程（地下）", "cryptarcher", 0.75));
         add(new Def("cave_olm", "盲眼洞螈", Tier.WHITE, "", EntityType.SPIDER, 0.85, 10, 1.3, "會爬牆，命中緩速", "caveolm", 1.3));
+        add(new Def("cotton_sprite", "棉絮精靈", Tier.WHITE, "", EntityType.BAT, 1.0, 8, 1.0, "飄在洞裡的棉球；被打了才會噴絲網讓人變慢", "cottonsprite", 1.0));
         add(new Def("sulfur_gecko", "硫磺壁虎", Tier.WHITE, "", EntityType.CREEPER, 0.7, 10, 3.0, "鼓起來發光後自爆，不破壞方塊", "sulfurgecko", 1.0));
         add(new Def("cave_slime", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 12, 1.2, "打碎後分裂", "caveslime", 1.1));
         add(new Def("lost_dwarf", "迷失的矮人礦工", Tier.BLUE, "earth", EntityType.ZOMBIE, 0.75, 30, 2.6, "丟鎬子；工藝石掉率較高（Y 0 以下）", "lostdwarf", 0.73));
@@ -119,7 +120,7 @@ public final class WildService implements Listener {
     }
     /** 亡魂墓原的魔物（依階級）。 */
     static final java.util.Set<String> UNDEAD = java.util.Set.of("crypt_sword", "crypt_archer", "grave_digger", "lantern_wraith", "grave_knight");
-    static final java.util.Set<String> SPECIAL = java.util.Set.of("crypt_sword", "crypt_archer", "cave_olm", "sulfur_gecko", "cave_slime",
+    static final java.util.Set<String> SPECIAL = java.util.Set.of("crypt_sword", "crypt_archer", "cave_olm", "cotton_sprite", "sulfur_gecko", "cave_slime",
             "lost_dwarf", "abyss_keeper", "drowned_ghost", "abyss_fish", "sea_priest", "trial_wind", "nether_flame", "wailing_soul", "slag",
             "nether_jailer", "nether_boar", "void_walker", "void_clam", "grave_digger", "lantern_wraith", "grave_knight");
     static final Def CAVE_SLIME_SMALL = new Def("cave_slime_small", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 4, 0.8, "分裂出的小塊", "caveslime", 0.55);
@@ -357,7 +358,7 @@ public final class WildService implements Listener {
             return switch (t) {
                 case ZOMBIE, HUSK, ZOMBIE_VILLAGER -> get(deep ? "lost_dwarf" : "crypt_sword");
                 case SKELETON, STRAY, BOGGED -> get(deep ? "lost_dwarf" : "crypt_archer");
-                case SPIDER, CAVE_SPIDER -> get("cave_olm");
+                case SPIDER, CAVE_SPIDER -> get(rng.nextBoolean() ? "cave_olm" : "cotton_sprite");   // 地下：洞螈、棉絮精靈各半
                 case CREEPER -> get("sulfur_gecko");
                 case SLIME -> get("cave_slime");
                 case SILVERFISH -> trial ? get("crypt_sword") : null;
@@ -603,7 +604,7 @@ public final class WildService implements Listener {
     }
 
     /** 遠程為主的魔物：交戰距離拉長（距離內看得到人才轉身面對，其餘時間朝移動方向）。 */
-    private static final java.util.Set<String> RANGED = java.util.Set.of("rock_thrower", "frost_walker", "ember_lizard", "crypt_archer",
+    private static final java.util.Set<String> RANGED = java.util.Set.of("rock_thrower", "frost_walker", "ember_lizard", "crypt_archer", "cotton_sprite",
             "lantern_wraith", "nether_flame", "wailing_soul", "abyss_fish", "sea_priest", "trial_wind", "void_clam");
     private static final java.util.Set<String> MID = java.util.Set.of("snow_mane", "lost_dwarf", "stone_jotun", "thunder_cyclops", "nidhogg_whelp");
 

@@ -93,6 +93,8 @@ final class WildSounds implements Listener {
         // ---- 地下、召喚小怪
         TABLE.put("sulfur_gecko", new Set(s(Sound.ENTITY_FROG_AMBIENT, 0.7, 1.7), s(Sound.ENTITY_FROG_HURT, 0.9, 1.6), s(Sound.ENTITY_FROG_DEATH, 0.9, 1.5),
                 s(Sound.BLOCK_SAND_STEP, 0.4, 1.4), 0.7, null, null));
+        TABLE.put("cotton_sprite", new Set(s(Sound.ENTITY_ALLAY_AMBIENT_WITHOUT_ITEM, 0.6, 1.3), s(Sound.ENTITY_ALLAY_HURT, 0.9, 1.3), s(Sound.ENTITY_ALLAY_DEATH, 0.9, 1.2),
+                null, 0, null, null));
         TABLE.put("cave_olm", new Set(s(Sound.ENTITY_AXOLOTL_IDLE_AIR, 0.8, 0.7), s(Sound.ENTITY_AXOLOTL_HURT, 1, 0.7), s(Sound.ENTITY_AXOLOTL_DEATH, 1, 0.65),
                 s(Sound.BLOCK_MUD_STEP, 0.5, 1.2), 1.0, s(Sound.ENTITY_AXOLOTL_ATTACK, 1, 0.7), null));
         TABLE.put("lost_dwarf", new Set(s(Sound.ENTITY_PILLAGER_AMBIENT, 0.9, 0.8), s(Sound.ENTITY_PILLAGER_HURT, 1, 0.8), s(Sound.ENTITY_PILLAGER_DEATH, 1, 0.8),
