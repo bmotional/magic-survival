@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""技能範圍標示貼圖：地面發光圓盤與長方形（半透明、邊緣亮），用物品展示實體貼在地上。
+"""玩家技能範圍標示貼圖（白色柔光）：地面發光圓盤與長方形（半透明、邊緣亮），用物品展示實體貼在地上。
 輸出：textures/item/range_disc.png、range_box.png；models/item/range_*.json；items/range_*.json
 """
 import json
@@ -11,8 +11,11 @@ from PIL import Image
 HERE = os.path.dirname(__file__)
 OUT = os.path.join(HERE, "..", "resourcepack", "assets", "magicsurvival")
 N = 256
-FILL = np.array([255, 120, 30], np.float32)
-EDGE = np.array([255, 205, 130], np.float32)
+# 玩家技能範圍（12/13 定案）：所有玩家技能共用白色柔光，敵人的紅、紫、黃綠、青與六個元素都不用白色。
+FILL = np.array([236, 242, 255], np.float32)
+EDGE = np.array([255, 255, 255], np.float32)
+# 副本出口光柱維持原本的暖橘色（不是技能範圍）。
+BEAM = np.array([255, 120, 30], np.float32)
 
 
 def compose(d):
@@ -36,7 +39,7 @@ def make_beam(tex):
     fade = np.clip(y / 0.55, 0, 1) ** 1.3 * np.clip((1 - y) / 0.04, 0, 1)   # 頂端長長淡出、底端貼地
     a = np.clip(prof * fade * 0.8, 0, 0.92)
     core = np.exp(-(x / 0.16) ** 2)[..., None]
-    col = FILL[None, None, :] * (1 - core) + np.array([255, 245, 210], np.float32)[None, None, :] * core
+    col = BEAM[None, None, :] * (1 - core) + np.array([255, 245, 210], np.float32)[None, None, :] * core
     Image.fromarray(np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8), "RGBA").save(os.path.join(tex, "light_beam.png"))
     model = {"textures": {"0": "magicsurvival:item/light_beam", "particle": "magicsurvival:item/light_beam"},
              "elements": [
