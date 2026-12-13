@@ -260,11 +260,11 @@ public final class StoryService implements Listener {
         r.stuff.add(r.vera);
     }
 
-    /** 序章裡不會餓：飢餓值不會往下掉（吃東西照常）。 */
+    /** 序章與所有副本（都在副本世界裡，含世界之樹）不會餓：飢餓值不會往下掉（吃東西照常）。 */
     @EventHandler(ignoreCancelled = true)
     public void onHunger(org.bukkit.event.entity.FoodLevelChangeEvent e) {
-        if (e.getEntity() instanceof Player p && runs.containsKey(p.getUniqueId())
-                && e.getFoodLevel() < p.getFoodLevel()) e.setCancelled(true);
+        if (!(e.getEntity() instanceof Player p) || e.getFoodLevel() >= p.getFoodLevel()) return;
+        if (runs.containsKey(p.getUniqueId()) || p.getWorld().getName().equals(CityBuilder.DUNGEON_WORLD)) e.setCancelled(true);
     }
 
     /** 薇拉不會受傷（創造模式的拳頭也打不動）。 */
