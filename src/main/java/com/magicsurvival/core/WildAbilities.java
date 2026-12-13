@@ -665,7 +665,7 @@ final class WildAbilities {
             case "snake_mother", "hatchling" -> wild.poison(vp, v * 0.4);
             case "ice_bear_king" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 0, false, true, true));
             case "muspel_guard" -> vp.setFireTicks(40);
-            case "blind_spider" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 1, false, true, true));
+            case "cave_olm" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 1, false, true, true));
             case "nether_jailer", "grave_digger", "grave_knight" -> Bukkit.getScheduler().runTask(plugin, () -> vp.removePotionEffect(PotionEffectType.WITHER));
             case "lantern_wraith" -> vp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 0, false, true, true));
             default -> { }
@@ -697,8 +697,8 @@ final class WildAbilities {
         switch (lv.def.id()) {
             case "crypt_sword" -> add(out, Material.BONE, 0, 2);
             case "crypt_archer" -> { add(out, Material.BONE, 0, 2); add(out, Material.ARROW, 0, 3); }
-            case "blind_spider" -> { add(out, Material.STRING, 0, 2); chance(out, Material.SPIDER_EYE, 0.33); }
-            case "sulfur_beetle" -> add(out, Material.GUNPOWDER, 1, 2);
+            case "cave_olm" -> { add(out, Material.STRING, 0, 2); chance(out, Material.SPIDER_EYE, 0.33); }
+            case "sulfur_gecko" -> add(out, Material.GUNPOWDER, 1, 2);
             case "cave_slime" -> add(out, Material.SLIME_BALL, 1, 3);
             case "drowned_ghost" -> { chance(out, Material.NAUTILUS_SHELL, 0.04); chance(out, Material.TRIDENT, 0.008); }
             case "abyss_fish" -> { add(out, Material.PRISMARINE_SHARD, 0, 2); chance(out, Material.PRISMARINE_CRYSTALS, 0.4); }

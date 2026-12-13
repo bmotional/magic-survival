@@ -93,8 +93,8 @@ public final class WildService implements Listener {
     static {
         add(new Def("crypt_sword", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 14, 1.6, "持劍近戰（地下）", "cryptsword", 0.75));
         add(new Def("crypt_archer", "墓窟遺骸", Tier.WHITE, "", EntityType.SKELETON, 1.1, 11, 1.4, "持弓遠程（地下）", "cryptarcher", 0.75));
-        add(new Def("blind_spider", "盲眼穴蛛", Tier.WHITE, "", EntityType.SPIDER, 0.85, 10, 1.3, "會爬牆，命中緩速", "blindspider", 1.3));
-        add(new Def("sulfur_beetle", "硫磺甲蟲", Tier.WHITE, "", EntityType.CREEPER, 0.7, 10, 3.0, "發光後自爆，不破壞方塊", "sulfurbeetle", 1.0));
+        add(new Def("cave_olm", "盲眼洞螈", Tier.WHITE, "", EntityType.SPIDER, 0.85, 10, 1.3, "會爬牆，命中緩速", "caveolm", 1.3));
+        add(new Def("sulfur_gecko", "硫磺壁虎", Tier.WHITE, "", EntityType.CREEPER, 0.7, 10, 3.0, "鼓起來發光後自爆，不破壞方塊", "sulfurgecko", 1.0));
         add(new Def("cave_slime", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 12, 1.2, "打碎後分裂", "caveslime", 1.1));
         add(new Def("lost_dwarf", "迷失的矮人礦工", Tier.BLUE, "earth", EntityType.ZOMBIE, 0.75, 30, 2.6, "丟鎬子；工藝石掉率較高（Y 0 以下）", "lostdwarf", 0.73));
         add(new Def("abyss_keeper", "深淵守門者", Tier.RARE, "earth", EntityType.WARDEN, 1.0, 160, 5.0, "看不見人，靠聲音找人（深暗之域）", "abysskeeper", 1.05));
@@ -119,7 +119,7 @@ public final class WildService implements Listener {
     }
     /** 亡魂墓原的魔物（依階級）。 */
     static final java.util.Set<String> UNDEAD = java.util.Set.of("crypt_sword", "crypt_archer", "grave_digger", "lantern_wraith", "grave_knight");
-    static final java.util.Set<String> SPECIAL = java.util.Set.of("crypt_sword", "crypt_archer", "blind_spider", "sulfur_beetle", "cave_slime",
+    static final java.util.Set<String> SPECIAL = java.util.Set.of("crypt_sword", "crypt_archer", "cave_olm", "sulfur_gecko", "cave_slime",
             "lost_dwarf", "abyss_keeper", "drowned_ghost", "abyss_fish", "sea_priest", "trial_wind", "nether_flame", "wailing_soul", "slag",
             "nether_jailer", "nether_boar", "void_walker", "void_clam", "grave_digger", "lantern_wraith", "grave_knight");
     static final Def CAVE_SLIME_SMALL = new Def("cave_slime_small", "洞窟黏怪", Tier.WHITE, "", EntityType.SLIME, 1.0, 4, 0.8, "分裂出的小塊", "caveslime", 0.55);
@@ -133,6 +133,8 @@ public final class WildService implements Listener {
         Def d = DEFS.get(id);
         if (d != null) return d;
         return switch (id) {
+            case "blind_spider" -> DEFS.get("cave_olm");        // 舊名：不做蟲類後改成洞螈、壁虎
+            case "sulfur_beetle" -> DEFS.get("sulfur_gecko");
             case "hatchling" -> HATCHLING;
             case "cave_slime_small" -> CAVE_SLIME_SMALL;
             case "slag_small" -> SLAG_SMALL;
@@ -355,8 +357,8 @@ public final class WildService implements Listener {
             return switch (t) {
                 case ZOMBIE, HUSK, ZOMBIE_VILLAGER -> get(deep ? "lost_dwarf" : "crypt_sword");
                 case SKELETON, STRAY, BOGGED -> get(deep ? "lost_dwarf" : "crypt_archer");
-                case SPIDER, CAVE_SPIDER -> get("blind_spider");
-                case CREEPER -> get("sulfur_beetle");
+                case SPIDER, CAVE_SPIDER -> get("cave_olm");
+                case CREEPER -> get("sulfur_gecko");
                 case SLIME -> get("cave_slime");
                 case SILVERFISH -> trial ? get("crypt_sword") : null;
                 default -> null;
@@ -370,8 +372,8 @@ public final class WildService implements Listener {
         String biome;
         try { biome = at.getBlock().getBiome().getKey().getKey(); } catch (Throwable ex) { biome = ""; }
         return switch (t) {
-            case SPIDER -> night && rng.nextDouble() < 0.3 ? get("blind_spider") : null;
-            case CREEPER -> night && rng.nextDouble() < 0.3 ? get("sulfur_beetle") : null;
+            case SPIDER -> night && rng.nextDouble() < 0.3 ? get("cave_olm") : null;
+            case CREEPER -> night && rng.nextDouble() < 0.3 ? get("sulfur_gecko") : null;
             case ENDERMAN -> night && fromSpawn > 600 && rng.nextDouble() < 0.2 ? get("void_walker") : null;
             case SLIME -> biome.contains("swamp") && rng.nextDouble() < 0.3 ? get("cave_slime") : null;
             default -> null;
@@ -382,7 +384,7 @@ public final class WildService implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onRaid(org.bukkit.event.raid.RaidTriggerEvent e) { e.setCancelled(true); }
 
-    /** 野外魔物的爆炸（硫磺甲蟲、魂靈火球）不破壞方塊。 */
+    /** 野外魔物的爆炸（硫磺壁虎、魂靈火球）不破壞方塊。 */
     @EventHandler(ignoreCancelled = true)
     public void onExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
         Entity src = e.getEntity();

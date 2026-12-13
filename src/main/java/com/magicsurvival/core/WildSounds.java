@@ -91,8 +91,10 @@ final class WildSounds implements Listener {
         TABLE.put("nidhogg_whelp", new Set(s(Sound.ENTITY_ENDER_DRAGON_GROWL, 0.7, 1.7), s(Sound.ENTITY_ENDER_DRAGON_HURT, 0.8, 1.6), s(Sound.ENTITY_RAVAGER_DEATH, 1.2, 0.9),
                 s(Sound.ENTITY_RAVAGER_STEP, 0.7, 1.1), 1.8, s(Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6, 1.9), null));
         // ---- 地下、召喚小怪
-        TABLE.put("sulfur_beetle", new Set(s(Sound.ENTITY_SILVERFISH_AMBIENT, 0.8, 0.5), s(Sound.ENTITY_SILVERFISH_HURT, 0.9, 0.5), s(Sound.ENTITY_SILVERFISH_DEATH, 0.9, 0.5),
-                s(Sound.ENTITY_SILVERFISH_STEP, 0.6, 0.6), 0.8, null, null));
+        TABLE.put("sulfur_gecko", new Set(s(Sound.ENTITY_FROG_AMBIENT, 0.7, 1.7), s(Sound.ENTITY_FROG_HURT, 0.9, 1.6), s(Sound.ENTITY_FROG_DEATH, 0.9, 1.5),
+                s(Sound.BLOCK_SAND_STEP, 0.4, 1.4), 0.7, null, null));
+        TABLE.put("cave_olm", new Set(s(Sound.ENTITY_AXOLOTL_IDLE_AIR, 0.8, 0.7), s(Sound.ENTITY_AXOLOTL_HURT, 1, 0.7), s(Sound.ENTITY_AXOLOTL_DEATH, 1, 0.65),
+                s(Sound.BLOCK_MUD_STEP, 0.5, 1.2), 1.0, s(Sound.ENTITY_AXOLOTL_ATTACK, 1, 0.7), null));
         TABLE.put("lost_dwarf", new Set(s(Sound.ENTITY_PILLAGER_AMBIENT, 0.9, 0.8), s(Sound.ENTITY_PILLAGER_HURT, 1, 0.8), s(Sound.ENTITY_PILLAGER_DEATH, 1, 0.8),
                 s(Sound.BLOCK_STONE_STEP, 0.4, 1.1), 1.0, s(Sound.BLOCK_ANVIL_LAND, 0.4, 1.6), s(Sound.ENTITY_WITCH_THROW, 1, 0.9)));
         TABLE.put("hatchling", new Set(s(Sound.ENTITY_CAT_HISS, 0.5, 1.6), s(Sound.ENTITY_CAT_HISS, 0.6, 1.3), s(Sound.ENTITY_SILVERFISH_DEATH, 0.7, 1.2),
@@ -145,7 +147,7 @@ final class WildSounds implements Listener {
         play(le, t.set.ambient());
     }
 
-    /** 每 2 tick：腳步（依走過的距離）、硫磺甲蟲的引信聲與膨脹。 */
+    /** 每 2 tick：腳步（依走過的距離）、硫磺壁虎的引信聲與膨脹。 */
     private void fast() {
         var it = tracked.entrySet().iterator();
         while (it.hasNext()) {
