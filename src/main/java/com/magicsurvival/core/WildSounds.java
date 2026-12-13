@@ -183,10 +183,12 @@ final class WildSounds implements Listener {
         Track t = tracked.get(e.getEntity().getUniqueId());
         if (t == null || !(e.getEntity() instanceof LivingEntity le) || e.getFinalDamage() <= 0) return;
         long now = System.currentTimeMillis();
-        if (now - t.lastHurt < 400) return;
+        // 五層命中聲的第 5 層（12/13 技能手感第三輪）：叫聲比命中聲晚 2 tick 才出來，同一隻 0.7 秒內只叫一次，連段不會吵
+        if (now - t.lastHurt < 700) return;
         t.lastHurt = now;
         t.nextAmbient = Math.max(t.nextAmbient, now + 3000);
-        if (le.getHealth() - e.getFinalDamage() > 0) play(le, t.set.hurt());
+        if (le.getHealth() - e.getFinalDamage() > 0)
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (le.isValid() && !le.isDead()) play(le, t.set.hurt()); }, 2L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

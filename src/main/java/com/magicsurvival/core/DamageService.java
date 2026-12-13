@@ -241,6 +241,7 @@ public class DamageService {
         target.setNoDamageTicks(0);
         number(src, target, amount, crit, rel > 1.0);
         if (plugin.targetBar() != null) plugin.targetBar().touch(src, target);
+        if (!burnTick && !poisonTick) com.magicsurvival.core.BossVisual.hurt(target);      // 模型受擊閃（持續傷害不閃）
         if (plugin.death() != null) plugin.death().noteHit(src, target);
         if (plugin.dungeon() != null) plugin.dungeon().noteHit(src, target, amount, burnTick ? "fire" : element);
         if (plugin.story() != null) plugin.story().noteHit(src, target, basicHit);

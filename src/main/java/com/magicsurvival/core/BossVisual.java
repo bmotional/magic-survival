@@ -84,6 +84,7 @@ public final class BossVisual {
     private static final class Bone {
         final String name, key; final ItemDisplay disp; final Vector3f pivot, off;
         final int idx;       // 名稱裡的數字（hd3、head2 → 3），讓多頭首領的每顆頭擺動節奏不同
+        Matrix4f lastM;      // 上一 tick 實際套上的變換（死亡動畫從這個姿勢倒下去）
         Bone(String name, ItemDisplay disp, Vector3f pivot, Vector3f off) {
             this.name = name; this.disp = disp; this.pivot = pivot; this.off = off;
             this.key = name.replaceAll("Z\\d+$", "");      // 大型首領的骨頭被切成 <骨>Z1、<骨>Z2…，動作都跟著原骨
@@ -234,6 +235,16 @@ public final class BossVisual {
         if (e != null) e.growTo = (float) to;
     }
 
+    /**
+     * 受擊閃一下（2026-12-13【草稿】技能手感第三輪）：本體隱形，原版受傷變紅只會出現在看不到的本體上，
+     * 所以模型自己閃：外框紅光約 0.15 秒，身體被打得往下一壓（0.1 秒）。持續傷害（燒、毒）不閃。
+     */
+    public static void hurt(Entity mob) {
+        if (mob == null) return;
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e != null && e.dying < 0) e.flashUntil = e.t + 3;
+    }
+
     /** 副本結束或首領死亡時由 DungeonService 呼叫，立刻移除模型。 */
     public static void detach(Mob mob) {
         Entry e = BY_MOB.remove(mob.getUniqueId());
@@ -281,6 +292,12 @@ public final class BossVisual {
         TextDisplay plate;
         String plateKey = "";
         double topBlocks = -1;
+        /** 受擊閃光到哪一 tick 為止、外框紅光現在是否開著。 */
+        int flashUntil = -1;
+        boolean glowOn = false;
+        /** 死亡動畫：第幾 tick（-1＝還活著）、總長、往哪邊倒、倒地支點高度。 */
+        int dying = -1, dyingDur = 8;
+        float tipSign = 1f, pivotY = 0f;
         /** 野外魔物：交戰距離（格）、頭部左右轉角（弧度，正值＝往左）與張望的目標角、下次換張望方向的 tick。 */
         double engage = 4, headYaw = 0, headYawTo = 0;
         int nextGlance = 0;
@@ -369,7 +386,54 @@ public final class BossVisual {
             plate.text(name.append(Component.newline()).append(bar));
         }
 
+        void setGlow(boolean on) {
+            if (on == glowOn) return;
+            glowOn = on;
+            for (Bone b : bones) {
+                if (b.disp.isDead()) continue;
+                if (on) b.disp.setGlowColorOverride(org.bukkit.Color.fromRGB(255, 70, 70));
+                b.disp.setGlowing(on);
+            }
+        }
+
+        /**
+         * 死亡動畫（2026-12-13【草稿】技能手感第三輪）：野怪約 0.4 秒往旁邊倒下、邊縮小邊沉進地面，最後冒一團煙消失；
+         * 掉落物照原版立刻掉。首領的死亡由副本流程另外處理（detach 直接收掉）。
+         */
+        private boolean deathFrame() {
+            if (dying < 0) {
+                dying = 0;
+                dyingDur = wild ? 8 : 12;
+                tipSign = java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 1f : -1f;
+                pivotY = (float) -(dy + OFFSET + drop);
+                setGlow(false);
+            }
+            double u = ease((dying + 1) / (double) dyingDur);
+            double yaw = Math.toRadians(Double.isNaN(yawAcc) ? 0 : -yawAcc);
+            float fx = (float) Math.sin(yaw), fz = (float) Math.cos(yaw);           // 模型面向（繞這條軸往側邊倒）
+            float ang = (float) (tipSign * Math.toRadians(80) * u);
+            float sink = (float) (0.35 * u);
+            float sc = (float) (1.0 - 0.45 * u);
+            for (Bone b : bones) {
+                if (b.lastM == null || b.disp.isDead()) continue;
+                Matrix4f m = new Matrix4f().translate(0, pivotY - sink, 0).rotate(ang, fx, 0, fz).scale(sc)
+                        .translate(0, -pivotY, 0).mul(b.lastM);
+                b.disp.setInterpolationDelay(0);
+                b.disp.setInterpolationDuration(2);
+                b.disp.setTransformationMatrix(m);
+            }
+            dying++;
+            if (dying <= dyingDur) return true;
+            Location l = mob.getLocation();
+            double w = Math.max(0.4, mob.getWidth() * Math.max(1f, grow));
+            l.getWorld().spawnParticle(org.bukkit.Particle.POOF, l.clone().add(0, 0.4, 0), 6 + (int) (w * 5), w * 0.4, 0.3, w * 0.4, 0.02);
+            return false;
+        }
+
         void tick() {
+            if (!detached && mob.isDead() && mob.getHealth() <= 0 && !bones.get(0).disp.isDead() && dying <= dyingDur) {
+                if (deathFrame()) return;
+            }
             if (detached || mob.isDead() || bones.get(0).disp.isDead()) {
                 END = "結束：detached=" + detached + " mobDead=" + mob.isDead();
                 for (Bone b : bones) { ACTIVE.remove(b.disp.getUniqueId()); if (!b.disp.isDead()) b.disp.remove(); }
@@ -559,6 +623,9 @@ public final class BossVisual {
             if (flier && action == null && sp > 0.9) { wingF = -0.7; lean = -0.9; legL = legR = 0.7; }   // 俯衝中：收翅、身體前傾
             grow += (growTo - grow) * 0.12f;
             float breathe = (float) (1.0 + Math.sin(t * 0.09) * 0.02 * (1 - move));
+            setGlow(t < flashUntil);
+            final boolean squash = t < flashUntil - 1;                       // 被打中的那一下身體往下一壓
+            final float sqXZ = squash ? 1.06f : 1f, sqY = squash ? 0.92f : 1f;
             double wpnRel = wpnT != null ? wpnT - armR : base - armR * 0.3;
             final Bone neck = byName.get("neck"), head = byName.get("head");
             final double headA = headX + headAdd - (ownHead ? 0 : strike * (byName.containsKey("jaw") ? 0.3 : byName.containsKey("armR") ? 0 : 0.3));
@@ -572,8 +639,8 @@ public final class BossVisual {
                         .rotateY((float) Math.toRadians(-yawAcc))
                         .rotateX((float) -lean)
                         .rotateZ((float) sway)
-                        .translate(0, lift, 0)
-                        .scale(s * breathe * grow);
+                        .translate(0, lift * sqY, 0)                            // 壓扁時腳底留在地上
+                        .scale(s * breathe * grow * sqXZ, s * breathe * grow * sqY, s * breathe * grow * sqXZ);
                 if (cr > 0.001) {
                     if (b.key.startsWith("leg")) {          // 腿以腳底為基準壓縮，腳掌留在地上
                         float hp = b.pivot.y + 1.5f;
@@ -628,6 +695,7 @@ public final class BossVisual {
                 b.disp.setInterpolationDelay(0);
                 b.disp.setInterpolationDuration(2);
                 b.disp.setTransformationMatrix(m);
+                b.lastM = new Matrix4f(m);
             }
         }
 
