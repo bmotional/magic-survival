@@ -774,8 +774,51 @@ for _s in B.values():
 IDS = list(B)
 G.BOSSES.update(B)
 
-# 原版質感加強：野怪腳掌加爪尖（貼圖細緻化在 gen_boss.build 呼叫 texkit 時處理）
+# 原版質感加強：補小零件（牙齒、眉毛、頰毛、鼻孔、喙尖、副眼、鬃毛），控制在原版生物的零件量
+def _pair(name, f, t, g):
+    """左右成對：給左邊（名稱以 _l 結尾），自動產生右邊（以 x=8 鏡射）。"""
+    return [(name, f, t, g), (name[:-2] + "_r", (16 - t[0], f[1], f[2]), (16 - f[0], t[1], t[2]), g)]
+
+
+_DARK, _TOOTH = ((34, 28, 30), "plain"), ((236, 228, 206), "plain")
+_SKULL_TEETH = ([("head_mouthgap", (5.8, 34.5, 4.4), (10.2, 35.1, 4.7), "_dark")]
+                + [(f"head_tooth{i}", (x, 34.2, 4.2), (x + 0.7, 35.0, 4.5), "_tooth") for i, x in enumerate((6.2, 7.65, 9.1))])
+EXTRA = {}
+for _b in ("cryptarcher", "cryptsword", "drownedghost", "frostwalker", "gravedigger", "netherjailer", "rockthrower", "snakemother"):
+    EXTRA[_b] = _SKULL_TEETH
+for _b in ("stonewolf", "icewolf", "frostking"):         # 狼：兩頰蓬毛、眉骨
+    EXTRA[_b] = (_pair("head_ruff_l", (4.2, 9.4, -1.6), (5.2, 13.4, 2.4), "fur_dark")
+                 + [("head_brow", (5.2, 13.6, -3.3), (10.8, 14.2, -2.9), "fur_dark")])
+for _b in ("stormhawk", "stormqueen", "thunderbird"):    # 猛禽：下彎的喙尖、眉羽
+    EXTRA[_b] = ([("head_beaktip", (7.3, 11.8, -1.2), (8.7, 13.0, -0.2), "beak")]
+                 + _pair("head_brow_l", (5.4, 15.8, 2.0), (7.0, 16.4, 3.2), "feather_light"))
+for _b in ("marshscorpion", "scorchscorpion"):           # 蠍子：一對小副眼
+    EXTRA[_b] = _pair("head_eye2_l", (4.4, 9.6, -4.0), (5.2, 10.4, -3.7), "eye")
+for _b in ("lavasalamander", "rockbeast"):
+    EXTRA[_b] = _pair("head_nostril_l", (6.2, 14.6, -8.9), (7.2, 15.4, -8.6), "_dark")
+for _b in ("icebearking", "snowmane"):                   # 熊：兩根犬齒
+    EXTRA[_b] = _pair("head_fang_l", (6.2, 12.0, -13.3), (6.9, 13.4, -12.7), "_tooth")
+for _b in ("stonejotun", "thundercyclops"):              # 巨人：下顎往上的獠牙
+    EXTRA[_b] = _pair("head_tusk_l", (5.6, 36.6, -8.4), (6.6, 38.6, -7.6), "_tooth")
+EXTRA["caveolm"] = _pair("head_nostril_l", (5.6, 7.0, -5.4), (6.6, 7.8, -5.1), "_dark")
+EXTRA["sulfurgecko"] = _pair("head_nostril_l", (6.4, 4.0, -4.45), (7.2, 4.6, -4.2), "_dark")
+EXTRA["nidhoggwhelp"] = _pair("head_fang_l", (6.2, 25.6, -15.6), (6.9, 27.0, -14.9), "_tooth")
+EXTRA["emberlizard"] = _pair("head_tooth_l", (6.6, 26.9, 2.2), (7.2, 27.6, 2.6), "_tooth")
+EXTRA["rockgolem"] = [("head_mouth", (6.0, 36.6, 2.9), (10.0, 37.4, 3.3), "_dark")]
+EXTRA["sporeshroom"] = [("head_mouth", (7.2, 27.6, 3.4), (8.8, 28.0, 3.7), "_dark")]
+EXTRA["netherboar"] = [("head_bristle", (7.0, 18.6, -4.8), (9.0, 20.8, -3.0), "bristle")]
+
 import texkit as _T
+for _bid, _parts in EXTRA.items():
+    _sp = G.BOSSES[_bid]
+    if _sp.get("_extra"):
+        continue
+    _sp["_extra"] = True
+    _sp["colors"].setdefault("_dark", _DARK)
+    _sp["colors"].setdefault("_tooth", _TOOTH)
+    for _p in _parts:
+        assert _p[3] in _sp["colors"], (_bid, _p)
+    _sp["parts"] = _sp["parts"] + list(_parts)
 for _bid in sorted(_T.DETAILED):
     _T.add_claws(_bid, G.BOSSES[_bid])
     _clip(G.BOSSES[_bid])
