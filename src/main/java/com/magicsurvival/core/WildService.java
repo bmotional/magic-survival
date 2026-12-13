@@ -686,6 +686,8 @@ public final class WildService implements Listener {
                 if (dd < 24 * 24) rareNear = true;
                 PlayerData pd = plugin.data().get(p);
                 if (pd == null || pd.spirit || p.isDead() || plugin.death().isDowned(p)) continue;
+                // 創造、旁觀模式不算目標：原版怪物不會鎖定他們，若仍拿來放技能，怪物會背對著人出招
+                if (p.getGameMode() == org.bukkit.GameMode.CREATIVE || p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
                 if (dd < best) { best = dd; nearest = p; }
             }
             if (lv.def.tier() == Tier.RARE) le.setCustomNameVisible(rareNear && nearest != null && best < 20 * 20);
@@ -695,6 +697,12 @@ public final class WildService implements Listener {
                         || tp.getLocation().distanceSquared(e.getLocation()) > 32 * 32)) m.setTarget(null);
                 if (m.getTarget() == null && nearest != null) m.setTarget(nearest);
                 else if (m.getTarget() instanceof Player tp && (plugin.death().isDowned(tp) || plugin.death().inSpirit(tp))) m.setTarget(nearest);
+            }
+            // 技能一律對準怪物正在追（模型正看著）的那個人，不是單純最近的人，避免朝身後的人放技能
+            if (le instanceof Mob m && !lv.noRetarget && m.getTarget() instanceof Player tp && tp.getWorld().equals(e.getWorld())
+                    && (tp.getGameMode() == org.bukkit.GameMode.SURVIVAL || tp.getGameMode() == org.bukkit.GameMode.ADVENTURE)) {
+                double td = tp.getLocation().distanceSquared(e.getLocation());
+                if (td < 20 * 20) { nearest = tp; best = td; }
             }
             sounds.tick(le, lv.def);
             if (!abilities.tick(le, lv, nearest, best, now) && lv.def.tier() == Tier.RARE) kingTick(le, lv, nearest, now);

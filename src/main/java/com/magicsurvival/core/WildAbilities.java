@@ -771,6 +771,7 @@ final class WildAbilities {
         List<Player> out = new ArrayList<>();
         for (Player p : c.getWorld().getPlayers()) {
             if (p.isDead() || p.getLocation().distanceSquared(c) > r * r) continue;
+            if (p.getGameMode() == org.bukkit.GameMode.CREATIVE || p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
             PlayerData d = plugin.data().get(p);
             if (d == null || d.spirit) continue;
             out.add(p);
