@@ -10,6 +10,7 @@ import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
@@ -43,6 +44,7 @@ public class CombatService {
     private final Map<UUID, Pending> queued = new HashMap<>();
     private final Map<UUID, BukkitRunnable> previews = new HashMap<>();
     private final Map<UUID, ItemDisplay> previewMarks = new HashMap<>();
+    private final Map<UUID, Integer> previewModes = new HashMap<>();
 
     private final ElementSkills extra;
     private final SummonService summons;
@@ -115,6 +117,17 @@ public class CombatService {
         if (r != null) r.cancel();
         ItemDisplay m = previewMarks.remove(p.getUniqueId());
         if (m != null && m.isValid()) m.remove();
+        previewModes.remove(p.getUniqueId());
+    }
+
+    /** 有地面範圍預覽的技能（寶石設定裡才會出現「範圍預覽」選項）。 */
+    public static boolean hasPreview(String id) {
+        return switch (id) {
+            case "ember_pillar", "meteor", "meteor_shower", "blast", "frost_nova", "blizzard", "lightning_strike", "hurricane",
+                 "earth_spike", "sandstorm", "detonate", "plague", "ice_prison", "corrosion", "toxic_cloud", "thunderstorm",
+                 "fire_dash" -> true;
+            default -> false;
+        };
     }
 
     /** 範圍預覽：只有施法者自己看得到。有材質包時貼在地面發光；沒載入材質包才退回粒子圈。 */
@@ -125,6 +138,14 @@ public class CombatService {
         double am = 1.0;
         Gems.Gem hg = Gems.read(p.getInventory().getItemInMainHand());
         if (hg != null && hg.skill().equals(def.id())) am = Supports.mods(def, hg.supports()).area();
+        // 範圍預覽方式（每顆寶石自己設）：0 實心、1 外框、2 不顯示；換了方式就把舊的標示拿掉重畫
+        int mode = hg != null && hg.skill().equals(def.id()) ? Gems.previewMode(p.getInventory().getItemInMainHand()) : 0;
+        Integer was = previewModes.put(p.getUniqueId(), mode);
+        if (was != null && was != mode) {
+            ItemDisplay old = previewMarks.remove(p.getUniqueId());
+            if (old != null && old.isValid()) old.remove();
+        }
+        if (mode == 2) return;
         Location at;
         double diameter;
         boolean line = false;
@@ -139,8 +160,9 @@ public class CombatService {
             case "earth_spike" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
             case "sandstorm" -> { at = p.getLocation(); diameter = 2 * (4.5 + range) * am; }
             case "detonate", "plague" -> { at = p.getLocation(); diameter = 2 * (8 + range) * am; }
-            case "ice_prison", "corrosion" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
-            case "toxic_cloud" -> { at = aim(p, 25); diameter = 2 * (3 + range) * am; }
+            case "ice_prison" -> { at = aim(p, 25); diameter = 2 * (2.5 + range) * am; }
+            case "corrosion" -> { at = aim(p, 25); diameter = 2 * (3.2 + range) * am; }
+            case "toxic_cloud" -> { at = aim(p, 25); diameter = 2 * (3.6 + range) * am; }
             case "thunderstorm" -> { at = p.getLocation(); diameter = 2 * (8 + range); }
             case "fire_dash" -> {
                 Vector dir = flat(p);
@@ -164,7 +186,9 @@ public class CombatService {
         float yaw = p.getLocation().getYaw();
         ItemDisplay m = previewMarks.get(p.getUniqueId());
         if (m == null || !m.isValid()) {
-            m = line ? Markers.box(plugin, at, 2.0, diameter, yaw, p) : Markers.disc(plugin, at, diameter, p);
+            m = mode == 1
+                    ? (line ? Markers.boxOutline(plugin, at, 2.0, diameter, yaw, p) : Markers.discOutline(plugin, at, diameter, p))
+                    : (line ? Markers.box(plugin, at, 2.0, diameter, yaw, p) : Markers.disc(plugin, at, diameter, p));
             previewMarks.put(p.getUniqueId(), m);
         }
         Markers.moveTo(m, at, line ? yaw : 0f);
@@ -513,7 +537,7 @@ public class CombatService {
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
         w.playSound(eye, ice ? Sound.ENTITY_SNOW_GOLEM_SHOOT : earth ? Sound.BLOCK_STONE_BREAK : poison ? Sound.ENTITY_LLAMA_SPIT : Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.9f);
-        double blastR = (earth ? 1.0 : poison ? 1.2 : 1.5) * am + d.rangeBonus() * 0.3;
+        double blastR = (earth ? 1.0 : poison ? 1.6 : 1.5) * am + d.rangeBonus() * 0.3;
         double spread = Math.min(70.0, 9.0 * (n - 1));
         // 第一人稱視角的起點偏移與近距離無粒子範圍（可在 config.yml 的 fireball 底下調整）
         final double offR = plugin.getConfig().getDouble("fireball.offset-right", 0.35);
@@ -600,7 +624,7 @@ public class CombatService {
                                 if (!hitOnce.add(e.getUniqueId())) continue;       // 已被這次施放命中過
                                 strike(p, d, e, e == hit ? coef : coef * (earth ? 0.3 : poison ? 0.5 : 0.6), el.equals("fire"), el);
                                 if (ice) chill(e, 50);
-                                if (poison) dmg().poison(p, e, (e == hit ? coef : coef * 0.5) * 0.2, 5000);     // 5 秒總毒傷 ≈ 命中傷害
+                                if (poison) dmg().poison(p, e, (e == hit ? coef : coef * 0.5) * 0.2, 8000);     // 8 秒總毒傷 ≈ 命中傷害的 1.6 倍
                                 if (earth && e == hit) {
                                     Vector kb = shot.clone().setY(0);
                                     if (kb.lengthSquared() > 1e-6) e.setVelocity(e.getVelocity().add(kb.normalize().multiply(0.7).setY(0.25)));
@@ -634,8 +658,14 @@ public class CombatService {
 
     /** 一次技能傷害：元素決定增傷（只加同主修）與剋制加成。 */
     void strike(Player p, PlayerData d, LivingEntity e, double coef, boolean burn, String el) {
+        strike(p, d, e, coef, burn, el, el);
+    }
+
+    /** sound＝命中音效用的元素（颶風算雷系傷害，但聽起來是風）。 */
+    void strike(Player p, PlayerData d, LivingEntity e, double coef, boolean burn, String el, String sound) {
         DamageService.Roll r = dmg().roll(d, coef, true, el);
         dmg().hit(p, e, r.amount(), r.crit(), el);
+        Juice.hitSound(plugin, e, sound, r.crit());
         if (burn) dmg().ignite(p, e);
     }
 
@@ -911,57 +941,77 @@ public class CombatService {
         }
     }
 
-    /** 連鎖閃電：準心前方的第一個敵人，再跳最多 3 個，每跳 ×0.75。 */
+    /** 連鎖閃電：準心前方的第一個敵人，再跳最多 3 個，每跳 ×0.75。
+     *  手感（12/13 使用者：打擊感不夠）：一跳一跳錯開 2 tick、粗電弧閃兩次、每跳一聲爆裂且音高往上爬、頓幀 3、施放者小震。 */
     private void chain(Player p, PlayerData d, double coef, int extraJumps) {
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
         var hit = w.rayTraceEntities(eye, eye.getDirection(), 20, 0.6, e -> e instanceof LivingEntity le && e != p && dmg().isTarget(le));
-        LivingEntity cur = null;
-        if (hit != null && hit.getHitEntity() instanceof LivingEntity le) cur = le;
-        if (cur == null) {
+        LivingEntity first = null;
+        if (hit != null && hit.getHitEntity() instanceof LivingEntity le) first = le;
+        if (first == null) {
             double best = 1e9;
             for (LivingEntity e : targets(eye.clone().add(eye.getDirection().multiply(6)), 6)) {
                 double ds = e.getLocation().distanceSquared(eye);
-                if (ds < best) { best = ds; cur = e; }
+                if (ds < best) { best = ds; first = e; }
             }
         }
-        w.playSound(eye, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.4f, 2f);
-        Location from = eye.clone().add(eye.getDirection().multiply(0.8)).add(0, -0.3, 0);
-        Set<UUID> done = new HashSet<>();
-        double mult = 1.0;
-        for (int i = 0; i < 4 + extraJumps && cur != null; i++) {
-            Location to = cur.getLocation().add(0, cur.getHeight() * 0.6, 0);
-            double len = from.distance(to);
-            Vector step = to.toVector().subtract(from.toVector());
-            if (len > 0.01) {
-                step.normalize();
-                // 實體外觀：一道會閃的電弧連到目標，目標身上閃一下
-                SkillFx.beam(plugin, "lightning", from, to, 0.9, 6);
-                SkillFx.flash(plugin, "lightning", to, 1.6);
-                for (double t = 0; t < len; t += 1.2) w.spawnParticle(Particle.ELECTRIC_SPARK, from.clone().add(step.clone().multiply(t)), 1, 0.05, 0.05, 0.05, 0);
+        w.playSound(eye, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.PLAYERS, 0.5f, 1.8f);
+        w.playSound(eye, Sound.ITEM_TRIDENT_THUNDER, SoundCategory.PLAYERS, 0.35f, 1.6f);
+        Location hand = eye.clone().add(eye.getDirection().multiply(0.8)).add(0, -0.3, 0);
+        SkillFx.flash(plugin, "lightning", hand, 1.2);
+        if (first == null) return;
+        Juice.shake(plugin, p, 0.4);
+        final LivingEntity start = first;
+        final int jumps = 4 + extraJumps;
+        new BukkitRunnable() {
+            LivingEntity cur = start;
+            Location from = hand;
+            final Set<UUID> done = new HashSet<>();
+            double mult = 1.0;
+            int i = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline() || cur == null || !cur.isValid() || i >= jumps) { cancel(); return; }
+                Location to = cur.getLocation().add(0, cur.getHeight() * 0.6, 0);
+                if (from.getWorld() != to.getWorld()) { cancel(); return; }
+                // 實體外觀：粗電弧（兩道交錯，3 tick 後再閃一次）＋目標身上大閃光＋腳下一小塊電灼
+                SkillFx.beam(plugin, "lightning", from, to, 1.3, 7);
+                SkillFx.beam(plugin, "lightning", from, to, 0.7, 4);
+                final Location f0 = from.clone(), t0 = to.clone();
+                Bukkit.getScheduler().runTaskLater(plugin, () -> SkillFx.beam(plugin, "lightning", f0, t0, 1.0, 3), 3L);
+                SkillFx.flash(plugin, "lightning", to, 2.6);
+                SkillFx.mark(plugin, "lightning", cur.getLocation(), 0.9, 30);
+                w.spawnParticle(Particle.ELECTRIC_SPARK, to, 14, 0.3, 0.4, 0.3, 0.35);
+                w.playSound(to, Sound.ENTITY_FIREWORK_ROCKET_BLAST, SoundCategory.PLAYERS, 0.7f, 1.3f + i * 0.15f);
+                w.playSound(to, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, SoundCategory.PLAYERS, 0.5f, 1.1f + i * 0.15f);
+                strike(p, d, cur, coef * mult, false, "lightning");
+                Juice.hitstop(plugin, cur, 3);
+                done.add(cur.getUniqueId());
+                mult *= 0.75;
+                i++;
+                from = to;
+                LivingEntity next = null;
+                double best = 1e9;
+                for (LivingEntity e : targets(to, 6)) {
+                    if (done.contains(e.getUniqueId())) continue;
+                    double ds = e.getLocation().distanceSquared(to);
+                    if (ds < best) { best = ds; next = e; }
+                }
+                cur = next;
             }
-            strike(p, d, cur, coef * mult, false, "lightning");
-            Juice.hitstop(plugin, cur, 2);
-            done.add(cur.getUniqueId());
-            mult *= 0.75;
-            from = to;
-            LivingEntity next = null;
-            double best = 1e9;
-            for (LivingEntity e : targets(to, 6)) {
-                if (done.contains(e.getUniqueId())) continue;
-                double ds = e.getLocation().distanceSquared(to);
-                if (ds < best) { best = ds; next = e; }
-            }
-            cur = next;
-        }
+        }.runTaskTimer(plugin, 0L, 2L);
     }
 
-    /** 風之步：向前最多 8 格，遇牆停下，終點懸空會縮短；衝刺瞬間無敵 0.4 秒。 */
+    /** 風之步：向前最多 8 格，遇牆停下，終點懸空會縮短；衝刺瞬間無敵 0.5 秒。
+     *  手感（12/13 使用者：像單純瞬移）：改成 4 tick 的真衝刺（每 tick 推一次速度，鏡頭會拉寬）、
+     *  風聲、殘影氣流，落地一陣風把身邊的小怪吹開（不造成傷害）。 */
     private void windStep(Player p, PlayerData d) {
         Vector dir = flat(p);
         World w = p.getWorld();
         Location start = p.getLocation().clone();
-        Location best = start.clone();
+        double dist = 0;
         for (double t = 0.5; t <= 8.0; t += 0.5) {
             Location l = start.clone().add(dir.clone().multiply(t));
             if (!l.getBlock().isPassable() || !l.clone().add(0, 1, 0).getBlock().isPassable()) break;
@@ -969,49 +1019,119 @@ public class CombatService {
             for (int k = 0; k <= 3; k++) {
                 if (!l.clone().add(0, -1 - k, 0).getBlock().isPassable()) { ground = true; break; }
             }
-            if (ground) best = l;
+            if (ground) dist = t;
         }
-        // 實體外觀：起點與終點各一圈風環
-        SkillFx.ring(plugin, "lightning", start, 1.6, 3);
-        SkillFx.ring(plugin, "lightning", best, 1.6, 3);
-        for (double t = 0; t <= start.distance(best); t += 0.6) {
-            w.spawnParticle(Particle.CLOUD, start.clone().add(dir.clone().multiply(t)).add(0, 0.8, 0), 1, 0.15, 0.3, 0.15, 0.01);
-            w.spawnParticle(Particle.ELECTRIC_SPARK, start.clone().add(dir.clone().multiply(t)).add(0, 0.8, 0), 1, 0.1, 0.2, 0.1, 0.05);
-        }
-        w.playSound(start, Sound.ENTITY_PHANTOM_FLAP, 1f, 1.8f);
-        best.setYaw(start.getYaw());
-        best.setPitch(start.getPitch());
-        p.teleport(best);
-        p.setFallDistance(0);
-        d.invulnUntilMs = Math.max(d.invulnUntilMs, System.currentTimeMillis() + 400);
-    }
-
-    /** 颶風：3 秒，每 0.5 秒把範圍內敵人拉向中心並傷害（總傷害＝coef）。 */
-    private void hurricane(Player p, PlayerData d, double coef, double am) {
-        Location c = aim(p, 25);
-        double r = (4.5 + d.rangeBonus()) * am;
-        World w = c.getWorld();
-        w.playSound(c, Sound.ENTITY_BREEZE_WIND_BURST, 1f, 0.7f);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
-        // 實體外觀：一支會轉的龍捲風（寬＝範圍直徑），開場一圈風環
-        SkillFx.twister(plugin, "lightning", c, r, 8, 62);
-        SkillFx.ring(plugin, "lightning", c, r, 4);
+        final int steps = 4;
+        final double perTick = dist / steps;
+        SkillFx.ring(plugin, "wind", start, 1.8, 3);
+        SkillFx.flash(plugin, "lightning", start.clone().add(0, 1, 0), 1.4);
+        w.playSound(start, Sound.ENTITY_BREEZE_JUMP, SoundCategory.PLAYERS, 1f, 1.2f);
+        w.playSound(start, Sound.ITEM_TRIDENT_RIPTIDE_1, SoundCategory.PLAYERS, 0.7f, 1.5f);
+        p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED, steps + 6, 3, false, false, false));
+        d.invulnUntilMs = Math.max(d.invulnUntilMs, System.currentTimeMillis() + 500);
         new BukkitRunnable() {
             int t = 0;
 
             @Override
             public void run() {
                 if (!p.isOnline()) { cancel(); return; }
-                w.spawnParticle(Particle.CLOUD, c.clone().add(0, 1.0, 0), 12, r * 0.5, 0.9, r * 0.5, 0.05);
-                w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1.2, 0), 8, r * 0.4, 0.8, r * 0.4, 0.1);
-                for (LivingEntity e : targets(c, r)) {
-                    strike(p, d, e, coef / 6, false, "lightning");
-                    Vector pull = c.toVector().subtract(e.getLocation().toVector()).setY(0);
-                    if (pull.lengthSquared() > 0.25) e.setVelocity(e.getVelocity().add(pull.normalize().multiply(0.45)));
+                p.setFallDistance(0);
+                Location at = p.getLocation();
+                if (t < steps) {
+                    p.setVelocity(dir.clone().multiply(perTick).setY(0.02));
+                    // 殘影氣流：身後拉出一條風
+                    for (int k = 0; k < 3; k++) {
+                        Location l = at.clone().add(dir.clone().multiply(-0.4 * k)).add(0, 0.3 + k * 0.4, 0);
+                        w.spawnParticle(Particle.CLOUD, l, 1, 0.1, 0.15, 0.1, 0.0);
+                        w.spawnParticle(Particle.SWEEP_ATTACK, l, 1, 0.1, 0.2, 0.1, 0.0);
+                    }
+                    t++;
+                    return;
                 }
-                if (++t >= 6) cancel();
+                // 到了：煞車、一圈風環、把身邊小怪吹開
+                p.setVelocity(dir.clone().multiply(0.25).setY(0));
+                SkillFx.ring(plugin, "wind", at, 3.0, 3);
+                w.playSound(at, Sound.ENTITY_BREEZE_WIND_BURST, SoundCategory.PLAYERS, 0.9f, 1.3f);
+                w.spawnParticle(Particle.GUST, at.clone().add(0, 0.6, 0), 1, 0, 0, 0, 0);
+                Juice.shake(plugin, p, 0.3);
+                for (LivingEntity e : targets(at, 3.0)) {
+                    if (dmg().bossTier(e) != null) continue;
+                    Vector out = e.getLocation().toVector().subtract(at.toVector()).setY(0);
+                    if (out.lengthSquared() < 0.01) out = dir.clone();
+                    e.setVelocity(out.normalize().multiply(0.7).setY(0.3));
+                }
+                cancel();
             }
-        }.runTaskTimer(plugin, 0L, 10L);
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    /** 颶風：3 秒，敵人被捲進來繞著中心轉，每 0.5 秒一次傷害，最後一陣爆風把小怪甩出去（總傷害＝coef）。
+     *  手感（12/13 使用者：看不出颶風、刺眼、沒聲音）：灰白半透明的內外兩層反轉漏斗、螺旋氣流、持續風聲、收尾爆風＋震動。 */
+    private void hurricane(Player p, PlayerData d, double coef, double am) {
+        Location c = aim(p, 25);
+        double r = (4.5 + d.rangeBonus()) * am;
+        World w = c.getWorld();
+        w.playSound(c, Sound.ENTITY_BREEZE_WIND_BURST, SoundCategory.PLAYERS, 1f, 0.6f);
+        w.playSound(c, Sound.ITEM_ELYTRA_FLYING, SoundCategory.PLAYERS, 0.8f, 0.7f);
+        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
+        // 實體外觀：外層寬漏斗慢轉、內層窄漏斗反向快轉（外層寬＝範圍直徑），開場一圈風環
+        SkillFx.twister(plugin, "wind", c, r, 8, 62, 0.35f);
+        SkillFx.twister(plugin, "wind", c, r * 0.5, 9.5, 62, -0.7f);
+        SkillFx.ring(plugin, "wind", c, r, 4);
+        final int pulses = 5;
+        new BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline()) { cancel(); return; }
+                // 螺旋氣流：三條旋臂往上捲
+                double base = t * 0.45;
+                for (int arm = 0; arm < 3; arm++) {
+                    for (int k = 0; k < 4; k++) {
+                        double h = 0.4 + k * 1.6, rr = r * (0.35 + 0.18 * k), a = base + arm * 2.094 + k * 0.5;
+                        Location l = c.clone().add(Math.cos(a) * rr, h, Math.sin(a) * rr);
+                        w.spawnParticle(Particle.CLOUD, l, 0, -Math.sin(a) * 0.35, 0.08, Math.cos(a) * 0.35, 1.0);
+                    }
+                }
+                if (t % 10 == 0 && t > 0) w.playSound(c, Sound.ENTITY_BREEZE_WHIRL, SoundCategory.PLAYERS, 1f, 0.6f);
+                // 每 2 tick 把敵人往繞圈的方向推（往內＋切線＋一點點上抬），看起來是被捲進去轉
+                for (LivingEntity e : targets(c, r)) {
+                    Vector in = c.toVector().subtract(e.getLocation().toVector()).setY(0);
+                    if (in.lengthSquared() < 0.04) continue;
+                    double dd = in.length();
+                    in.multiply(1 / dd);
+                    Vector tan = new Vector(-in.getZ(), 0, in.getX());
+                    boolean boss = dmg().bossTier(e) != null;
+                    Vector v = boss ? in.multiply(0.06)
+                            : in.multiply(dd > 1.2 ? 0.16 : 0.02).add(tan.multiply(0.32)).setY(0.06);
+                    e.setVelocity(e.getVelocity().multiply(0.5).add(v));
+                }
+                if (t % 10 == 0 && t / 10 < pulses) {
+                    for (LivingEntity e : targets(c, r)) strike(p, d, e, coef / 7.5, false, "lightning", "wind");
+                }
+                if (t >= 60) {
+                    // 收尾爆風：一圈往外的風環、閃一下、震動，小怪被甩出去
+                    SkillFx.ring(plugin, "wind", c, r * 1.15, 3);
+                    SkillFx.flash(plugin, "lightning", c.clone().add(0, 1.5, 0), 3.0);
+                    w.playSound(c, Sound.ENTITY_BREEZE_WIND_BURST, SoundCategory.PLAYERS, 1.2f, 0.8f);
+                    w.playSound(c, Sound.ENTITY_WIND_CHARGE_WIND_BURST, SoundCategory.PLAYERS, 1f, 0.6f);
+                    w.spawnParticle(Particle.GUST_EMITTER_LARGE, c.clone().add(0, 1, 0), 1, 0, 0, 0, 0);
+                    Juice.shake(plugin, c, r + 6, 0.55);
+                    for (LivingEntity e : targets(c, r * 1.15)) {
+                        strike(p, d, e, coef / 3, false, "lightning", "wind");
+                        Juice.hitstop(plugin, e, 2);
+                        if (dmg().bossTier(e) != null) continue;
+                        Vector out = e.getLocation().toVector().subtract(c.toVector()).setY(0);
+                        if (out.lengthSquared() < 0.01) out = new Vector(1, 0, 0);
+                        e.setVelocity(out.normalize().multiply(0.9).setY(0.55));
+                    }
+                    cancel();
+                    return;
+                }
+                t += 2;
+            }
+        }.runTaskTimer(plugin, 0L, 2L);
     }
 
     /** 地刺：瞄準處先預警，稍後石刺升起，範圍傷害並定身 1.5 秒。 */

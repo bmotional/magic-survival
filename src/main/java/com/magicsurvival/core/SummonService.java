@@ -296,6 +296,7 @@ public final class SummonService implements Listener {
     private void hit(Player p, PlayerData d, LivingEntity t, double coef) {
         DamageService.Roll r = dmg().roll(d, coef, true, "summon");
         dmg().hit(p, t, r.amount(), r.crit(), "summon");
+        Juice.hitSound(plugin, t, "summon", r.crit());
     }
 
     private void attack(Player p, PlayerData d, Sum s, LivingEntity t, double coef) {

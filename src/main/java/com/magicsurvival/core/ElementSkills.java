@@ -197,34 +197,34 @@ final class ElementSkills {
 
     // ---------------------------------------------------------------- 毒
 
-    /** 毒雲：瞄準處 5 秒，每秒一次傷害並讓裡面的敵人中毒（總直接傷害＝coef）。 */
+    /** 毒雲：瞄準處 8 秒，每秒一次傷害（每次 coef/5）並讓裡面的敵人中毒 5 秒。12/13 使用者：毒要更持久、範圍更大，魔力才划算。 */
     void toxicCloud(Player p, PlayerData d, double coef, double am) {
         Location at = c.aim(p, 25);
-        double r = (3 + d.rangeBonus()) * am;
+        double r = (3.6 + d.rangeBonus()) * am;
         World w = at.getWorld();
         w.playSound(at, Sound.ENTITY_SPLASH_POTION_BREAK, 1f, 0.6f);
-        Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 100);
-        FogFx.poisonCloud(plugin, at, r, 100);                       // 材質包毒霧（取代藥水漩渦粒子）
+        Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 160);
+        FogFx.poisonCloud(plugin, at, r, 160);                       // 材質包毒霧（取代藥水漩渦粒子）
         new BukkitRunnable() {
             int t = 0;
 
             @Override
             public void run() {
-                if (!p.isOnline() || t >= 5) { cancel(); return; }
+                if (!p.isOnline() || t >= 8) { cancel(); return; }
                 t++;
                 w.spawnParticle(Particle.ITEM_SLIME, at.clone().add(0, 0.4, 0), 6, r * 0.4, 0.3, r * 0.4, 0.01);
                 for (LivingEntity e : c.targets(at, r)) {
                     c.strike(p, d, e, coef / 5, false, "poison");
-                    dmg().poison(p, e, coef * 0.14, 3000);
+                    dmg().poison(p, e, coef * 0.14, 5000);
                 }
             }
         }.runTaskTimer(plugin, 0L, 20L);
     }
 
-    /** 腐蝕：範圍傷害，讓敵人 6 秒內受到的傷害 +20%（首領 +10%）。 */
+    /** 腐蝕：範圍傷害，讓敵人 9 秒內受到的傷害 +20%（首領 +10%）。 */
     void corrosion(Player p, PlayerData d, double coef, double am) {
         Location at = c.aim(p, 25);
-        double r = (2.5 + d.rangeBonus()) * am;
+        double r = (3.2 + d.rangeBonus()) * am;
         World w = at.getWorld();
         Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 10);
         w.playSound(at, Sound.BLOCK_LAVA_EXTINGUISH, 0.8f, 1.4f);
@@ -232,7 +232,7 @@ final class ElementSkills {
         FogFx.poisonBurst(plugin, at, r, true);
         for (LivingEntity e : c.targets(at, r)) {
             c.strike(p, d, e, coef, false, "poison");
-            dmg().corrode(e, dmg().bossTier(e) == null ? 1.20 : 1.10, 6000);
+            dmg().corrode(e, dmg().bossTier(e) == null ? 1.20 : 1.10, 9000);
         }
     }
 
@@ -241,11 +241,11 @@ final class ElementSkills {
         return false;
     }
 
-    /** 瘟疫：身邊每個中毒的敵人爆出毒霧，把毒傳給它周圍 3 格的敵人並刷新時間，自己也吃一小段傷害。 */
+    /** 瘟疫：身邊每個中毒的敵人爆出毒霧，把毒傳給它周圍 4 格的敵人並刷新時間，自己也吃一小段傷害。 */
     void plague(Player p, PlayerData d, double coef, double am) {
         World w = p.getWorld();
         w.playSound(p.getLocation(), Sound.ENTITY_WITCH_DRINK, 1f, 0.6f);
-        double spreadR = 3 * am;
+        double spreadR = 4 * am;
         List<LivingEntity> sick = new ArrayList<>();
         for (LivingEntity e : c.targets(p.getLocation(), 8 + d.rangeBonus())) if (dmg().isPoisoned(e)) sick.add(e);
         for (LivingEntity src : sick) {
@@ -253,7 +253,7 @@ final class ElementSkills {
             FogFx.poisonBurst(plugin, l, spreadR, false);
             c.strike(p, d, src, coef, false, "poison");
             for (LivingEntity e : c.targets(src.getLocation(), spreadR)) {
-                if (e != src) dmg().spreadPoison(src, e, 5000);
+                if (e != src) dmg().spreadPoison(src, e, 8000);
             }
         }
     }

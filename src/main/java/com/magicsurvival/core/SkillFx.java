@@ -158,16 +158,22 @@ public final class SkillFx {
 
     /** 旋風（颶風、沙塵暴）：寬＝範圍直徑，一直自轉，留 life tick。 */
     public static void twister(MagicSurvivalPlugin plugin, String el, Location center, double radius, double height, int life) {
+        twister(plugin, el, center, radius, height, life, 0.3f);
+    }
+
+    /** speed＝每 tick 轉幾弧度，負的就反方向轉（颶風用內外兩層反轉）。 */
+    public static void twister(MagicSurvivalPlugin plugin, String el, Location center, double radius, double height, int life, float speed) {
         if (LIVE.size() >= CAP + 30) return;
         Location base = ground(center, 0);
         double w = radius * 2;
-        ItemDisplay d = item(base, model(el, "twister"), Display.Billboard.FIXED, columnTf(w * 0.3, height * 0.4, 0f));
-        later(plugin, 1, () -> column(d, w, height, 1.5f, 5));
+        float s0 = RNG.nextFloat() * 6.28f;
+        ItemDisplay d = item(base, model(el, "twister"), Display.Billboard.FIXED, columnTf(w * 0.3, height * 0.4, s0));
+        later(plugin, 1, () -> column(d, w, height, s0 + speed * 5, 5));
         for (int t = 6; t < life - 6; t += 5) {
-            final float a = 1.5f + (t - 1) * 0.3f;
+            final float a = s0 + speed * (t + 4);
             later(plugin, t, () -> column(d, w, height, a, 5));
         }
-        later(plugin, life - 6, () -> column(d, w * 0.3, height * 1.1, life * 0.3f, 6));
+        later(plugin, life - 6, () -> column(d, w * 0.3, height * 1.1, s0 + speed * life, 6));
         later(plugin, life, () -> kill(d));
     }
 
@@ -178,7 +184,8 @@ public final class SkillFx {
         double len = dir.length();
         if (len < 0.05) return;
         Location mid = from.clone().add(dir.clone().multiply(0.5));
-        Quaternionf rot = new Quaternionf().rotationTo(new Vector3f(0, 1, 0), new Vector3f((float) (dir.getX() / len), (float) (dir.getY() / len), (float) (dir.getZ() / len)));
+        Quaternionf rot = new Quaternionf().rotationTo(new Vector3f(0, 1, 0), new Vector3f((float) (dir.getX() / len), (float) (dir.getY() / len), (float) (dir.getZ() / len)))
+                .rotateY(RNG.nextFloat() * 6.28f);              // 每道電弧轉個角度，疊起來才不會一模一樣
         Transformation tf = new Transformation(new Vector3f(), rot, new Vector3f((float) width, (float) len, (float) width), new Quaternionf());
         ItemDisplay d = item(mid, model(el, "bolt"), Display.Billboard.FIXED, tf);
         later(plugin, life, () -> kill(d));
@@ -293,7 +300,7 @@ public final class SkillFx {
 
     // ------------------------------------------------------------------ 零件
 
-    /** 元素名轉模型名：技能的 lightning 在材質包叫 storm（雷＋風）。 */
+    /** 元素名轉模型名：技能的 lightning 在材質包叫 storm（雷＋風）；wind 是颶風、風之步用的灰白風（只有 twister、ring）。 */
     private static String model(String el, String part) {
         String k = el.equals("lightning") ? "storm" : el;
         return "fx_" + k + "_" + part;

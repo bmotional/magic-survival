@@ -452,6 +452,19 @@ public class GameMenus implements Listener {
                         openGem(who, uid);
                     }));
         }
+        if (com.magicsurvival.core.CombatService.hasPreview(def.id())) {
+            int pm = com.magicsurvival.core.Gems.previewMode(p.getInventory().getItem(slot));
+            String[] nm = com.magicsurvival.core.Gems.PREVIEW_NAMES;
+            bs.add(btn(p, "範圍預覽：" + nm[pm] + "（點擊改成" + nm[(pm + 1) % nm.length] + "）", pm == 0 ? NamedTextColor.WHITE : NamedTextColor.AQUA,
+                    "選好技能時地上的範圍要怎麼畫。熟悉範圍以後可以改成只畫外框，或乾脆不顯示。每顆寶石分開設。", 190, who -> {
+                        int sl = slotOfGem(who, uid);
+                        if (sl < 0) return;
+                        var it = who.getInventory().getItem(sl);
+                        com.magicsurvival.core.Gems.setPreviewMode(it, com.magicsurvival.core.Gems.previewMode(it) + 1);
+                        who.getInventory().setItem(sl, it);
+                        openGem(who, uid);
+                    }));
+        }
         if (g.level() < Skills.MAX_LEVEL) {
             String tier = Skills.upgradeTier(g.level() + 1);
             int amt = Skills.upgradeAmount(g.level() + 1);

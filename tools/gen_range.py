@@ -29,6 +29,15 @@ def compose(d):
     return np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8)
 
 
+def compose_line(d):
+    """只畫外框（寶石範圍預覽選「只畫外框」）：一條比實心版稍粗的亮邊，內側一點點柔光，中間全透明。"""
+    line = np.exp(-((d - 0.014) / 0.014) ** 2)
+    glow = np.where(d >= 0, np.clip(1 - d / 0.07, 0, 1) ** 2 * 0.25, 0.0)
+    a = np.clip(0.95 * line * (d > -0.025) + glow, 0, 0.95)
+    col = np.broadcast_to(EDGE[None, None, :], d.shape + (3,))
+    return np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8)
+
+
 def make_beam(tex):
     """光柱貼圖：橫向中心最亮、邊緣淡出，縱向頂端淡出；模型是十字交叉的兩片直立面。"""
     W, H = 128, 256
@@ -61,7 +70,9 @@ def main():
     disc = compose((0.985 - r) / 1.0)
     box = compose((0.97 - np.maximum(np.abs(cx), np.abs(cy))) / 1.0)
     tex = os.path.join(OUT, "textures", "item")
-    for name, arr in (("range_disc", disc), ("range_box", box)):
+    disc_line = compose_line((0.985 - r) / 1.0)
+    box_line = compose_line((0.97 - np.maximum(np.abs(cx), np.abs(cy))) / 1.0)
+    for name, arr in (("range_disc", disc), ("range_box", box), ("range_disc_line", disc_line), ("range_box_line", box_line)):
         Image.fromarray(arr, "RGBA").save(os.path.join(tex, name + ".png"))
         model = {"textures": {"0": "magicsurvival:item/" + name, "particle": "magicsurvival:item/" + name},
                  "elements": [{"from": [0, 0, 8], "to": [16, 16, 8],

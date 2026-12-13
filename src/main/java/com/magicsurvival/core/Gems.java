@@ -20,6 +20,9 @@ import java.util.UUID;
  */
 public final class Gems {
     private static NamespacedKey key;
+    private static NamespacedKey previewKey;
+    /** 選技能時地上的範圍預覽怎麼畫（每顆寶石自己記）：實心填色（預設）、只畫外框、不顯示。 */
+    public static final String[] PREVIEW_NAMES = {"實心填色", "只畫外框", "不顯示"};
     public static final int MAX_SUPPORTS = 5;
 
     public record Gem(String uid, String skill, int level, List<String> supports, int low, int mid, int high) {
@@ -31,6 +34,7 @@ public final class Gems {
 
     public static void init(MagicSurvivalPlugin plugin) {
         key = new NamespacedKey(plugin, "skill_gem");
+        previewKey = new NamespacedKey(plugin, "preview_mode");
     }
 
     public static ItemStack create(String skill) {
@@ -57,6 +61,20 @@ public final class Gems {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** 範圍預覽方式：0 實心、1 外框、2 不顯示；不是寶石或沒設過就是 0。 */
+    public static int previewMode(ItemStack item) {
+        if (!is(item)) return 0;
+        Integer v = item.getItemMeta().getPersistentDataContainer().get(previewKey, PersistentDataType.INTEGER);
+        return v == null ? 0 : Math.floorMod(v, PREVIEW_NAMES.length);
+    }
+
+    public static void setPreviewMode(ItemStack item, int mode) {
+        if (!is(item)) return;
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(previewKey, PersistentDataType.INTEGER, Math.floorMod(mode, PREVIEW_NAMES.length));
+        item.setItemMeta(meta);
     }
 
     /** 寫回道具並重建名稱與說明。 */

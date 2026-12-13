@@ -77,13 +77,13 @@ public final class Skills {
                 "光環：保留 25% 魔力，每秒震動一次腳下，傷害身邊 4 格內、站在同一層地面上的敵人（飛在空中的不算）。進主城或要塞安全區自動停，離開再開始。右鍵寶石可設定「只在身邊有敵人時才震」。",
                 "身邊 4 格", java.util.Set.of("aura", "area", "spell", "dot", "earth")));
         add(new Def("venom_bolt", "毒液彈", "poison", 0, 0.3, 4, 1.0, "low", 5, Material.SLIME_BALL,
-                "朝準心射出一團毒液，命中時小範圍濺開並讓敵人中毒 5 秒（中毒傷害約等於命中傷害）。", "濺射半徑 1.2 格", java.util.Set.of("projectile", "area", "poison", "spell", "dot")));
+                "朝準心射出一團毒液，命中時小範圍濺開並讓敵人中毒 8 秒（中毒傷害約為命中傷害的 1.6 倍）。", "濺射半徑 1.6 格", java.util.Set.of("projectile", "area", "poison", "spell", "dot")));
         add(new Def("toxic_cloud", "毒雲", "poison", 0, 0.5, 10, 2.5, "low", 20, Material.FERMENTED_SPIDER_EYE,
-                "瞄準處留下 5 秒的毒雲，每秒傷害裡面的敵人並讓他們持續中毒。", "半徑 3 格", java.util.Set.of("area", "poison", "spell", "dot")));
+                "瞄準處留下 8 秒的毒雲，每秒傷害裡面的敵人並讓他們持續中毒。", "半徑 3.6 格", java.util.Set.of("area", "poison", "spell", "dot")));
         add(new Def("corrosion", "腐蝕", "poison", 0, 0.4, 10, 1.0, "low", 20, Material.SPIDER_EYE,
-                "瞄準處噴出腐蝕液，傷害並讓敵人 6 秒內受到的傷害 +20%（首領 +10%，不疊加）。", "半徑 2.5 格", java.util.Set.of("area", "poison", "spell")));
+                "瞄準處噴出腐蝕液，傷害並讓敵人 9 秒內受到的傷害 +20%（首領 +10%，不疊加）。", "半徑 3.2 格", java.util.Set.of("area", "poison", "spell")));
         add(new Def("plague", "瘟疫", "poison", 0, 0.3, 12, 0.5, "mid", 5, Material.POISONOUS_POTATO,
-                "身邊 8 格內每個中毒的敵人都會爆出毒霧，把中毒傳給它身邊 3 格的敵人，並刷新中毒時間。", "身邊 8 格，傳染 3 格", java.util.Set.of("area", "poison", "spell", "dot")));
+                "身邊 8 格內每個中毒的敵人都會爆出毒霧，把中毒傳給它身邊 4 格的敵人（中毒 8 秒），並刷新中毒時間。", "身邊 8 格，傳染 4 格", java.util.Set.of("area", "poison", "spell", "dot")));
         add(new Def("venom_aura", "劇毒光環", "poison", 0, 0, 0, 0, "low", 15, Material.MOSS_BLOCK,
                 "光環：保留 20% 魔力，你造成的中毒每秒傷害 +20%（1 級）到 +50%（20 級）。", "保留 20% 魔力", java.util.Set.of("aura", "poison")));
         add(new Def("summon_imp", "召喚小惡魔", "summon", 0, 0.6, 12, 0.6, "low", 5, Material.BLAZE_POWDER,

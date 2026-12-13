@@ -54,6 +54,15 @@ public final class Markers {
         return spawn(plugin, center, "range_disc", diameter, diameter, 0f, only);
     }
 
+    /** 只畫外框的圓（寶石的範圍預覽選「只畫外框」時用）。 */
+    public static ItemDisplay discOutline(MagicSurvivalPlugin plugin, Location center, double diameter, Player only) {
+        return spawn(plugin, center, "range_disc_line", diameter, diameter, 0f, only);
+    }
+
+    public static ItemDisplay boxOutline(MagicSurvivalPlugin plugin, Location center, double width, double length, float yaw, Player only) {
+        return spawn(plugin, center, "range_box_line", width, length, yaw, only);
+    }
+
     /** 長方形範圍（衝刺路線）：width 為寬、length 沿 yaw 前方，center 為中心點。 */
     public static ItemDisplay box(MagicSurvivalPlugin plugin, Location center, double width, double length, float yaw, Player only) {
         return spawn(plugin, center, "range_box", width, length, yaw, only);
