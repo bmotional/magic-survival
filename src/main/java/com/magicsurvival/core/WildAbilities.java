@@ -203,9 +203,7 @@ final class WildAbilities {
             egg.setAI(false);
             egg.setPersistent(false);
             egg.setSilent(true);
-            var mh = egg.getAttribute(Attribute.MAX_HEALTH);
-            double hp = 8 * lv.factor;
-            if (mh != null) { mh.setBaseValue(hp); egg.setHealth(hp); }
+            plugin.damage().setMaxHealth(egg, 8 * lv.factor);
             egg.customName(Component.text("蛇卵", NamedTextColor.DARK_GREEN));
             egg.setCustomNameVisible(true);
             plugin.damage().markTarget(egg);

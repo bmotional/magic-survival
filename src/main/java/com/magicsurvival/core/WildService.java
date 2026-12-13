@@ -536,9 +536,7 @@ public final class WildService implements Listener {
         if (e instanceof org.bukkit.entity.Slime sl) sl.setSize(d.id().endsWith("_small") ? 1 : 2);
         var sc = le.getAttribute(Attribute.SCALE);
         if (sc != null) sc.setBaseValue(d.scale());
-        double hp = d.hp() * factor;
-        var mh = le.getAttribute(Attribute.MAX_HEALTH);
-        if (mh != null) { mh.setBaseValue(hp); le.setHealth(hp); }
+        plugin.damage().setMaxHealth(le, d.hp() * factor);
         if (e instanceof org.bukkit.entity.Zombie z) { z.setBaby(false); z.setShouldBurnInDay(false); }
         if (e instanceof org.bukkit.entity.AbstractSkeleton sk) sk.setShouldBurnInDay(false);
         if (e instanceof org.bukkit.entity.Phantom ph) { ph.setSize(1); ph.setShouldBurnInDay(false); }

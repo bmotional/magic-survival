@@ -74,8 +74,7 @@ public final class DummyService implements Listener {
             h.setRemoveWhenFarAway(false);
             h.setPersistent(true);
             h.setFireTicks(0);
-            h.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(hp);
-            h.setHealth(hp);
+            plugin.damage().setMaxHealth(h, hp);           // 超過 1024 用傷害縮放（序章練習靶 10 萬血）
             boolean none = el.isEmpty() || el.equals("none");
             h.customName(Component.text("訓練假人" + (none ? "" : "【" + Elements.name(el) + "】"),
                     none ? NamedTextColor.YELLOW : Elements.color(el)));

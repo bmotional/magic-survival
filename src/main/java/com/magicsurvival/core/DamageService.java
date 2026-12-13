@@ -122,6 +122,16 @@ public class DamageService {
         e.getPersistentDataContainer().set(hpScaleKey, PersistentDataType.DOUBLE, scale);
     }
 
+    /** 設定生命上限並補滿；超過原版上限 1024 的部分改用傷害縮放補足（setHealth 超過上限會直接報錯）。 */
+    public void setMaxHealth(org.bukkit.entity.LivingEntity le, double hp) {
+        hp = Math.max(1, hp);
+        var mh = le.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (mh == null) return;
+        if (hp > 1024) { setHpScale(le, hp / 1024); hp = 1024; }
+        mh.setBaseValue(hp);
+        le.setHealth(Math.min(hp, mh.getValue()));
+    }
+
     public void markTarget(Entity e) {
         e.getPersistentDataContainer().set(targetKey, PersistentDataType.BYTE, (byte) 1);
     }
