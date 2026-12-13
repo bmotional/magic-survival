@@ -1,6 +1,7 @@
 package com.magicsurvival.core.boss;
 
 import com.magicsurvival.core.BossVisual;
+import com.magicsurvival.core.Warn;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -16,14 +17,17 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 芬里爾（冰，金階）：冰爪拍擊、裂顎咬、冰原撲擊、天地之口、掙鏈、芬布爾寒嚎、日月追獵。
+ * 芬里爾（冰，金階）：冰爪拍擊、裂顎咬、冰原撲擊、天地之口、掙鏈、芬布爾寒嚎、日月追獵；咬不到的遠處玩家會吃冰息、擲冰。
  * 模型放大 1.5 倍（肩高約 13 格、身長約 36 格）；咬與撲之前會把頭壓到玩家的高度停一下，這時最容易看清牠的臉，
  * 臉（雙眼到口鼻）是弱點：打中傷害 ×1.5【草稿】。
  * 100–60%：被鎖在中央巨岩 16 格內；60%：鎖鏈鬆到 30 格、掙鏈更快；30%：鎖鏈斷了，自由行動、日月追獵、天地之口更頻繁。
  */
 final class FenrirKit extends BossKit {
     private static final double ROCK = 9.5;
-    private long nMelee, nJaw, nChain, nHowl, nHunt, nBite, nPounce;
+    private long nMelee, nJaw, nChain, nHowl, nHunt, nBite, nPounce, nFar;
+    /** 離身體中心超過這個距離＝咬、撲都碰不到，冰息和擲冰專打這種人。 */
+    private static final double FAR = 28.0;
+    private boolean farBreath = true;
     /** 臉部弱點的中心與口鼻（模型像素，跟 tools/gen_boss_red.py 的 FEN_FACE 同一點）。 */
     private static final double[] FACE = {8, 186, -174}, MOUTH = {8, 156, -182}, EYE_L = {-6, 188.5, -158}, EYE_R = {22, 188.5, -158};
     /** 低頭咬的時候，嘴落在身體中心前方約 19 格。 */
@@ -52,7 +56,7 @@ final class FenrirKit extends BossKit {
     @Override public void start() {
         long now = System.currentTimeMillis();
         nMelee = now + 2500; nJaw = now + 9000; nChain = now + 14000; nHowl = now + 20000; nHunt = now;
-        nBite = now + 5000; nPounce = now + 11000;
+        nBite = now + 5000; nPounce = now + 11000; nFar = now + 7000;
         spawnFace();
         loop(2, 2, Integer.MAX_VALUE, k -> drawChain());
         a.leash(leashR());
@@ -105,6 +109,15 @@ final class FenrirKit extends BossKit {
         if (now >= nJaw) { nJaw = now + jawCd; jaw(in); if (hard()) later(10, () -> jaw(a.inside())); return; }
         if (phase < 2 && now >= nChain) { chainSweep(now); return; }
         if ((phase >= 1 || nightmare()) && now >= nHowl) { howl(now); return; }
+        if (phase < 2 && now >= nFar) {
+            List<Player> far = farPlayers(in);
+            if (!far.isEmpty()) {
+                nFar = now + (phase == 1 ? 5500 : 7000) - (hard() ? 1000 : 0);
+                if (farBreath) frostBreath(far); else iceHurl(far);
+                farBreath = !farBreath;
+                return;
+            }
+        }
         if (now >= nPounce && dist > 16) { Player t = random(in); if (t != null && dxz(t.getLocation(), bossLoc()) > 16) { pounce(t, now); return; } }
         if (now >= nBite && Math.abs(dist - BITE_REACH) < BITE_R) { bite(near, now); return; }      // 玩家正好在低頭時嘴會落下的地方
         if (now >= nMelee && dist < 7 + a.bodyRadius() * 0.4) {
@@ -332,6 +345,109 @@ final class FenrirKit extends BossKit {
             a.knock(p, g, 1.5);
             if (frost.add(p)) freeze(p, 30, "寒霜疊滿，全身結冰");
         }
+    }
+
+    // ───────── 打遠處：冰息、擲冰（鎖著的時候，站牆邊不能白打） ─────────
+
+    private List<Player> farPlayers(List<Player> in) {
+        Location b = bossLoc();
+        List<Player> out = new java.util.ArrayList<>();
+        for (Player p : in) if (dxz(p.getLocation(), b) > FAR) out.add(p);
+        out.sort((x, y) -> Double.compare(dxz(y.getLocation(), b), dxz(x.getLocation(), b)));
+        return out;
+    }
+
+    /** 冰息：轉向最遠的人，低頭張嘴（地上出現一條長條預警），然後一道寒氣沿著長條往前推。往旁邊走開就躲掉。 */
+    private void frostBreath(List<Player> far) {
+        Player t = far.get(0);
+        int low = 10, hold = warn() + 6, travel = 12, total = low + hold + travel + 12;
+        cast(total + 4);
+        a.hold(true);
+        Location o = bossLoc();
+        a.face(t.getLocation());
+        final Vector f = flat(dirTo(o, t.getLocation()));
+        final Location start = ground(o.clone().add(f.clone().multiply(14)));
+        final double len = clearDist(start, f, 90);
+        final double halfW = 2.25;
+        BossVisual.act(a.boss(), "bite", total);
+        sound(o, Sound.ENTITY_WOLF_GROWL, 3f, 0.4f);
+        say("芬里爾朝遠處吸了一口氣，冰原上浮出一道白霜。");
+        warnText(Warn.Kind.BOSS_DMG, "冰息", low + hold, t);
+        later(low - 2, () -> line(start, f, len, halfW * 2, hold + 2));
+        loop(low, 1, hold, this::breath);
+        Set<UUID> hitSet = new HashSet<>();
+        later(low + hold, () -> {
+            sound(mp("jaw", MOUTH), Sound.ENTITY_ENDER_DRAGON_GROWL, 2f, 1.6f);
+            sound(mp("jaw", MOUTH), Sound.ITEM_ELYTRA_FLYING, 2f, 1.4f);
+            loop(0, 1, travel, k -> {
+                double reach = len * (k + 1) / travel, from = len * k / travel;
+                for (double s = from; s <= reach; s += 1.0) {
+                    Location l = start.clone().add(f.clone().multiply(s)).add(0, 1.2, 0);
+                    l.getWorld().spawnParticle(Particle.SNOWFLAKE, l, 6, halfW * 0.6, 0.7, halfW * 0.6, 0.03);
+                    l.getWorld().spawnParticle(Particle.CLOUD, l, 2, halfW * 0.5, 0.4, halfW * 0.5, 0.01);
+                }
+                for (Player p : a.inside()) {
+                    if (!onLine(start, f, reach, halfW, p.getLocation()) || !hitSet.add(p.getUniqueId())) continue;
+                    hit(p, 3.5, "冰息");
+                    if (frost.add(p)) freeze(p, 30, "寒霜疊滿，全身結冰");
+                    else slow(p, 50, 1);
+                }
+            });
+        });
+        later(total, () -> a.hold(false));
+    }
+
+    /** 擲冰：前爪刨起冰塊，朝每個遠處的人各砸三塊（一塊一塊來，每塊落點都是那個人當時的位置）。 */
+    private void iceHurl(List<Player> far) {
+        int shots = 3, gap = 10, fly = warn() + 8, total = 8 + gap * shots + fly;
+        cast(Math.min(total, 40));
+        act("slam");
+        Location o = bossLoc();
+        a.face(far.get(0).getLocation());
+        sound(o, Sound.BLOCK_GLASS_BREAK, 3f, 0.5f);
+        sound(o, Sound.ENTITY_RAVAGER_ROAR, 2f, 0.7f);
+        say("芬里爾刨起冰原，把巨大的冰塊朝遠處砸了過去！");
+        o.getWorld().spawnParticle(Particle.BLOCK, o.clone().add(0, 1, 0), 80, 4, 1, 4, 0, org.bukkit.Material.PACKED_ICE.createBlockData());
+        List<Player> targets = far.subList(0, Math.min(4, far.size()));
+        for (Player t : targets) warnText(Warn.Kind.BOSS_DMG, "擲冰", total, t);
+        for (int s = 0; s < shots; s++) {
+            later(8 + gap * s, () -> {
+                for (Player t : targets) {
+                    if (!t.isOnline() || t.isDead() || !a.inside().contains(t)) continue;
+                    throwIce(ground(t.getLocation()), fly);
+                }
+            });
+        }
+    }
+
+    private void throwIce(Location to, int fly) {
+        double r = 3.5;
+        disc(to, r, fly);
+        final Location from = mp("head", FACE).add(0, 2, 0);
+        final float yaw = rnd.nextFloat() * 360;
+        org.bukkit.entity.ItemDisplay ice = prop(from, org.bukkit.Material.PACKED_ICE, 2.6, yaw, rnd.nextFloat() * 40);
+        final double peak = 6 + dxz(from, to) * 0.18;
+        sound(from, Sound.ENTITY_SNOWBALL_THROW, 2f, 0.4f);
+        loop(0, 1, fly, k -> {
+            double u = (k + 1) / (double) fly;
+            Location l = from.clone().add(to.clone().subtract(from).toVector().multiply(u));
+            l.setY(from.getY() + (to.getY() + 1.3 - from.getY()) * u + Math.sin(Math.PI * u) * peak);
+            l.setYaw(0); l.setPitch(0);
+            ice.teleport(l);
+            if (k % 2 == 0) l.getWorld().spawnParticle(Particle.SNOWFLAKE, l, 3, 0.6, 0.6, 0.6, 0.01);
+            if (k == fly - 1) {
+                ice.remove();
+                sound(to, Sound.BLOCK_GLASS_BREAK, 2.5f, 0.6f);
+                sound(to, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 1.2f);
+                to.getWorld().spawnParticle(Particle.BLOCK, to.clone().add(0, 1, 0), 60, r * 0.5, 0.6, r * 0.5, 0, org.bukkit.Material.PACKED_ICE.createBlockData());
+                to.getWorld().spawnParticle(Particle.SNOWFLAKE, to.clone().add(0, 1, 0), 40, r * 0.5, 0.8, r * 0.5, 0.05);
+                for (Player p : a.near(to, r)) {
+                    hit(p, 3.0, "擲冰");
+                    a.knock(p, to, 0.8);
+                    if (frost.add(p)) freeze(p, 30, "寒霜疊滿，全身結冰");
+                }
+            }
+        });
     }
 
     /** 撲擊的落點：不超出鎖鏈長度、離牆夠遠（身體很長，頭不能插進牆裡）、不落在巨岩上。 */
