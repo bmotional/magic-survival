@@ -888,7 +888,7 @@ public final class StoryService implements Listener {
         g.teleport(look);
         r.w.playSound(g.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 0.8f, 1.2f);
         // 跟首領同一套預警（12/13）：紅色圓盤、填色長滿＝砸下，畫面上方顯示招式名
-        Warn.disc(plugin, Warn.Kind.BOSS_DMG, r.slamAt, 3.0, 30);
+        Warn.removeLater(plugin, Warn.disc(plugin, Warn.Kind.BOSS_DMG, r.slamAt, 3.0, 30), 30);   // 砸下時收掉
         Warn.say(plugin, java.util.List.of(p), Warn.Kind.BOSS_DMG, "重砸", 30, p);
     }
 
