@@ -87,7 +87,6 @@ final class ElementSkills {
         Location at = c.aim(p, 25);
         double r = (2.5 + d.rangeBonus()) * am;
         World w = at.getWorld();
-        Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 10);
         w.playSound(at, Sound.BLOCK_GLASS_PLACE, 1f, 0.6f);
         w.playSound(at, Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.8f);
         // 實體外觀：冰霜環＋地面結霜（大小＝範圍）；被凍住的敵人四周立起冰晶柱圍成牢籠
@@ -156,7 +155,6 @@ final class ElementSkills {
                 w.spawnParticle(Particle.ELECTRIC_SPARK, at.clone().add(0, 1, 0), 10, 0.5, 0.8, 0.5, 0.2);
                 for (LivingEntity e : c.targets(at, hitR)) {
                     c.strike(p, d, e, coef, false, "lightning");
-                    Juice.hitstop(plugin, e, 2);
                 }
             }
         }.runTaskTimer(plugin, 0L, 8L);
@@ -186,10 +184,10 @@ final class ElementSkills {
                     if (!hit.add(e.getUniqueId())) continue;
                     c.strike(p, d, e, coef, false, "earth");
                     SkillFx.debris(plugin, e.getLocation(), 1.4, 3);
-                    Juice.hitstop(plugin, e, 3);
-                    Juice.shake(plugin, p, 0.4);
                     w.playSound(e.getLocation(), Sound.BLOCK_STONE_BREAK, 0.8f, 0.7f);
                     if (dmg().bossTier(e) == null) e.setVelocity(e.getVelocity().add(dir.clone().multiply(0.9).setY(0.35)));
+                    Juice.hitstop(plugin, e, 3);                       // 先套擊退，停 3 tick 後才飛出去
+                    Juice.recoil(plugin, p, 0.3);                      // 撞到的反作用力：自己被頂回來一點
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
@@ -203,7 +201,6 @@ final class ElementSkills {
         double r = (3.6 + d.rangeBonus()) * am;
         World w = at.getWorld();
         w.playSound(at, Sound.ENTITY_SPLASH_POTION_BREAK, 1f, 0.6f);
-        Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 160);
         FogFx.poisonCloud(plugin, at, r, 160);                       // 材質包毒霧（取代藥水漩渦粒子）
         new BukkitRunnable() {
             int t = 0;
@@ -226,7 +223,6 @@ final class ElementSkills {
         Location at = c.aim(p, 25);
         double r = (3.2 + d.rangeBonus()) * am;
         World w = at.getWorld();
-        Markers.removeLater(plugin, Markers.disc(plugin, at, 2 * r, null), 10);
         w.playSound(at, Sound.BLOCK_LAVA_EXTINGUISH, 0.8f, 1.4f);
         w.spawnParticle(Particle.BLOCK, at.clone().add(0, 0.5, 0), 40, r * 0.4, 0.4, r * 0.4, Material.SLIME_BLOCK.createBlockData());
         FogFx.poisonBurst(plugin, at, r, true);

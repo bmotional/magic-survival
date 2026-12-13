@@ -192,6 +192,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
         story.onJoin(p);
         d = data.get(p);
         MagicCircle.dedupe(p);
+        com.magicsurvival.core.Juice.clearBoost(p);       // 位移技能加速中下線的殘留
         sidebar.create(p);
         stats.sync(p, d);
         death.onJoin(p);

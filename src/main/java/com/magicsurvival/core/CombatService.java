@@ -406,6 +406,12 @@ public class CombatService {
         int total = Math.max(1, (int) Math.round(windup * 20));
         Location from = p.getLocation().clone();
         p.getWorld().playSound(from, Sound.BLOCK_BEACON_POWER_SELECT, 0.4f, 1.8f);
+        // 前搖緩速（12/13 使用者：位移技能以外，施法前搖要慢下來）：前搖越長越慢，但不會停住；放出去那一刻剛好結束，視野回彈
+        if (plugin.getConfig().getBoolean("fx.windup-slow", true)) {
+            int amp = total <= 8 ? 0 : total <= 12 ? 1 : 2;
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, total, amp, false, false, false));
+        }
+        final String chargeEl = def.element();
         new BukkitRunnable() {
             int t = 0;
 
@@ -438,10 +444,45 @@ public class CombatService {
                 }
                 int bars = 10, on = bars * t / total;
                 p.sendActionBar(Component.text("施放中 " + "█".repeat(on) + "░".repeat(bars - on), NamedTextColor.GOLD));
-                p.getWorld().spawnParticle(Particle.ENCHANT, p.getLocation().add(0, 1, 0), 3, 0.4, 0.5, 0.4, 0.3);
+                charge(p, chargeEl, (double) t / total, t);
             }
         }.runTaskTimer(plugin, 1L, 1L);
         return true;
+    }
+
+    /**
+     * 前搖的蓄力感：元素粒子從身邊往手心收攏（半徑隨進度縮小），每 3 tick 一聲蓄力音，音高越來越高。
+     */
+    private void charge(Player p, String el, double prog, int t) {
+        World w = p.getWorld();
+        Location eye = p.getEyeLocation();
+        Vector dir = eye.getDirection();
+        Vector right = dir.clone().crossProduct(new Vector(0, 1, 0));
+        if (right.lengthSquared() < 1e-4) right = new Vector(1, 0, 0);
+        right.normalize();
+        Location hand = eye.clone().add(dir.clone().multiply(0.7)).add(right.clone().multiply(0.3)).add(0, -0.35, 0);
+        Particle tp = trailOf(el);
+        double rad = 0.25 + 1.1 * (1 - prog);
+        for (int k = 0; k < 3; k++) {
+            double a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2;
+            Location at = hand.clone().add(Math.cos(a) * Math.cos(b) * rad, Math.sin(b) * rad, Math.sin(a) * Math.cos(b) * rad);
+            trail(w, tp, at, 1, 0, 0);
+        }
+        if (t % 3 == 1) w.playSound(hand, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, SoundCategory.PLAYERS, 0.35f, (float) (0.6 + 1.1 * prog));
+    }
+
+    /** 放招的後座力（0～1）。位移技能自己會動，只揮手；輕的投射物只揮手加一點點。 */
+    private static double recoilOf(String id) {
+        return switch (id) {
+            case "fireball", "ice_shard", "rock_shot", "venom_bolt" -> 0.15;
+            case "toxic_cloud", "corrosion", "summon_imp", "summon_wolf", "summon_spider", "summon_stormbird" -> 0.2;
+            case "ember_pillar", "plague", "ice_prison", "blizzard", "lightning_strike" -> 0.3;
+            case "frost_nova", "chain_lightning", "sandstorm", "detonate", "summon_golem" -> 0.4;
+            case "blast", "earth_spike" -> 0.45;
+            case "hurricane", "meteor_shower", "thunderstorm" -> 0.55;
+            case "meteor" -> 0.75;
+            default -> 0.0;                                     // 位移技能、號令
+        };
     }
 
     /** 魔力消耗：基礎 × 天賦折扣 × 輔助 × 元素（同主修 ×0.9，跨元素 ×1.1）。 */
@@ -505,6 +546,15 @@ public class CombatService {
         }
         double coef = def.coef() * Skills.levelMult(lv) * m.dmg();
         double am = m.area();
+        // 放出去的那一下：每招都有出手聲（輕的短促、重的低沉），再加後座力
+        double rc = recoilOf(def.id());
+        if (rc > 0) {
+            Location eye = p.getEyeLocation();
+            p.getWorld().playSound(eye, Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.PLAYERS, (float) (0.25 + 0.4 * rc), (float) (1.5 - 0.8 * rc));
+            if (!def.id().equals("fireball") && !def.id().equals("ice_shard") && !def.id().equals("rock_shot") && !def.id().equals("venom_bolt"))
+                p.getWorld().playSound(eye, shotSound(def.element()), SoundCategory.PLAYERS, (float) (0.3 + 0.3 * rc), (float) (1.2 - 0.5 * rc));
+        }
+        Juice.recoil(plugin, p, rc);
         switch (def.id()) {
             case "ember_pillar" -> pillar(p, d, coef, am);
             case "blast" -> blast(p, d, coef, am);
@@ -680,8 +730,7 @@ public class CombatService {
     private void pillar(Player p, PlayerData d, double coef, double am) {
         Location c = aim(p, 25);
         double r = (2.5 + d.rangeBonus()) * am;
-        ItemDisplay warn = Markers.disc(plugin, c, 2 * r, null);
-        Markers.removeLater(plugin, warn, 18);
+        SkillFx.omen(plugin, "fire", c, r, 16);                    // 預兆：地面焦痕長滿＝火柱冒出
         new BukkitRunnable() {
             int t = 0;
 
@@ -701,7 +750,7 @@ public class CombatService {
                 SkillFx.ring(plugin, c, r, 3);
                 SkillFx.flash(plugin, c.clone().add(0, 1.2, 0), r * 1.6);
                 SkillFx.scorch(plugin, c, r, 80);
-                Juice.shake(plugin, c, 10, 0.9);
+                Juice.groundJolt(plugin, c, r + 4, 0.7);
                 for (double h = 0.5; h < 6; h += 1.5) {
                     w.spawnParticle(Particle.FLAME, c.getX(), c.getY() + h, c.getZ(), 4, r * 0.3, 0.2, r * 0.3, 0.05);
                     w.spawnParticle(Particle.LAVA, c.getX(), c.getY() + h, c.getZ(), 1, r * 0.3, 0.1, r * 0.3, 0);
@@ -710,7 +759,6 @@ public class CombatService {
                 w.playSound(c, Sound.ITEM_FIRECHARGE_USE, 1f, 0.6f);
                 for (LivingEntity e : targets(c, r)) {
                     strike(p, d, e, coef, true);
-                    Juice.hitstop(plugin, e, 3);
                 }
                 cancel();
             }
@@ -727,7 +775,7 @@ public class CombatService {
         SkillFx.ring(plugin, c, r, 4);
         SkillFx.scorch(plugin, c, r, 60);
         SkillFx.debris(plugin, c, r, 5);
-        Juice.shake(plugin, c, 8, 0.5);
+        Juice.groundJolt(plugin, c, r + 3, 0.45, p);          // 自己在爆心不被震（施放者的手感是後座力）
         new BukkitRunnable() {
             int t = 1;
 
@@ -752,7 +800,7 @@ public class CombatService {
         double r = (5 + d.rangeBonus()) * am;
         double edgeCoef = centerCoef / 3.0;        // 設計書：落點中心 1200%、擴散區 400%
         World w = c.getWorld();
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 32);
+        SkillFx.omen(plugin, "fire", c, r, 30);
         // 實體隕石：從施放者背後的高空斜斜落下（觀眾看得到它從哪裡來、往哪裡去）
         Vector back = c.toVector().subtract(p.getLocation().toVector()).setY(0);
         if (back.lengthSquared() < 1e-4) back = flat(p);
@@ -779,7 +827,7 @@ public class CombatService {
                 SkillFx.ring(plugin, c, r, 5);
                 SkillFx.scorch(plugin, c, r, 100);
                 SkillFx.debris(plugin, c, r, 12);
-                Juice.shake(plugin, c, 20, 1.6);
+                Juice.groundJolt(plugin, c, 18, 1.4);
                 w.spawnParticle(Particle.EXPLOSION_EMITTER, c, 1);
                 w.spawnParticle(Particle.FLAME, c, 40, r * 0.4, 0.5, r * 0.4, 0.08);
                 w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.6f);
@@ -809,7 +857,7 @@ public class CombatService {
                 double a = rng.nextDouble() * 2 * Math.PI;
                 double rad = Math.sqrt(rng.nextDouble()) * r;
                 Location pt = c.clone().add(Math.cos(a) * rad, 0, Math.sin(a) * rad);
-                Markers.removeLater(plugin, Markers.disc(plugin, pt, 2 * hitR, null), 10);
+                SkillFx.omen(plugin, "fire", pt, hitR, 9);
                 double ta = rng.nextDouble() * 2 * Math.PI;
                 SkillFx.meteor(plugin, pt.clone().add(Math.cos(ta) * 3, 9, Math.sin(ta) * 3), pt.clone().add(0, 0.4, 0), 8, 0.6);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -817,7 +865,7 @@ public class CombatService {
                     SkillFx.ring(plugin, pt, hitR, 3);
                     SkillFx.scorch(plugin, pt, hitR, 60);
                     SkillFx.debris(plugin, pt, hitR, 3);
-                    Juice.shake(plugin, pt, 12, 0.35);
+                    Juice.groundJolt(plugin, pt, 8, 0.35);
                     w.spawnParticle(Particle.FLAME, pt, 12, hitR * 0.4, 0.3, hitR * 0.4, 0.05);
                     w.playSound(pt, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.0f);
                     for (LivingEntity e : targets(pt, hitR)) strike(p, d, e, coef, false);
@@ -878,7 +926,7 @@ public class CombatService {
             Location at = c.clone().add(Math.cos(a) * r * 0.88, 0, Math.sin(a) * r * 0.88);
             Bukkit.getScheduler().runTaskLater(plugin, () -> SkillFx.spike(plugin, "ice", at, 0.8, 1.3 + Math.random() * 0.6, 12), 4L);
         }
-        Juice.shake(plugin, c, 8, 0.4);
+        Juice.groundJolt(plugin, c, r + 3, 0.4, p);
         new BukkitRunnable() {
             int t = 1;
 
@@ -895,7 +943,6 @@ public class CombatService {
         for (LivingEntity e : targets(c, r)) {
             strike(p, d, e, coef, false, "ice");
             chill(e, 60);
-            Juice.hitstop(plugin, e, 2);
         }
     }
 
@@ -905,8 +952,6 @@ public class CombatService {
         double r = (4 + d.rangeBonus()) * am;
         World w = c.getWorld();
         w.playSound(c, Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.7f);
-        ItemDisplay ring = Markers.disc(plugin, c, 2 * r, null);
-        Markers.removeLater(plugin, ring, 62);
         // 實體外觀：範圍上空一片雪雲、地面積雪（大小＝範圍）
         SkillFx.cloud(plugin, "ice", c, r, 6.5, 64);
         SkillFx.mark(plugin, "ice", c, r, 66);
@@ -941,7 +986,7 @@ public class CombatService {
         SkillFx.flash(plugin, "lightning", c.clone().add(0, 1, 0), 3.5);
         SkillFx.ring(plugin, "lightning", c, hr, 2);
         SkillFx.mark(plugin, "lightning", c, hr, 60);
-        Juice.shake(plugin, c, 8, 0.35);
+        Juice.groundJolt(plugin, c, 8, 0.4);
         w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1, 0), 12, 0.4, 0.8, 0.4, 0.2);
         for (LivingEntity e : targets(c, hr)) {
             strike(p, d, e, coef, false, "lightning");
@@ -969,7 +1014,6 @@ public class CombatService {
         Location hand = eye.clone().add(eye.getDirection().multiply(0.8)).add(0, -0.3, 0);
         SkillFx.flash(plugin, "lightning", hand, 1.2);
         if (first == null) return;
-        Juice.shake(plugin, p, 0.4);
         final LivingEntity start = first;
         final int jumps = 4 + extraJumps;
         new BukkitRunnable() {
@@ -1035,7 +1079,8 @@ public class CombatService {
         SkillFx.flash(plugin, "lightning", start.clone().add(0, 1, 0), 1.4);
         w.playSound(start, Sound.ENTITY_BREEZE_JUMP, SoundCategory.PLAYERS, 1f, 1.2f);
         w.playSound(start, Sound.ITEM_TRIDENT_RIPTIDE_1, SoundCategory.PLAYERS, 0.7f, 1.5f);
-        p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED, steps + 6, 3, false, false, false));
+        // 12/13 使用者：不要晃自己的鏡頭。改成衝出去時移速（視野）拉高，到了之後 1.5 秒內快速遞減
+        Juice.boost(plugin, p, 1.0, steps + 2, 30);
         d.invulnUntilMs = Math.max(d.invulnUntilMs, System.currentTimeMillis() + 500);
         new BukkitRunnable() {
             int t = 0;
@@ -1061,7 +1106,6 @@ public class CombatService {
                 SkillFx.ring(plugin, "wind", at, 3.0, 3);
                 w.playSound(at, Sound.ENTITY_BREEZE_WIND_BURST, SoundCategory.PLAYERS, 0.9f, 1.3f);
                 w.spawnParticle(Particle.GUST, at.clone().add(0, 0.6, 0), 1, 0, 0, 0, 0);
-                Juice.shake(plugin, p, 0.3);
                 for (LivingEntity e : targets(at, 3.0)) {
                     if (dmg().bossTier(e) != null) continue;
                     Vector out = e.getLocation().toVector().subtract(at.toVector()).setY(0);
@@ -1081,7 +1125,6 @@ public class CombatService {
         World w = c.getWorld();
         w.playSound(c, Sound.ENTITY_BREEZE_WIND_BURST, SoundCategory.PLAYERS, 1f, 0.6f);
         w.playSound(c, Sound.ITEM_ELYTRA_FLYING, SoundCategory.PLAYERS, 0.8f, 0.7f);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
         // 實體外觀：外層寬漏斗慢轉、內層窄漏斗反向快轉（外層寬＝範圍直徑），開場一圈風環
         SkillFx.twister(plugin, "wind", c, r, 8, 62, 0.35f);
         SkillFx.twister(plugin, "wind", c, r * 0.5, 9.5, 62, -0.7f);
@@ -1125,10 +1168,9 @@ public class CombatService {
                     w.playSound(c, Sound.ENTITY_BREEZE_WIND_BURST, SoundCategory.PLAYERS, 1.2f, 0.8f);
                     w.playSound(c, Sound.ENTITY_WIND_CHARGE_WIND_BURST, SoundCategory.PLAYERS, 1f, 0.6f);
                     w.spawnParticle(Particle.GUST_EMITTER_LARGE, c.clone().add(0, 1, 0), 1, 0, 0, 0, 0);
-                    Juice.shake(plugin, c, r + 6, 0.55);
+                    Juice.groundJolt(plugin, c, r + 5, 0.6);
                     for (LivingEntity e : targets(c, r * 1.15)) {
                         strike(p, d, e, coef / 3, false, "lightning", "wind");
-                        Juice.hitstop(plugin, e, 2);
                         if (dmg().bossTier(e) != null) continue;
                         Vector out = e.getLocation().toVector().subtract(c.toVector()).setY(0);
                         if (out.lengthSquared() < 0.01) out = new Vector(1, 0, 0);
@@ -1146,7 +1188,7 @@ public class CombatService {
     private void spike(Player p, PlayerData d, double coef, double am) {
         Location c = aim(p, 25);
         double r = (2.5 + d.rangeBonus()) * am;
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 14);
+        SkillFx.omen(plugin, "earth", c, r, 10);                   // 預兆：裂地長滿＝石刺竄出
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
             World w = c.getWorld();
@@ -1160,7 +1202,7 @@ public class CombatService {
             SkillFx.ring(plugin, "earth", c, r, 3);
             SkillFx.mark(plugin, "earth", c, r, 70);
             SkillFx.debris(plugin, c, r, 5);
-            Juice.shake(plugin, c, 10, 0.6);
+            Juice.groundJolt(plugin, c, r + 6, 0.8);
             w.playSound(c, Sound.BLOCK_STONE_BREAK, 1f, 0.6f);
             w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.4f, 1.6f);
             for (LivingEntity e : targets(c, r)) {
@@ -1177,7 +1219,6 @@ public class CombatService {
         double r = (4.5 + d.rangeBonus()) * am;
         World w = c.getWorld();
         w.playSound(c, Sound.ITEM_ELYTRA_FLYING, 1f, 0.6f);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
         // 實體外觀：自己周圍一支沙塵旋風（寬＝範圍直徑），開場一圈沙環
         SkillFx.twister(plugin, "earth", c, r, 5.5, 62);
         SkillFx.ring(plugin, "earth", c, r, 4);
@@ -1222,7 +1263,6 @@ public class CombatService {
             }, Math.max(1, delay));
             n++;
         }
-        if (n > 0) Juice.shake(plugin, p, 0.6);
     }
 
     public void forget(Player p) {

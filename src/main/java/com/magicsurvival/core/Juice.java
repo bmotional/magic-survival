@@ -4,9 +4,17 @@ import com.magicsurvival.MagicSurvivalPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -18,63 +26,132 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 打擊手感（2026-12-13【草稿】，技能手感改版）：畫面震動、頓幀、命中音效。
+ * 打擊手感（2026-12-13【草稿】，技能手感第三輪）。
  *
- * 畫面震動：用「受傷時鏡頭歪一下」的動畫（不轉玩家的視角、不鎖滑鼠），強的招連續晃 2～3 下，往爆炸那一側歪。
- * （12/13 實測：舊版用轉視角做震動，會讓視角像被鎖住，已改掉。）
- * 頓幀：命中的一般怪物定住幾個 tick，讓「打中」那一下看得清楚（首領與玩家不定）。
+ * 12/13 使用者：「受傷式」的鏡頭歪斜像被怪打，第一人稱不要沒有原因的震動。所以不再晃鏡頭，改成：
+ * 後座力 recoil：放招那一下，施放者揮手、身體被往後推一點（重招推多一點），前搖的緩速在放出時解除，視野回彈。
+ * 地面震盪 groundJolt：招式砸到地面時，落點噴出真實地面的碎屑；站在附近地上的玩家與小怪依距離被往上震一下、
+ * 腳下揚起碎屑、聽到一聲悶響（越近越強，太遠沒感覺，人在空中不受影響）。
+ * 頓幀 hitstop：只用在單發重擊；同一隻怪 1 秒內只停一次；停 2～4 tick 後才把擊退放出去。
  * 命中音效：每個元素一種「打到了」的聲音，疊在怪物受傷聲上，每段傷害都響，聽得出段數。
- * config.yml 的 fx.shake、fx.hitstop、fx.hit-sound 可整個關掉。
+ * config.yml 的 fx.recoil、fx.ground-jolt、fx.hitstop、fx.hit-sound 可整個關掉。
  */
 public final class Juice {
     private Juice() {}
 
-    /** 正在震的玩家：最後一次晃動的 tick（同時被好幾個爆炸震到時不疊加）。 */
-    private static final Map<UUID, Integer> SHAKE_UNTIL = new HashMap<>();
+    /** 每位玩家最後一次被地面震盪的 tick（好幾個爆炸同時落地時不疊加）。 */
+    private static final Map<UUID, Integer> LAST_JOLT = new HashMap<>();
     /** 每隻怪最後一次播命中音效的 tick（同一 tick 多段只響一次）。 */
     private static final Map<UUID, Integer> LAST_HIT_SOUND = new HashMap<>();
+    /** 每隻怪最後一次頓幀的 tick（1 秒內只停一次，避免多段招把怪一直卡住）。 */
+    private static final Map<UUID, Integer> LAST_HITSTOP = new HashMap<>();
 
     /**
-     * 以 center 為中心震動 radius 格內的玩家。strength：輕 0.5 以下晃 1 下、中 0.9 晃 2 下、重 1.6 晃 3 下。
+     * 後座力：weight 0～1（輕招 0.15、一般 0.3～0.45、重招 0.6～0.8）。一定會揮手；0.15 以上把人往視線反方向推。
      */
-    public static void shake(MagicSurvivalPlugin plugin, Location center, double radius, double strength) {
-        if (!plugin.getConfig().getBoolean("fx.shake", true) || center.getWorld() == null) return;
-        for (Player p : center.getWorld().getPlayers()) {
-            if (p.getGameMode() == GameMode.SPECTATOR) continue;
+    public static void recoil(MagicSurvivalPlugin plugin, Player p, double weight) {
+        p.swingMainHand();
+        if (!plugin.getConfig().getBoolean("fx.recoil", true) || weight < 0.15) return;
+        Vector back = p.getLocation().getDirection().setY(0);
+        if (back.lengthSquared() < 1e-4) return;
+        double w = Math.min(1.2, weight);
+        back.normalize().multiply(-(0.06 + 0.32 * w));
+        Vector v = p.getVelocity();
+        double y = p.isOnGround() ? Math.max(v.getY(), 0.04 * w) : v.getY();
+        p.setVelocity(new Vector(v.getX() + back.getX(), y, v.getZ() + back.getZ()));
+        if (w >= 0.4) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, SoundCategory.PLAYERS, (float) (0.2 + 0.4 * w), 0.6f);
+    }
+
+    /**
+     * 地面震盪：招式砸在 center，radius 格內站在地上的玩家與小怪被往上震一下。strength：輕 0.35、中 0.6～0.8、重 1.4。
+     */
+    public static void groundJolt(MagicSurvivalPlugin plugin, Location center, double radius, double strength) {
+        groundJolt(plugin, center, radius, strength, null);
+    }
+
+    /** 同上，except（通常是站在爆心的施放者）不被震。 */
+    public static void groundJolt(MagicSurvivalPlugin plugin, Location center, double radius, double strength, Player except) {
+        World w = center.getWorld();
+        if (w == null || !plugin.getConfig().getBoolean("fx.ground-jolt", true)) return;
+        BlockData ground = groundUnder(center);
+        int n = (int) Math.min(70, 10 + strength * 30);
+        w.spawnParticle(Particle.BLOCK, center.clone().add(0, 0.2, 0), n, radius * 0.22, 0.15, radius * 0.22, 0.2, ground);
+        if (strength >= 0.6) w.spawnParticle(Particle.POOF, center.clone().add(0, 0.3, 0), (int) (6 + strength * 8), radius * 0.3, 0.1, radius * 0.3, 0.04);
+        int now = Bukkit.getCurrentTick();
+        for (Player p : w.getPlayers()) {
+            if (p == except || p.getGameMode() == GameMode.SPECTATOR || p.isFlying() || !p.isOnGround()) continue;
             double d = p.getLocation().distance(center);
             if (d > radius) continue;
-            double s = strength * (1.0 - 0.7 * d / radius);
-            shake(plugin, p, s, yawFrom(p, center));
+            double s = strength * (1.0 - d / radius);
+            if (s < 0.12) continue;
+            Integer last = LAST_JOLT.get(p.getUniqueId());
+            if (last != null && now - last < 6) continue;
+            LAST_JOLT.put(p.getUniqueId(), now);
+            Location feet = p.getLocation();
+            w.spawnParticle(Particle.BLOCK, feet.clone().add(0, 0.1, 0), (int) (4 + s * 10), 0.4, 0.05, 0.4, 0.15, groundUnder(feet));
+            Vector v = p.getVelocity();
+            p.setVelocity(new Vector(v.getX(), Math.max(v.getY(), Math.min(0.28, 0.08 + 0.18 * Math.min(s, 1.2))), v.getZ()));
+            p.playSound(feet, Sound.BLOCK_DEEPSLATE_BREAK, SoundCategory.PLAYERS, (float) Math.min(1.0, 0.25 + 0.5 * s), 0.5f);
+        }
+        if (LAST_JOLT.size() > 200) LAST_JOLT.entrySet().removeIf(en -> now - en.getValue() > 40);
+        // 範圍內沒被打到的小怪也會被震得跳一下（被打到的會吃頓幀，這一跳會被頓幀吃掉）
+        for (org.bukkit.entity.Entity e : w.getNearbyEntities(center, radius * 0.7, 2.5, radius * 0.7)) {
+            if (!(e instanceof LivingEntity le) || e instanceof Player || !le.isOnGround()) continue;
+            if (e instanceof org.bukkit.entity.ArmorStand) continue;
+            if (plugin.damage() != null && plugin.damage().bossTier(le) != null) continue;
+            double d = e.getLocation().distance(center);
+            double s = strength * (1.0 - d / radius);
+            if (s < 0.2) continue;
+            Vector v = le.getVelocity();
+            le.setVelocity(new Vector(v.getX(), Math.max(v.getY(), Math.min(0.3, 0.1 + 0.2 * s)), v.getZ()));
         }
     }
 
-    /** 只震一位玩家（方向隨機）。 */
-    public static void shake(MagicSurvivalPlugin plugin, Player p, double strength) {
-        shake(plugin, p, strength, (float) (Math.random() * 360));
-    }
-
-    private static void shake(MagicSurvivalPlugin plugin, Player p, double strength, float yaw) {
-        if (!plugin.getConfig().getBoolean("fx.shake", true) || strength < 0.15) return;
-        int times = strength < 0.45 ? 1 : strength < 1.1 ? 2 : 3;
-        int now = Bukkit.getCurrentTick();
-        Integer busy = SHAKE_UNTIL.get(p.getUniqueId());
-        if (busy != null && busy >= now) return;
-        SHAKE_UNTIL.put(p.getUniqueId(), now + (times - 1) * 3 + 2);
-        for (int i = 0; i < times; i++) {
-            final float y = yaw + (i % 2 == 0 ? 0 : 180);       // 左右交替歪，像被震了好幾下
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (p.isOnline() && !p.isDead()) p.sendHurtAnimation(y);
-            }, Math.max(0, i * 3L));
+    /** 落點底下的真實方塊（往下找 4 格；找不到就用泥土）。 */
+    private static BlockData groundUnder(Location at) {
+        Block b = at.getBlock();
+        for (int i = 0; i < 5; i++) {
+            if (b.getType().isSolid()) return b.getBlockData();
+            b = b.getRelative(BlockFace.DOWN);
         }
+        return Material.DIRT.createBlockData();
     }
 
-    /** 爆炸點相對玩家面向的方位（受傷動畫往那一側歪）。 */
-    private static float yawFrom(Player p, Location center) {
-        Location me = p.getLocation();
-        double dx = center.getX() - me.getX(), dz = center.getZ() - me.getZ();
-        if (dx * dx + dz * dz < 0.01) return (float) (Math.random() * 360);
-        double world = Math.toDegrees(Math.atan2(-dx, dz));
-        return (float) (world - me.getYaw());
+    private static final NamespacedKey BOOST_KEY = new NamespacedKey("magicsurvival", "skill_boost");
+
+    /**
+     * 位移技能的速度加成（也讓視野跟著拉寬）：先維持 hold tick 的 peak，再用 decay tick 快速遞減到 0。
+     * 用移速屬性做，不用藥水，這樣不會蓋掉玩家身上其他的速度效果。
+     */
+    public static void boost(MagicSurvivalPlugin plugin, Player p, double peak, int hold, int decay) {
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline() || p.isDead() || t > hold + decay) {
+                    clearBoost(p);
+                    cancel();
+                    return;
+                }
+                double k = t <= hold ? 1.0 : 1.0 - (double) (t - hold) / decay;
+                setBoost(p, peak * k * k);
+                t++;
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private static void setBoost(Player p, double amount) {
+        var attr = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (attr == null) return;
+        if (attr.getModifier(BOOST_KEY) != null) attr.removeModifier(BOOST_KEY);
+        if (amount > 0.01) attr.addModifier(new AttributeModifier(BOOST_KEY, amount, AttributeModifier.Operation.ADD_SCALAR));
+    }
+
+    /** 拿掉位移加成（下線、重進時清掉殘留）。 */
+    public static void clearBoost(Player p) {
+        var attr = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (attr != null && attr.getModifier(BOOST_KEY) != null) attr.removeModifier(BOOST_KEY);
     }
 
     /**
@@ -123,15 +200,30 @@ public final class Juice {
             case "summon" -> w.playSound(at, Sound.ENTITY_EVOKER_FANGS_ATTACK, SoundCategory.PLAYERS, 0.35f, 1.5f * j);
             default -> w.playSound(at, Sound.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.PLAYERS, 0.5f, j);
         }
+        HitMaterial.play(plugin, e, at, j, crit);             // 第 4 層：身體材質聲（同一刻）
         if (crit) w.playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, SoundCategory.PLAYERS, 0.8f, 0.85f * j);
     }
 
-    /** 頓幀：一般怪物定住 ticks 個 tick（首領、玩家不定）。 */
+    /**
+     * 頓幀：一般怪物停 ticks 個 tick，之後才被擊退（首領、玩家不停）。只給單發重擊用；同一隻怪 1 秒內只停一次。
+     * 要在套完擊退之後呼叫：這裡先把速度收起來，停完再還給牠。
+     */
     public static void hitstop(MagicSurvivalPlugin plugin, LivingEntity e, int ticks) {
         if (!plugin.getConfig().getBoolean("fx.hitstop", true)) return;
         if (e instanceof Player || !e.isValid()) return;
         if (plugin.damage() != null && plugin.damage().bossTier(e) != null) return;
+        int now = Bukkit.getCurrentTick();
+        Integer last = LAST_HITSTOP.get(e.getUniqueId());
+        if (last != null && now - last < 20) return;
+        LAST_HITSTOP.put(e.getUniqueId(), now);
+        if (LAST_HITSTOP.size() > 2000) LAST_HITSTOP.entrySet().removeIf(en -> now - en.getValue() > 40);
+        Vector held = e.getVelocity().clone();
         e.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, 9, false, false, false));
-        e.setVelocity(new Vector(0, Math.min(0, e.getVelocity().getY()), 0));
+        e.setVelocity(new Vector(0, Math.min(0, held.getY()), 0));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!e.isValid()) return;
+            Vector v = e.getVelocity();
+            e.setVelocity(new Vector(v.getX() + held.getX(), Math.max(v.getY(), held.getY()), v.getZ() + held.getZ()));
+        }, ticks);
     }
 }

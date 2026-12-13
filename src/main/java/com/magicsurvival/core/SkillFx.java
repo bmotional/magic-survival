@@ -89,6 +89,19 @@ public final class SkillFx {
         later(plugin, life, () -> kill(d));
     }
 
+    /** 預兆（延遲才落下的招）：淡淡的元素痕跡從中心長到整個範圍，ticks 後剛好長滿、消失（落下時由命中特效接手）。
+     *  12/13 使用者：白色範圍只在拿著寶石時出現，放出去後要用技能自己的樣子看範圍。 */
+    public static void omen(MagicSurvivalPlugin plugin, String el, Location center, double radius, int ticks) {
+        if (LIVE.size() >= CAP) return;
+        float spin = RNG.nextFloat() * 6.28f;
+        Location at = ground(center, 0.03);
+        String part = el.equals("fire") ? "scorch" : "mark";
+        ItemDisplay d = item(at, model(el, part + "3"), Display.Billboard.FIXED, flatTf(radius * 0.3, spin));
+        later(plugin, 1, () -> flat(d, radius * 2.3, spin + 0.4f, Math.max(2, ticks - 3)));
+        later(plugin, Math.max(2, ticks * 2 / 3), () -> setModel(d, model(el, part + "2")));
+        later(plugin, ticks + 1, () -> kill(d));
+    }
+
     /** 火柱：從地面竄起（寬＝範圍直徑），維持 hold tick 後變細、消失。 */
     public static void column(MagicSurvivalPlugin plugin, Location center, double radius, double height, int hold) {
         if (LIVE.size() >= CAP + 30) return;
