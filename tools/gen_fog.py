@@ -15,9 +15,9 @@ from PIL import Image
 HERE = os.path.dirname(__file__)
 OUT = os.path.join(HERE, "..", "resourcepack", "assets", "magicsurvival")
 
-SHADOW = np.array([24, 52, 12], np.float32)
-BASE = np.array([72, 138, 30], np.float32)
-LIGHT = np.array([178, 226, 88], np.float32)
+SHADOW = np.array([44, 74, 18], np.float32)
+BASE = np.array([126, 182, 38], np.float32)
+LIGHT = np.array([214, 240, 112], np.float32)
 FADES = (1.0, 0.62, 0.30)
 
 
