@@ -588,7 +588,9 @@ public final class WildService implements Listener {
         }
         attachModel(le, d);
         NamedTextColor tc = d.tier() == Tier.RARE ? NamedTextColor.GOLD : d.tier() == Tier.BLUE ? NamedTextColor.AQUA : NamedTextColor.WHITE;
-        Component name = Component.text((d.element().isEmpty() ? "" : "【" + Elements.name(d.element()) + "】") + d.name(), tc);
+        // 屬性字用屬性顏色、名字用階級顏色（白／藍／金），畫面上方血條不再另外補一次屬性
+        Component name = d.element().isEmpty() ? Component.text(d.name(), tc)
+                : Component.text("【" + Elements.name(d.element()) + "】", Elements.color(d.element())).append(Component.text(d.name(), tc));
         le.customName(name);
         le.setCustomNameVisible(d.tier() != Tier.RARE);     // 稀有怪只有近距離才顯示名字
         Live lv = new Live();

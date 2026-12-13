@@ -98,7 +98,9 @@ public final class TargetBarService {
         double hp = Math.max(0, t.getHealth());
         String el = plugin.damage().elementOf(t);
         Component name = t.customName() != null ? t.customName() : t.name();
-        Component title = name.append(Component.text(el.isEmpty() ? "" : "【" + Elements.name(el) + "】", Elements.color(el)))
+        String tag = el.isEmpty() ? "" : "【" + Elements.name(el) + "】";
+        boolean named = !tag.isEmpty() && net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(name).contains(tag);
+        Component title = name.append(Component.text(named ? "" : tag, Elements.color(el)))
                 .append(Component.text("　" + (int) Math.ceil(hp) + " / " + (int) Math.ceil(max), NamedTextColor.WHITE));
         e.bar.name(title);
         e.bar.progress((float) Math.max(0, Math.min(1, hp / max)));

@@ -564,6 +564,17 @@ B["scorchscorpion"] = dict(
             "glow": ((255, 226, 120), "plain"), "eye": ((255, 200, 60), "plain")},
     pivots=_v, parts=_p)
 
+# 沼澤毒蠍：同一副蠍子骨架，紫褐甲殼、背上青苔、綠色毒囊與尾刺（取代舊的蟾蜍改色版）
+_p, _v = scorpion()
+_p += [
+    C("body_moss1", (6, 11.2, 6), (4, 0.8, 3), "moss"), C("body_moss2", (10.4, 11.2, 11), (3.4, 0.8, 3.4), "moss"),
+    C("body_moss3", (7.4, 11, 14.6), (2.6, 0.8, 2), "moss"), C("tail_drip", (8, 18.6, 9.4), (0.8, 1.6, 0.8), "glow"),
+]
+B["marshscorpion"] = dict(
+    colors={"shell": ((86, 70, 104), "stone"), "shell2": ((118, 100, 138), "stone"), "lava": ((120, 200, 70), "metal"),
+            "glow": ((190, 255, 110), "plain"), "eye": ((255, 150, 120), "plain"), "moss": ((88, 132, 64), "fur")},
+    pivots=_v, parts=_p)
+
 # ============================================================ 熊骨架（雪鬃獸、冰甲熊王）
 def bear(extra):
     p, v = quad(22, 12, 14, 10, 5, dict(leg="fur_dark", foot="claw_dark", body="fur"))
