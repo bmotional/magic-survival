@@ -273,7 +273,7 @@ final class WildAbilities {
         lv.busy = true;
         boolean charged = k.getLocation().getY() >= nearest.getLocation().getY() + 1.5;
         Vector dir = flat(nearest.getLocation().toVector().subtract(k.getLocation().toVector()));
-        face(k, dir);
+        face(k, dir, 34);           // 預警 16 + 衝刺 10 + 收招：整段身體固定朝衝撞方向，衝過玩家也不會甩頭
         k.getWorld().playSound(k.getLocation(), Sound.ENTITY_GOAT_PREPARE_RAM, 1.5f, 0.8f);
         new BukkitRunnable() {
             int t = 0;
@@ -795,9 +795,15 @@ final class WildAbilities {
     }
 
     private static void face(LivingEntity k, Vector dir) {
+        face(k, dir, 20);
+    }
+
+    /** 轉向出招方向，模型身體在 ticks 個 tick 內固定朝這邊（預警＋出招期間不跟著目標甩）。 */
+    private static void face(LivingEntity k, Vector dir, int ticks) {
         Location l = k.getLocation();
         l.setDirection(dir);
         k.setRotation(l.getYaw(), 0);
+        if (k instanceof Mob m) BossVisual.lockYaw(m, l.getYaw(), ticks);
     }
 
     private static Location ground(Location at) {

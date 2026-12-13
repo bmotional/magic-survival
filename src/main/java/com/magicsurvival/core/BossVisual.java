@@ -181,6 +181,15 @@ public final class BossVisual {
         return TOPS;
     }
 
+    /** 接下來 ticks 個 tick 身體固定朝 yaw（度），出招方向固定的技能用，免得衝過目標時身體甩向身後。 */
+    public static void lockYaw(Mob mob, float yaw, int ticks) {
+        if (mob == null) return;
+        Entry e = BY_MOB.get(mob.getUniqueId());
+        if (e == null) return;
+        e.lockYaw = yaw;
+        e.lockUntil = e.t + Math.max(1, ticks);
+    }
+
     /** 這隻有沒有掛著自製模型。 */
     public static boolean has(Mob mob) { return mob != null && BY_MOB.containsKey(mob.getUniqueId()); }
 
@@ -288,6 +297,37 @@ public final class BossVisual {
             return switch (action) { case "melee" -> 12; case "slam" -> 30; case "rock" -> 22; case "charge" -> 56; case "dive" -> 30; case "volley" -> 36; case "gust" -> 36; case "land" -> 46; default -> 1; };
         }
 
+        String nameKey = null;
+
+        /**
+         * 模型零件是「紙」物品的展示實體；有些客戶端模組（Jade、WTHIT 這類準心提示）會指到零件而顯示「紙」。
+         * 所以把每個零件和它的物品都取成怪物的名字，指到哪一塊都顯示怪物名。
+         */
+        void syncNames() {
+            Component name = mob.customName() != null ? mob.customName() : mob.name();
+            String key = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(name);
+            if (key.equals(nameKey)) return;
+            nameKey = key;
+            Component clean = name.decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false);
+            for (Bone b : bones) {
+                if (b.disp.isDead()) continue;
+                b.disp.customName(clean);
+                b.disp.setCustomNameVisible(false);
+                ItemStack it = b.disp.getItemStack();
+                if (it != null && it.getType() != Material.AIR) {
+                    ItemMeta im = it.getItemMeta();
+                    im.itemName(clean);
+                    it.setItemMeta(im);
+                    b.disp.setItemStack(it);
+                }
+            }
+            if (plate != null && !plate.isDead()) plate.customName(clean);
+        }
+
+        /** 鎖定身體朝向（度）到第 until 個 tick：衝撞、吐息這類朝固定方向出招時不要跟著目標轉。 */
+        double lockYaw = Double.NaN;
+        int lockUntil = 0;
+
         void dropPlate() {
             if (plate != null) { ACTIVE.remove(plate.getUniqueId()); if (!plate.isDead()) plate.remove(); plate = null; plateKey = ""; }
         }
@@ -308,6 +348,8 @@ public final class BossVisual {
                     d.setTeleportDuration(1);
                     d.setBrightness(new Display.Brightness(15, 15));
                     d.getPersistentDataContainer().set(tag, PersistentDataType.BYTE, (byte) 1);
+                    d.customName(name.decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+                    d.setCustomNameVisible(false);
                 });
                 ACTIVE.add(plate.getUniqueId());
                 plateKey = "";
@@ -338,6 +380,7 @@ public final class BossVisual {
             }
             t++;
             Location l = mob.getLocation();
+            if (t % 10 == 1) syncNames();
             if (wild) tickPlate(l);
             double dx = l.getX() - last.getX(), dz = l.getZ() - last.getZ();
             double sp = Math.sqrt(dx * dx + dz * dz);
@@ -374,6 +417,7 @@ public final class BossVisual {
                 else if (!Double.isNaN(gx)) { fx = gx; fz = gz; turn = 0.12; }
                 if (!Double.isNaN(fx) && fx * fx + fz * fz > 1e-4) yy = Math.toDegrees(Math.atan2(-fx, fz));
                 else if (!Double.isNaN(yawAcc)) yy = yawAcc;
+                if (t < lockUntil && !Double.isNaN(lockYaw)) { yy = lockYaw; turn = 0.5; }
                 // 頭：交戰中正對前方；走動時若目標在 16 格內，頭先轉過去看（最多 50°）；閒著站定時隨機張望
                 if (engaged || Double.isNaN(yawAcc)) headYawTo = 0;
                 else if (!Double.isNaN(gx) && tdist < 16) {
