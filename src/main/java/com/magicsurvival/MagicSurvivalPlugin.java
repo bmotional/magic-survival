@@ -169,7 +169,7 @@ public final class MagicSurvivalPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         com.magicsurvival.core.FogFx.clearAll();
-        com.magicsurvival.core.FireFx.clearAll();
+        com.magicsurvival.core.SkillFx.clearAll();
         com.magicsurvival.core.Warn.clearAll();
         if (story != null) story.shutdown();
         if (worldTree != null) worldTree.shutdown();

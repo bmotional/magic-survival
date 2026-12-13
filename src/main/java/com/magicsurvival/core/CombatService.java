@@ -535,16 +535,17 @@ public class CombatService {
             double lat = offR + (n == 1 ? 0 : (i - (n - 1) / 2.0) * 0.14);
             Location startPos = eye.clone().add(right.multiply(lat)).add(0, -offD, 0).add(shot.clone().multiply(offF));
             final boolean fire = el.equals("fire");
+            final double bodySize = ice ? 0.62 : earth ? 0.55 : poison ? 0.5 : 0.55;
             new BukkitRunnable() {
                 final Location pos = startPos.clone();
                 int ticks = 0;
-                ItemDisplay body = null;        // 火球本體（實體外觀），離開眼前 clearD 格後才出現
+                ItemDisplay body = null;        // 投射物本體（實體外觀），離開眼前 clearD 格後才出現
                 float roll = 0f;
 
                 @Override
                 public synchronized void cancel() throws IllegalStateException {
                     super.cancel();
-                    FireFx.remove(body);
+                    SkillFx.remove(body);
                 }
 
                 @Override
@@ -572,20 +573,22 @@ public class CombatService {
                             }
                         }
                         if (hit != null || !pos.getBlock().isPassable()) {
-                            if (fire) {
-                                FireFx.flash(plugin, pos, blastR * 1.8);
-                                FireFx.ring(plugin, pos, blastR, 3);
-                                FireFx.scorch(plugin, pos, blastR, 50);
+                            // 落點：閃光＋衝擊環（外緣＝爆炸範圍）＋地面痕跡；毒彈的痕跡是毒霧本身
+                            SkillFx.flash(plugin, el, pos, blastR * (poison ? 1.2 : 1.8));
+                            if (!poison) {
+                                SkillFx.ring(plugin, el, pos, blastR, 3);
+                                SkillFx.mark(plugin, el, pos, blastR, 50);
                             }
+                            if (earth) SkillFx.debris(plugin, pos, blastR, 3);
                             if (poison) {
                                 w.spawnParticle(Particle.ITEM_SLIME, pos, 16, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
                                 FogFx.poisonBurst(plugin, pos, blastR, false);
                                 w.playSound(pos, Sound.ENTITY_SLIME_SQUISH, 0.8f, 1.3f);
                             } else if (earth) {
-                                w.spawnParticle(Particle.BLOCK, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, org.bukkit.Material.COBBLESTONE.createBlockData());
+                                w.spawnParticle(Particle.BLOCK, pos, 12, blastR * 0.4, blastR * 0.3, blastR * 0.4, org.bukkit.Material.COBBLESTONE.createBlockData());
                                 w.playSound(pos, Sound.BLOCK_STONE_BREAK, 1f, 0.7f);
                             } else if (ice) {
-                                w.spawnParticle(Particle.SNOWFLAKE, pos, 30, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
+                                w.spawnParticle(Particle.SNOWFLAKE, pos, 10, blastR * 0.4, blastR * 0.3, blastR * 0.4, 0.05);
                                 w.spawnParticle(Particle.BLOCK, pos, 18, blastR * 0.3, blastR * 0.3, blastR * 0.3, org.bukkit.Material.ICE.createBlockData());
                                 w.playSound(pos, Sound.BLOCK_GLASS_BREAK, 0.8f, 1.2f);
                             } else {
@@ -607,10 +610,10 @@ public class CombatService {
                             return;
                         }
                     }
-                    if (fire && pos.distanceSquared(eye) > clearD * clearD) {
-                        roll += 0.6f;
-                        if (body == null) body = FireFx.orb(pos, 0.55);
-                        else FireFx.follow(body, pos, 0.55, roll);
+                    if (pos.distanceSquared(eye) > clearD * clearD) {
+                        roll += ice ? 0f : 0.6f;          // 冰錐不轉（菱形冰晶），其他慢慢自轉
+                        if (body == null) body = SkillFx.orb(el, pos, bodySize);
+                        else SkillFx.follow(body, pos, bodySize, roll);
                     }
                     if (++ticks > 22) cancel();
                 }
@@ -656,10 +659,10 @@ public class CombatService {
                 }
                 World w = c.getWorld();
                 // 實體外觀：火柱（粗細＝範圍）＋衝擊環＋閃光＋焦痕；粒子只剩少量火星
-                FireFx.column(plugin, c, r, 5.5, 8);
-                FireFx.ring(plugin, c, r, 3);
-                FireFx.flash(plugin, c.clone().add(0, 1.2, 0), r * 1.6);
-                FireFx.scorch(plugin, c, r, 80);
+                SkillFx.column(plugin, c, r, 5.5, 8);
+                SkillFx.ring(plugin, c, r, 3);
+                SkillFx.flash(plugin, c.clone().add(0, 1.2, 0), r * 1.6);
+                SkillFx.scorch(plugin, c, r, 80);
                 Juice.shake(plugin, c, 10, 0.9);
                 for (double h = 0.5; h < 6; h += 1.5) {
                     w.spawnParticle(Particle.FLAME, c.getX(), c.getY() + h, c.getZ(), 4, r * 0.3, 0.2, r * 0.3, 0.05);
@@ -683,9 +686,9 @@ public class CombatService {
         w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.1f);
         w.playSound(c, Sound.ITEM_FIRECHARGE_USE, 0.8f, 0.7f);
         // 實體外觀：衝擊環從腳下擴到範圍邊緣、焦痕、幾塊假碎石；自己腳下不放閃光（第一人稱會被閃到）
-        FireFx.ring(plugin, c, r, 4);
-        FireFx.scorch(plugin, c, r, 60);
-        FireFx.debris(plugin, c, r, 5);
+        SkillFx.ring(plugin, c, r, 4);
+        SkillFx.scorch(plugin, c, r, 60);
+        SkillFx.debris(plugin, c, r, 5);
         Juice.shake(plugin, c, 8, 0.5);
         new BukkitRunnable() {
             int t = 1;
@@ -717,7 +720,7 @@ public class CombatService {
         if (back.lengthSquared() < 1e-4) back = flat(p);
         back.normalize();
         Location sky = c.clone().add(back.getX() * -7, 16, back.getZ() * -7);
-        FireFx.meteor(plugin, sky, c.clone().add(0, 0.7, 0), 30, 1.4);
+        SkillFx.meteor(plugin, sky, c.clone().add(0, 0.7, 0), 30, 1.4);
         w.playSound(c, Sound.ENTITY_GHAST_SHOOT, 1f, 0.5f);
         w.playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.6f, 0.5f);
         new BukkitRunnable() {
@@ -734,10 +737,10 @@ public class CombatService {
                     return;
                 }
                 // 落地：閃光 → 衝擊環擴到範圍邊緣 → 焦痕留 5 秒 → 碎石噴開；畫面重震、命中的怪頓一下
-                FireFx.flash(plugin, c.clone().add(0, 1.0, 0), r * 1.5);
-                FireFx.ring(plugin, c, r, 5);
-                FireFx.scorch(plugin, c, r, 100);
-                FireFx.debris(plugin, c, r, 12);
+                SkillFx.flash(plugin, c.clone().add(0, 1.0, 0), r * 1.5);
+                SkillFx.ring(plugin, c, r, 5);
+                SkillFx.scorch(plugin, c, r, 100);
+                SkillFx.debris(plugin, c, r, 12);
                 Juice.shake(plugin, c, 20, 1.6);
                 w.spawnParticle(Particle.EXPLOSION_EMITTER, c, 1);
                 w.spawnParticle(Particle.FLAME, c, 40, r * 0.4, 0.5, r * 0.4, 0.08);
@@ -770,12 +773,12 @@ public class CombatService {
                 Location pt = c.clone().add(Math.cos(a) * rad, 0, Math.sin(a) * rad);
                 Markers.removeLater(plugin, Markers.disc(plugin, pt, 2 * hitR, null), 10);
                 double ta = rng.nextDouble() * 2 * Math.PI;
-                FireFx.meteor(plugin, pt.clone().add(Math.cos(ta) * 3, 9, Math.sin(ta) * 3), pt.clone().add(0, 0.4, 0), 8, 0.6);
+                SkillFx.meteor(plugin, pt.clone().add(Math.cos(ta) * 3, 9, Math.sin(ta) * 3), pt.clone().add(0, 0.4, 0), 8, 0.6);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    FireFx.flash(plugin, pt.clone().add(0, 0.6, 0), hitR * 1.3);
-                    FireFx.ring(plugin, pt, hitR, 3);
-                    FireFx.scorch(plugin, pt, hitR, 60);
-                    FireFx.debris(plugin, pt, hitR, 3);
+                    SkillFx.flash(plugin, pt.clone().add(0, 0.6, 0), hitR * 1.3);
+                    SkillFx.ring(plugin, pt, hitR, 3);
+                    SkillFx.scorch(plugin, pt, hitR, 60);
+                    SkillFx.debris(plugin, pt, hitR, 3);
                     Juice.shake(plugin, pt, 12, 0.35);
                     w.spawnParticle(Particle.FLAME, pt, 12, hitR * 0.4, 0.3, hitR * 0.4, 0.05);
                     w.playSound(pt, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.0f);
@@ -805,7 +808,7 @@ public class CombatService {
                     Location here = p.getLocation().clone();
                     trail.add(here);
                     // 實體外觀：地上燃燒的火焰帶，寬度＝判定範圍（直徑 2.8 格），燒到軌跡結束
-                    if (t % 2 == 0) FireFx.patch(plugin, here, 2.8, 60 - t);
+                    if (t % 2 == 0) SkillFx.patch(plugin, here, 2.8, 60 - t);
                 }
                 for (Location l : trail) {
                     if (t % 6 == 0) w.spawnParticle(Particle.FLAME, l.clone().add(0, 0.2, 0), 1, 0.3, 0.1, 0.3, 0.01);
@@ -827,14 +830,24 @@ public class CombatService {
         World w = c.getWorld();
         w.playSound(c, Sound.BLOCK_GLASS_BREAK, 0.9f, 0.8f);
         w.playSound(c, Sound.ENTITY_PLAYER_HURT_FREEZE, 0.8f, 1.0f);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 8);
+        // 實體外觀：冰霜環擴到範圍邊緣、地面結霜、邊緣一圈冰刺竄出
+        SkillFx.ring(plugin, "ice", c, r, 4);
+        SkillFx.mark(plugin, "ice", c, r, 70);
+        int spikes = (int) Math.max(8, Math.min(18, r * 2.2));
+        double sa = Math.random() * Math.PI * 2;
+        for (int k = 0; k < spikes; k++) {
+            double a = sa + Math.PI * 2 * k / spikes;
+            Location at = c.clone().add(Math.cos(a) * r * 0.88, 0, Math.sin(a) * r * 0.88);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> SkillFx.spike(plugin, "ice", at, 0.8, 1.3 + Math.random() * 0.6, 12), 4L);
+        }
+        Juice.shake(plugin, c, 8, 0.4);
         new BukkitRunnable() {
             int t = 1;
 
             @Override
             public void run() {
                 double rr = r * t / 5.0;
-                for (int k = 0; k < 24; k++) {
+                for (int k = 0; k < 24; k += 3) {
                     double a = Math.PI * 2 * k / 24;
                     w.spawnParticle(Particle.SNOWFLAKE, c.getX() + Math.cos(a) * rr, c.getY() + 0.3, c.getZ() + Math.sin(a) * rr, 1, 0.1, 0.2, 0.1, 0.01);
                 }
@@ -844,6 +857,7 @@ public class CombatService {
         for (LivingEntity e : targets(c, r)) {
             strike(p, d, e, coef, false, "ice");
             chill(e, 60);
+            Juice.hitstop(plugin, e, 2);
         }
     }
 
@@ -855,6 +869,9 @@ public class CombatService {
         w.playSound(c, Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.7f);
         ItemDisplay ring = Markers.disc(plugin, c, 2 * r, null);
         Markers.removeLater(plugin, ring, 62);
+        // 實體外觀：範圍上空一片雪雲、地面積雪（大小＝範圍）
+        SkillFx.cloud(plugin, "ice", c, r, 6.5, 64);
+        SkillFx.mark(plugin, "ice", c, r, 66);
         final int pulses = 6;
         new BukkitRunnable() {
             int t = 0;
@@ -865,7 +882,7 @@ public class CombatService {
                     cancel();
                     return;
                 }
-                w.spawnParticle(Particle.SNOWFLAKE, c.clone().add(0, 2.5, 0), 40, r * 0.5, 1.2, r * 0.5, 0.02);
+                w.spawnParticle(Particle.SNOWFLAKE, c.clone().add(0, 3.5, 0), 30, r * 0.5, 2.0, r * 0.5, 0.02);
                 w.spawnParticle(Particle.CLOUD, c.clone().add(0, 1.0, 0), 4, r * 0.4, 0.4, r * 0.4, 0.01);
                 for (LivingEntity e : targets(c, r)) {
                     strike(p, d, e, coef / pulses, false, "ice");
@@ -880,9 +897,18 @@ public class CombatService {
     private void bolt(Player p, PlayerData d, double coef, double am) {
         Location c = aim(p, 30);
         World w = c.getWorld();
+        double hr = 1.2 * am + d.rangeBonus() * 0.2;
         w.strikeLightningEffect(c);
-        w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1, 0), 30, 0.4, 0.8, 0.4, 0.2);
-        for (LivingEntity e : targets(c, 1.2 * am + d.rangeBonus() * 0.2)) strike(p, d, e, coef, false, "lightning");
+        // 實體外觀：落點閃光、電灼痕跡、一圈電環（外緣＝範圍）
+        SkillFx.flash(plugin, "lightning", c.clone().add(0, 1, 0), 3.5);
+        SkillFx.ring(plugin, "lightning", c, hr, 2);
+        SkillFx.mark(plugin, "lightning", c, hr, 60);
+        Juice.shake(plugin, c, 8, 0.35);
+        w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1, 0), 12, 0.4, 0.8, 0.4, 0.2);
+        for (LivingEntity e : targets(c, hr)) {
+            strike(p, d, e, coef, false, "lightning");
+            Juice.hitstop(plugin, e, 2);
+        }
     }
 
     /** 連鎖閃電：準心前方的第一個敵人，再跳最多 3 個，每跳 ×0.75。 */
@@ -909,9 +935,13 @@ public class CombatService {
             Vector step = to.toVector().subtract(from.toVector());
             if (len > 0.01) {
                 step.normalize();
-                for (double t = 0; t < len; t += 0.4) w.spawnParticle(Particle.ELECTRIC_SPARK, from.clone().add(step.clone().multiply(t)), 1, 0.05, 0.05, 0.05, 0);
+                // 實體外觀：一道會閃的電弧連到目標，目標身上閃一下
+                SkillFx.beam(plugin, "lightning", from, to, 0.9, 6);
+                SkillFx.flash(plugin, "lightning", to, 1.6);
+                for (double t = 0; t < len; t += 1.2) w.spawnParticle(Particle.ELECTRIC_SPARK, from.clone().add(step.clone().multiply(t)), 1, 0.05, 0.05, 0.05, 0);
             }
             strike(p, d, cur, coef * mult, false, "lightning");
+            Juice.hitstop(plugin, cur, 2);
             done.add(cur.getUniqueId());
             mult *= 0.75;
             from = to;
@@ -941,8 +971,11 @@ public class CombatService {
             }
             if (ground) best = l;
         }
+        // 實體外觀：起點與終點各一圈風環
+        SkillFx.ring(plugin, "lightning", start, 1.6, 3);
+        SkillFx.ring(plugin, "lightning", best, 1.6, 3);
         for (double t = 0; t <= start.distance(best); t += 0.6) {
-            w.spawnParticle(Particle.CLOUD, start.clone().add(dir.clone().multiply(t)).add(0, 0.8, 0), 3, 0.15, 0.3, 0.15, 0.01);
+            w.spawnParticle(Particle.CLOUD, start.clone().add(dir.clone().multiply(t)).add(0, 0.8, 0), 1, 0.15, 0.3, 0.15, 0.01);
             w.spawnParticle(Particle.ELECTRIC_SPARK, start.clone().add(dir.clone().multiply(t)).add(0, 0.8, 0), 1, 0.1, 0.2, 0.1, 0.05);
         }
         w.playSound(start, Sound.ENTITY_PHANTOM_FLAP, 1f, 1.8f);
@@ -960,14 +993,17 @@ public class CombatService {
         World w = c.getWorld();
         w.playSound(c, Sound.ENTITY_BREEZE_WIND_BURST, 1f, 0.7f);
         Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
+        // 實體外觀：一支會轉的龍捲風（寬＝範圍直徑），開場一圈風環
+        SkillFx.twister(plugin, "lightning", c, r, 8, 62);
+        SkillFx.ring(plugin, "lightning", c, r, 4);
         new BukkitRunnable() {
             int t = 0;
 
             @Override
             public void run() {
                 if (!p.isOnline()) { cancel(); return; }
-                w.spawnParticle(Particle.CLOUD, c.clone().add(0, 1.0, 0), 40, r * 0.5, 0.9, r * 0.5, 0.05);
-                w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1.2, 0), 20, r * 0.4, 0.8, r * 0.4, 0.1);
+                w.spawnParticle(Particle.CLOUD, c.clone().add(0, 1.0, 0), 12, r * 0.5, 0.9, r * 0.5, 0.05);
+                w.spawnParticle(Particle.ELECTRIC_SPARK, c.clone().add(0, 1.2, 0), 8, r * 0.4, 0.8, r * 0.4, 0.1);
                 for (LivingEntity e : targets(c, r)) {
                     strike(p, d, e, coef / 6, false, "lightning");
                     Vector pull = c.toVector().subtract(e.getLocation().toVector()).setY(0);
@@ -986,16 +1022,23 @@ public class CombatService {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
             World w = c.getWorld();
-            for (int k = 0; k < 14; k++) {
-                double a = Math.random() * Math.PI * 2, rr = Math.random() * r;
+            // 實體外觀：範圍內竄出一叢石刺、裂地、衝擊環、假碎石
+            int n = (int) Math.max(6, Math.min(14, r * r * 0.9));
+            for (int k = 0; k < n; k++) {
+                double a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * r * 0.9;
                 Location at = c.clone().add(Math.cos(a) * rr, 0, Math.sin(a) * rr);
-                for (double h = 0; h < 1.6; h += 0.4) w.spawnParticle(Particle.BLOCK, at.clone().add(0, h, 0), 4, 0.1, 0.1, 0.1, org.bukkit.Material.STONE.createBlockData());
+                SkillFx.spike(plugin, "earth", at, 0.8 + Math.random() * 0.4, 1.4 + Math.random() * 0.9, 18);
             }
+            SkillFx.ring(plugin, "earth", c, r, 3);
+            SkillFx.mark(plugin, "earth", c, r, 70);
+            SkillFx.debris(plugin, c, r, 5);
+            Juice.shake(plugin, c, 10, 0.6);
             w.playSound(c, Sound.BLOCK_STONE_BREAK, 1f, 0.6f);
             w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.4f, 1.6f);
             for (LivingEntity e : targets(c, r)) {
                 strike(p, d, e, coef, false, "earth");
                 e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 30, 6, false, true));
+                Juice.hitstop(plugin, e, 3);
             }
         }, 10L);
     }
@@ -1007,6 +1050,9 @@ public class CombatService {
         World w = c.getWorld();
         w.playSound(c, Sound.ITEM_ELYTRA_FLYING, 1f, 0.6f);
         Markers.removeLater(plugin, Markers.disc(plugin, c, 2 * r, null), 62);
+        // 實體外觀：自己周圍一支沙塵旋風（寬＝範圍直徑），開場一圈沙環
+        SkillFx.twister(plugin, "earth", c, r, 5.5, 62);
+        SkillFx.ring(plugin, "earth", c, r, 4);
         final int pulses = 6;
         new BukkitRunnable() {
             int t = 0;
@@ -1014,7 +1060,7 @@ public class CombatService {
             @Override
             public void run() {
                 if (!p.isOnline()) { cancel(); return; }
-                w.spawnParticle(Particle.BLOCK, c.clone().add(0, 1.2, 0), 50, r * 0.5, 0.8, r * 0.5, org.bukkit.Material.SAND.createBlockData());
+                w.spawnParticle(Particle.BLOCK, c.clone().add(0, 1.2, 0), 18, r * 0.5, 0.8, r * 0.5, org.bukkit.Material.SAND.createBlockData());
                 w.spawnParticle(Particle.CLOUD, c.clone().add(0, 0.8, 0), 5, r * 0.4, 0.4, r * 0.4, 0.02);
                 for (LivingEntity e : targets(c, r)) {
                     strike(p, d, e, coef / pulses, false, "earth");
@@ -1030,7 +1076,7 @@ public class CombatService {
         double r = (8 + d.rangeBonus()) * am;
         World w = c.getWorld();
         w.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.4f);
-        FireFx.ring(plugin, c, r, 5);                     // 一圈外擴的環，讓人看到引爆範圍有多大
+        SkillFx.ring(plugin, c, r, 5);                     // 一圈外擴的環，讓人看到引爆範圍有多大
         int n = 0;
         for (LivingEntity e : targets(c, r)) {
             double remain = dmg().consumeBurn(p, e);
@@ -1041,8 +1087,8 @@ public class CombatService {
             // 每個被引爆的敵人身上：延遲一點點依序爆開（一串連爆比同時爆更好看）
             long delay = Math.min(10, n * 2L);
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                FireFx.flash(plugin, at.clone().add(0, 1, 0), 2.4);
-                FireFx.ring(plugin, at, 1.6, 2);
+                SkillFx.flash(plugin, at.clone().add(0, 1, 0), 2.4);
+                SkillFx.ring(plugin, at, 1.6, 2);
                 w.spawnParticle(Particle.FLAME, at.clone().add(0, 1, 0), 12, 0.4, 0.5, 0.4, 0.06);
                 w.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.5f);
             }, Math.max(1, delay));

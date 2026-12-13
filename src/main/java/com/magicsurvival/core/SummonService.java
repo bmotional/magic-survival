@@ -160,7 +160,10 @@ public final class SummonService implements Listener {
         s.nextAtk = System.currentTimeMillis() + 500;
         mine.add(s);
         byEntity.put(e.getUniqueId(), s);
-        w.spawnParticle(Particle.WITCH, e.getLocation().add(0, e.getHeight() * 0.5, 0), 30, 0.4, 0.6, 0.4, 0.05);
+        // 實體外觀：腳下浮出召喚陣，召喚物出現時閃一下
+        SkillFx.mark(plugin, "summon", e.getLocation(), Math.max(1.0, e.getWidth() * 1.2), 30);
+        SkillFx.flash(plugin, "summon", e.getLocation().add(0, e.getHeight() * 0.5, 0), Math.max(2.0, e.getHeight() * 1.6));
+        w.spawnParticle(Particle.WITCH, e.getLocation().add(0, e.getHeight() * 0.5, 0), 12, 0.4, 0.6, 0.4, 0.05);
         w.playSound(at, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 0.7f, 1.4f);
         p.sendActionBar(Component.text("召喚了" + nameOf(type) + "（20 秒）　召喚物 " + mine.size() + "／" + TOTAL_CAP, NamedTextColor.LIGHT_PURPLE));
     }
@@ -175,7 +178,8 @@ public final class SummonService implements Listener {
         if (mine != null) mine.remove(s);
         byEntity.remove(s.e.getUniqueId());
         if (s.e.isValid()) {
-            s.e.getWorld().spawnParticle(Particle.WITCH, s.e.getLocation().add(0, s.e.getHeight() * 0.5, 0), 15, 0.3, 0.4, 0.3, 0.02);
+            s.e.getWorld().spawnParticle(Particle.WITCH, s.e.getLocation().add(0, s.e.getHeight() * 0.5, 0), 8, 0.3, 0.4, 0.3, 0.02);
+            SkillFx.flash(plugin, "summon", s.e.getLocation().add(0, s.e.getHeight() * 0.5, 0), 1.6);
             s.e.remove();
         }
     }
@@ -214,7 +218,12 @@ public final class SummonService implements Listener {
             }
             s.e.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, s.e.getLocation().add(0, s.e.getHeight() + 0.3, 0), 3, 0.2, 0.1, 0.2, 0);
         }
-        if (target != null) target.getWorld().spawnParticle(Particle.WITCH, target.getLocation().add(0, target.getHeight() + 0.5, 0), 20, 0.2, 0.3, 0.2, 0.02);
+        if (target != null) {
+            // 實體外觀：目標腳下一圈召喚環、身上閃一下，每隻召喚物身上也閃一下
+            SkillFx.ring(plugin, "summon", target.getLocation(), Math.max(1.2, target.getWidth()), 3);
+            SkillFx.flash(plugin, "summon", target.getLocation().add(0, target.getHeight() * 0.6, 0), 2.2);
+            target.getWorld().spawnParticle(Particle.WITCH, target.getLocation().add(0, target.getHeight() + 0.5, 0), 8, 0.2, 0.3, 0.2, 0.02);
+        }
     }
 
     // ---------------------------------------------------------------- 每 5 tick
