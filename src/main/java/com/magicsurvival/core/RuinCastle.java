@@ -1289,7 +1289,7 @@ final class RuinCastle extends RuinRun {
         for (Location l : pts) {
             final Location c = l.clone();
             c.setY(r.oy + 1);
-            Markers.removeLater(plugin, Markers.disc(plugin, c, 3.6, null), 24L);
+            Markers.removeLater(plugin, Warn.disc(plugin, Warn.Kind.BOSS_DMG, c, 1.8, 24).edge, 24L);
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (over || r.cleared) return;
                 for (double y = 0; y < 8; y += 0.5) w.spawnParticle(Particle.END_ROD, c.clone().add(0, y, 0), 1, 0.05, 0, 0.05, 0);

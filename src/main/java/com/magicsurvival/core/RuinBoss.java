@@ -237,7 +237,7 @@ final class RuinBoss {
 
     private ItemDisplay warnDisc(Location c, double diameter, long ticks) {
         Location l = c.clone();
-        ItemDisplay d = Markers.disc(run.plugin, l, diameter, null);
+        ItemDisplay d = Warn.disc(run.plugin, Warn.Kind.BOSS_DMG, l, diameter / 2, (int) ticks).edge;   // 敵方預警樣式（紅），不和玩家技能共用橘色
         Markers.removeLater(run.plugin, d, ticks);
         return d;
     }
@@ -386,7 +386,7 @@ final class RuinBoss {
         if (f.lengthSquared() < 0.01) f = new Vector(0, 0, 1);
         f.normalize();
         Location front = bl.clone().add(f.clone().multiply(2.5));
-        Markers.removeLater(run.plugin, Markers.box(run.plugin, front, 3, 5, bl.getYaw(), null), 24L);
+        Markers.removeLater(run.plugin, Warn.box(run.plugin, Warn.Kind.BOSS_CC, front, 3, 5, bl.getYaw(), 24).edge, 24L);
         run.titleAll("", "安泰俄斯要擒抱了，離開牠前方！", NamedTextColor.RED);
         final Vector ff = f;
         later(24, () -> {

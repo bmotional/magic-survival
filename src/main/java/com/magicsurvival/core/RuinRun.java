@@ -355,7 +355,7 @@ abstract class RuinRun {
         final Location c = at.clone();
         final double dmg = 3.0 * dmgMult() * (1 + diff * 0.4);
         final String el = plugin.damage().elementOf(le);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 6, null), 20L);
+        Markers.removeLater(plugin, Warn.disc(plugin, Warn.Kind.BOSS_DMG, c, 3, 20).edge, 20L);
         w.playSound(c, Sound.ENTITY_CREEPER_PRIMED, 1f, 0.8f);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (over) return;

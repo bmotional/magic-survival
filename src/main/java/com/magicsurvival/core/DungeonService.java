@@ -1157,6 +1157,7 @@ public class DungeonService implements Listener {
         hSpot = t == null ? center.clone() : t.getLocation().clone();
         BossVisual.act(troll, "dive");
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_PHANTOM_AMBIENT, 1.6f, 0.6f);
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_CC, "俯衝", 22, t);
         // 預警線：從哈耳庇厄正下方到目標點再延伸一小段
         new BukkitRunnable() {
             int k = 0;
@@ -1176,7 +1177,7 @@ public class DungeonService implements Listener {
                 mid.setY(center.getY());
                 float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
                 if (mark != null) mark.remove();
-                mark = Markers.box(plugin, mid, 3.0, Math.max(4, len), yaw, null);
+                mark = Warn.box(plugin, Warn.Kind.BOSS_CC, mid, 5.6, Math.max(4, len), yaw, 0).edge;   // 寬 5.6＝俯衝實際命中半徑 2.8 的兩倍（原本 3 格太窄）
                 if (++k > 22) { if (mark != null) mark.remove(); cancel(); }
             }
         }.runTaskTimer(plugin, 0L, 2L);
@@ -1199,8 +1200,9 @@ public class DungeonService implements Listener {
             Location mid = from.clone().add(Math.cos(ang[i]) * 9, 0, Math.sin(ang[i]) * 9);
             mid.setY(center.getY());
             float yaw = (float) Math.toDegrees(Math.atan2(-Math.cos(ang[i]), Math.sin(ang[i])));
-            marks[i] = Markers.box(plugin, mid, 1.6, 18.0, yaw, null);
+            marks[i] = Warn.box(plugin, Warn.Kind.BOSS_DMG, mid, 1.9, 18.0, yaw, 24).edge;   // 寬 1.9＝實際命中寬度（原本 1.6）
         }
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_DMG, "羽刃連射", 24, (Player) null);
         new BukkitRunnable() {
             int k = 0;
 
@@ -1243,7 +1245,8 @@ public class DungeonService implements Listener {
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_PHANTOM_FLAP, 2f, 0.5f);
         Location c0 = troll.getLocation().clone();
         c0.setY(center.getY());
-        org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, c0, 16.0, null);
+        org.bukkit.entity.ItemDisplay mark = Warn.disc(plugin, Warn.Kind.BOSS_CC, c0, 8.0, 26).edge;
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_CC, "陣風", 26, (Player) null);
         new BukkitRunnable() {
             int k = 0;
 
@@ -1303,7 +1306,8 @@ public class DungeonService implements Listener {
         Location c = troll.getLocation().clone();
         troll.setAI(false);
         troll.getWorld().playSound(c, Sound.ENTITY_RAVAGER_ROAR, 1f, 0.7f);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 7.0, null), 22);
+        Markers.removeLater(plugin, Warn.disc(plugin, Warn.Kind.BOSS_CC, c, 3.5, 20).edge, 22);
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_CC, "震地", 20, (Player) null);
         new BukkitRunnable() {
             int t = 0;
 
@@ -1328,7 +1332,8 @@ public class DungeonService implements Listener {
                 }
                 if (difficulty >= 3 && bossId.equals("troll")) {        // 夢魘：連敲兩下，第二下範圍大一圈
                     BossVisual.act(troll, "slam");
-                    Markers.removeLater(plugin, Markers.disc(plugin, c, 10.0, null), 20);
+                    Markers.removeLater(plugin, Warn.disc(plugin, Warn.Kind.BOSS_CC, c, 5.0, 20).edge, 20);
+                    Warn.say(plugin, inside(), Warn.Kind.BOSS_CC, "震地（第二下）", 20, (Player) null);
                     plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                         if (troll == null || troll.isDead()) { casting = false; return; }
                         c.getWorld().spawnParticle(Particle.EXPLOSION, c, 5, 2.5, 0.2, 2.5, 0);
@@ -1359,9 +1364,11 @@ public class DungeonService implements Listener {
         dir.normalize();
         final org.bukkit.util.Vector d = dir;
         float yaw = (float) Math.toDegrees(Math.atan2(-d.getX(), d.getZ()));
-        Location mid = from.clone().add(d.clone().multiply(7));
+        // 預警對齊實際命中：衝 12 步×1.1 格＝13.2 格，路上離首領 2.6 格內都會被撞（原本畫成寬 3、長 14，比實際窄）
+        Location mid = from.clone().add(d.clone().multiply(13.2 / 2));
         mid.setY(center.getY());
-        Markers.removeLater(plugin, Markers.box(plugin, mid, 3.0, 14.0, yaw, null), 22);
+        Markers.removeLater(plugin, Warn.box(plugin, Warn.Kind.BOSS_DMG, mid, 5.2, 13.2 + 5.2, yaw, 20).edge, 22);
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_DMG, "衝撞", 20, target);
         troll.setAI(false);
         troll.getWorld().playSound(from, Sound.ENTITY_RAVAGER_ROAR, 1f, 1.0f);
         java.util.Set<java.util.UUID> hit = new java.util.HashSet<>();
@@ -1406,7 +1413,8 @@ public class DungeonService implements Listener {
         nextRock = System.currentTimeMillis() + ROCK_CD;
         Location spot = target.getLocation().clone();
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_IRON_GOLEM_ATTACK, 1f, 0.6f);
-        org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, spot, 4.4, null);
+        org.bukkit.entity.ItemDisplay mark = Warn.disc(plugin, Warn.Kind.BOSS_DMG, spot, 2.2, 20).edge;
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_DMG, "投石", 20, target);
         new BukkitRunnable() {
             int t = 0;
 
@@ -1492,8 +1500,8 @@ public class DungeonService implements Listener {
     private static final double HY_REF_AREA = Math.PI * 28 * 28;             // 覆蓋率的基準面積
 
     private final class HGas {
-        final Location c; final double r, dps; final long warnEnd, end; final org.bukkit.entity.ItemDisplay mark;
-        HGas(Location c, double r, double dps, long warnEnd, long end, org.bukkit.entity.ItemDisplay mark) {
+        final Location c; final double r, dps; final long warnEnd, end; final Warn.Mark mark;
+        HGas(Location c, double r, double dps, long warnEnd, long end, Warn.Mark mark) {
             this.c = c; this.r = r; this.dps = dps; this.warnEnd = warnEnd; this.end = end; this.mark = mark;
         }
     }
@@ -1572,9 +1580,11 @@ public class DungeonService implements Listener {
         return a;
     }
 
+    /** 場地毒沼（「場地牽制」樣式：青色點點邊＋泡泡）：預警期間倒數填色，生效後外框留著標出毒沼邊界。 */
     private HGas addGas(Location c, double r, long warnMs, long lifeMs, double dps) {
         long now = System.currentTimeMillis();
-        HGas g = new HGas(c.clone(), r, dps, now + warnMs, now + warnMs + lifeMs, null);   // 場地毒氣不用紅圓盤，用綠色收縮圈，和首領本體的紅色預警區分
+        Warn.Mark mark = Warn.disc(plugin, Warn.Kind.FIELD_CC, c, r, (int) (warnMs / 50));
+        HGas g = new HGas(c.clone(), r, dps, now + warnMs, now + warnMs + lifeMs, mark);
         gases.add(g);
         return g;
     }
@@ -1620,7 +1630,9 @@ public class DungeonService implements Listener {
             Location l = troll.getLocation();
             l.getWorld().playSound(l, Sound.ENTITY_RAVAGER_ROAR, 2f, 0.5f);
             l.getWorld().spawnParticle(Particle.DUST, l.clone().add(0, 3, 0), 80, 3, 2, 3, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(70, 200, 40), 2.2f));
-            addGas(l, 5.5, 0, 6000, 1.0 * HY_DMG[t]);      // 斷頸噴出的毒血
+            Location lg = groundNear(l, 0.0, 0.1);
+            addGas(lg != null ? lg : l, 5.5, 0, 6000, 1.0 * HY_DMG[t]);      // 斷頸噴出的毒血
+            Warn.say(plugin, in, Warn.Kind.FIELD_CC, "斷頸毒血", 40, (Player) null);
             narrate(new String[]{"", "一顆頭顱墜入泥水，斷頸湧出墨綠的血，新的頭從傷口裡鑽了出來。",
                     "又一顆頭顱斷落，沼澤的水面泛起腐臭的泡沫。",
                     "牠只剩下半口氣，卻比先前更加瘋狂，毒液從每一個斷頸噴湧而出。"}[t]);
@@ -1640,6 +1652,7 @@ public class DungeonService implements Listener {
                         Location l = p.getLocation().clone();
                         Location g = groundNear(l, 0.0, 0.1);
                         addGas(g != null ? g : l, HY_R[hyTier], 2000, 7000, 0.7 * m);
+                        Warn.say(plugin, in, Warn.Kind.FIELD_CC, "瘴氣毒沼", 40, p);
                     }
                 }
                 if (act && !in.isEmpty() && now >= hNextGasR) {         // 隨機一處
@@ -1647,7 +1660,7 @@ public class DungeonService implements Listener {
                     if (gasArea() < cap) {
                         Player p = in.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(in.size()));
                         Location g = groundNear(p.getLocation(), 5, 16);
-                        if (g != null) addGas(g, HY_R[hyTier], 2000, 7000, 0.7 * m);
+                        if (g != null) { addGas(g, HY_R[hyTier], 2000, 7000, 0.7 * m); Warn.say(plugin, in, Warn.Kind.FIELD_CC, "瘴氣毒沼", 40, (Player) null); }
                     }
                 }
             }
@@ -1661,7 +1674,7 @@ public class DungeonService implements Listener {
                     if (now < nx) continue;
                     nextErupt.put(p.getUniqueId(), now + HY_ER[hyTier] + java.util.concurrent.ThreadLocalRandom.current().nextInt(300));
                     final double mm = m;
-                    strike(p, 3.4, 16, 30, true, spot -> {           // 場地噴發：綠色收縮圈，約 1.5 秒（追蹤 0.8 秒＋鎖定 0.7 秒）
+                    strike(p, 3.4, 16, 30, Warn.Kind.FIELD_DMG, "毒氣噴發", spot -> {    // 場地噴發：黃綠虛線＋斜紋，約 1.5 秒（追蹤 0.8 秒＋鎖定 0.7 秒）
                         spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.6f, 0.5f);
                         spot.getWorld().playSound(spot, Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 1.6f, 0.6f);
                         spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1.6, 0), 90, 0.9, 1.7, 0.9, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(140, 255, 40), 2.2f));
@@ -1683,13 +1696,7 @@ public class DungeonService implements Listener {
             HGas g = it.next();
             if (now >= g.end) { if (g.mark != null) g.mark.remove(); it.remove(); continue; }
             World w = g.c.getWorld();
-            if (now < g.warnEnd) {                                 // 警示：只有圈，不扣血
-                ring(w, g.c, g.r, 1.0, org.bukkit.Color.fromRGB(190, 255, 60));
-                double left = Math.max(0, (g.warnEnd - now)) / 2000.0;          // 內圈由外往中心收縮，收到中心就是生效
-                ring(w, g.c, g.r * left, 0.8, org.bukkit.Color.fromRGB(120, 255, 90));
-                continue;
-            }
-            if (g.mark != null && now >= g.warnEnd) { g.mark.remove(); }
+            if (now < g.warnEnd) continue;                         // 警示：只有地面標示（倒數填色），不扣血；生效後外框留著標出邊界
             w.spawnParticle(Particle.DUST, g.c.clone().add(0, 0.3, 0), (int) (g.r * 7), g.r * 0.6, 0.15, g.r * 0.6, 0,
                     new Particle.DustOptions(org.bukkit.Color.fromRGB(140, 255, 40), 2.0f));         // 亮綠的毒氣
             w.spawnParticle(Particle.SPORE_BLOSSOM_AIR, g.c.clone().add(0, 0.8, 0), 4, g.r * 0.5, 0.5, g.r * 0.5, 0);
@@ -1730,21 +1737,18 @@ public class DungeonService implements Listener {
         }
     }
 
-    private void strike(Player tgt, double radius, int follow, int total, java.util.function.Consumer<Location> impact) {
-        strike(tgt, radius, follow, total, false, impact);
-    }
-
-    /** 落點先追著目標、之後鎖定，時間到呼叫 impact。boss 本體技能＝紅色圓盤；場地(field)＝綠色收縮圈。 */
-    private void strike(Player tgt, double radius, int follow, int total, boolean field, java.util.function.Consumer<Location> impact) {
+    /** 落點先追著目標、之後鎖定，時間到呼叫 impact。預警樣式依 kind（Warn），同時在畫面上方顯示招式名。 */
+    private void strike(Player tgt, double radius, int follow, int total, Warn.Kind kind, String name, java.util.function.Consumer<Location> impact) {
         final Location spot = tgt.getLocation().clone();
-        final org.bukkit.entity.ItemDisplay mark = field ? null : Markers.disc(plugin, spot, radius * 2, null);
+        final Warn.Mark mark = Warn.disc(plugin, kind, spot, radius, total);
+        Warn.say(plugin, inside(), kind, name, total, tgt);
         new BukkitRunnable() {
             int t = 0;
 
             @Override
             public void run() {
                 if (troll == null || troll.isDead()) {
-                    if (mark != null) mark.remove();
+                    mark.remove();
                     cancel();
                     return;
                 }
@@ -1753,16 +1757,12 @@ public class DungeonService implements Listener {
                         spot.setX(tgt.getLocation().getX());
                         spot.setY(tgt.getLocation().getY());
                         spot.setZ(tgt.getLocation().getZ());
-                        if (mark != null) Markers.moveTo(mark, spot, 0f);
-                    }
-                    if (field) {
-                        ring(spot.getWorld(), spot, radius, 1.0, org.bukkit.Color.fromRGB(190, 255, 60));
-                        ring(spot.getWorld(), spot, radius * (1.0 - (double) t / total), 0.8, org.bukkit.Color.fromRGB(120, 255, 90));
+                        mark.moveTo(spot, 0f);
                     }
                     t++;
                     return;
                 }
-                if (mark != null) mark.remove();
+                mark.remove();
                 impact.accept(spot.clone());
                 cancel();
             }
@@ -1804,7 +1804,7 @@ public class DungeonService implements Listener {
         hNextSpit = System.currentTimeMillis() + 5000 - 400L * hyTier;
         BossVisual.act(troll, "rock");
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_LLAMA_SPIT, 1.6f, 0.5f);
-        strike(target, 2.6, 18, 26, spot -> {
+        strike(target, 2.6, 18, 26, Warn.Kind.BOSS_DMG, "毒液噴射", spot -> {
             spot.getWorld().playSound(spot, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.4f);
             spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.6, 0), 50, 1.0, 0.6, 1.0, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 2.0f));
             spot.getWorld().spawnParticle(Particle.CRIT, spot.clone().add(0, 0.8, 0), 25, 1.0, 0.5, 1.0, 0.2);
@@ -1822,14 +1822,15 @@ public class DungeonService implements Listener {
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1.6f, 0.9f);
         final double rad = 4.2;
         final Location spot = target.getLocation().clone();
-        final org.bukkit.entity.ItemDisplay mark = Markers.disc(plugin, spot, rad * 2, null);
+        final Warn.Mark mark = Warn.disc(plugin, Warn.Kind.BOSS_DMG, spot, rad, 38);
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_DMG, "蛇躍撲咬", 38, target);
         new BukkitRunnable() {
             int t = 0;
 
             @Override
             public void run() {
                 if (troll == null || troll.isDead()) {
-                    if (mark != null) mark.remove();
+                    mark.remove();
                     cancel();
                     return;
                 }
@@ -1838,7 +1839,7 @@ public class DungeonService implements Listener {
                     spot.setX(target.getLocation().getX());
                     spot.setZ(target.getLocation().getZ());
                     spot.setY(target.getLocation().getY());
-                    if (mark != null) Markers.moveTo(mark, spot, 0f);
+                    mark.moveTo(spot, 0f);
                 }
                 Location b = troll.getLocation();
                 troll.setRotation((float) Math.toDegrees(Math.atan2(-(spot.getX() - b.getX()), spot.getZ() - b.getZ())), 0f);
@@ -1848,7 +1849,7 @@ public class DungeonService implements Listener {
                     return;
                 }
                 if (t > 38) {
-                    if (mark != null) mark.remove();
+                    mark.remove();
                     Location c = troll.getLocation();
                     c.getWorld().spawnParticle(Particle.EXPLOSION, c, 3, 1.5, 0.2, 1.5, 0);
                     c.getWorld().playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.6f);
@@ -1874,7 +1875,7 @@ public class DungeonService implements Listener {
             final long delay = i * 4L;                                           // 各顆頭錯開一點點
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (troll == null || troll.isDead() || !p.isOnline() || p.isDead()) return;
-                strike(p, 2.2, 18, 30, spot -> {
+                strike(p, 2.2, 18, 30, Warn.Kind.BOSS_DMG, "九頭齊噬", spot -> {
                     spot.getWorld().playSound(spot, Sound.ENTITY_PLAYER_ATTACK_STRONG, 1.2f, 0.6f);
                     spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 0.8, 0), 30, 0.8, 0.5, 0.8, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 1.8f));
                     for (Player q : near(spot, 2.2)) { hurt(q, 3.5 * m, "九頭齊噬"); knock(q, spot, 0.6); }
@@ -1891,7 +1892,7 @@ public class DungeonService implements Listener {
         BossVisual.act(troll, "rock");
         troll.getWorld().playSound(troll.getLocation(), Sound.ENTITY_LLAMA_SPIT, 1.6f, 0.4f);
         final int tier = hyTier;
-        strike(target, 3.4, 20, 30, spot -> {
+        strike(target, 3.4, 20, 30, Warn.Kind.BOSS_CC, "毒霧彈", spot -> {
             spot.getWorld().playSound(spot, Sound.ENTITY_SLIME_SQUISH, 1.4f, 0.4f);
             spot.getWorld().spawnParticle(Particle.CLOUD, spot.clone().add(0, 1, 0), 40, 1.6, 0.8, 1.6, 0.02);
             spot.getWorld().spawnParticle(Particle.DUST, spot.clone().add(0, 1, 0), 50, 1.6, 0.8, 1.6, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(120, 40, 160), 2.0f));
@@ -1912,7 +1913,9 @@ public class DungeonService implements Listener {
         BossVisual.act(troll, "slam");
         final Location c = troll.getLocation().clone();
         troll.getWorld().playSound(c, Sound.ENTITY_RAVAGER_ROAR, 1.4f, 0.7f);
-        Markers.removeLater(plugin, Markers.disc(plugin, c, 11.0, null), 26);
+        Location cg = groundNear(c, 0.0, 0.1);
+        Warn.removeLater(plugin, Warn.disc(plugin, Warn.Kind.BOSS_CC, cg != null ? cg : c, 5.5, 26), 26);
+        Warn.say(plugin, inside(), Warn.Kind.BOSS_CC, "尾鞭橫掃", 26, (Player) null);
         final int tier = hyTier;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (troll == null || troll.isDead()) return;

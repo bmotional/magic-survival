@@ -5,6 +5,7 @@ import com.magicsurvival.core.BossRegistry;
 import com.magicsurvival.core.BossVisual;
 import com.magicsurvival.core.Markers;
 import com.magicsurvival.core.Status;
+import com.magicsurvival.core.Warn;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Color;
@@ -37,7 +38,7 @@ import java.util.function.IntConsumer;
 
 /**
  * 一隻首領的專屬招式。DungeonService 的 Run 負責場地、血條、死亡、追擊；這裡只負責「出什麼招」。
- * 共用規則（設計書）：預警時間 簡單 1.8 秒／中等 1.5／困難 1.3／夢魘 1.0；本體招式＝紅色圓盤或長條；
+ * 共用規則（設計書）：預警時間 簡單 1.8 秒／中等 1.5／困難 1.3／夢魘 1.0；本體招式＝紅色圓盤或長條（Warn，預設首領傷害樣式）；
  * 場地危險物＝由外往內收縮的圈；命中時紫色粒子；旁白一律第三人稱。
  */
 public abstract class BossKit {
@@ -118,22 +119,38 @@ public abstract class BossKit {
         }.runTaskTimer(plugin, Math.max(0, delay), Math.max(1, period)));
     }
 
-    // ───────── 預警標示 ─────────
-    protected ItemDisplay disc(Location c, double r, long ticks) {
+    // ───────── 預警標示（2026-12-13：改用 Warn 的敵方預警，不再和玩家技能共用橘色圈） ─────────
+    /** 圓形預警，預設「首領傷害」樣式（紅、鋸齒邊），附倒數填色。 */
+    protected ItemDisplay disc(Location c, double r, long ticks) { return disc(Warn.Kind.BOSS_DMG, c, r, ticks); }
+
+    protected ItemDisplay disc(Warn.Kind k, Location c, double r, long ticks) {
         Location g = c.clone(); g.setY(a.center().getY());
-        ItemDisplay d = a.fx().track(Markers.disc(plugin, g, r * 2, null));
-        Markers.removeLater(plugin, d, ticks);
-        return d;
+        Warn.Mark m = Warn.disc(plugin, k, g, r, (int) ticks);
+        a.fx().track(m.edge);
+        if (m.fill != null) a.fx().track(m.fill);
+        Markers.removeLater(plugin, m.edge, ticks);
+        return m.edge;
     }
 
-    /** 長條：從 from 沿 dir 延伸 len 格，寬 width。 */
+    /** 長條：從 from 沿 dir 延伸 len 格，寬 width（預設「首領傷害」樣式）。 */
     protected ItemDisplay line(Location from, Vector dir, double len, double width, long ticks) {
+        return line(Warn.Kind.BOSS_DMG, from, dir, len, width, ticks);
+    }
+
+    protected ItemDisplay line(Warn.Kind k, Location from, Vector dir, double len, double width, long ticks) {
         Vector d = flat(dir);
         Location mid = from.clone().add(d.clone().multiply(len / 2));
         mid.setY(a.center().getY());
-        ItemDisplay m = a.fx().track(Markers.box(plugin, mid, width, len, yawOf(d), null));
-        Markers.removeLater(plugin, m, ticks);
-        return m;
+        Warn.Mark m = Warn.box(plugin, k, mid, width, len, yawOf(d), (int) ticks);
+        a.fx().track(m.edge);
+        if (m.fill != null) a.fx().track(m.fill);
+        Markers.removeLater(plugin, m.edge, ticks);
+        return m.edge;
+    }
+
+    /** 文字提示（畫面上方警示列）：招式名＋類型，target 會看到「▶ 瞄準你」。 */
+    protected void warnText(Warn.Kind k, String name, long ticks, Player target) {
+        Warn.say(plugin, a.inside(), k, name, (int) ticks, target);
     }
 
     /** 扇形預警（紅色粒子描邊＋內部稀疏填點），ticks 內每 3 tick 畫一次。 */

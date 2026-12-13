@@ -85,17 +85,19 @@ public final class Markers {
 
     public static void moveTo(ItemDisplay d, Location at, float yaw) {
         if (d == null || !d.isValid()) return;
-        Location l = at.clone().add(0, 0.03, 0);
+        Location l = at.clone().add(0, Warn.isEdge(d) ? 0.045 : 0.03, 0);
         l.setYaw(yaw);
         l.setPitch(0);
         d.teleport(l);
+        Warn.follow(d, at, yaw);
     }
 
-    /** ticks 後自動移除。 */
+    /** ticks 後自動移除（預警外框的倒數填色也一起）。 */
     public static void removeLater(MagicSurvivalPlugin plugin, ItemDisplay d, long ticks) {
         if (d == null) return;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (d.isValid()) d.remove();
+            Warn.dropFill(d);
         }, ticks);
     }
 }
